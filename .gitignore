@@ -5,6 +5,8 @@
 .venv/
 *.swp
 *.swo
+__pycache__/
+*.pyc
 
 # Apple signing & local config (DO NOT COMMIT)
 *.p12

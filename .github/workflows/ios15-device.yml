@@ -63,11 +63,13 @@ jobs:
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
           xcrun simctl list runtimes | tee build/smoke/runtimes.txt
+          python3 scripts/test_patch_openjdk_jimage.py
+          bash scripts/test-darwin-image-lookup.sh | tee build/smoke/inflater-lookup.log
       - uses: actions/cache/restore@v5
         id: sim
         with:
           path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
-          key: simulator-x64-ios15-${{ hashFiles('OpenJdkMobile/scripts/**', 'OpenJdkMobile/patches/**', 'LegadoJvmEngine/**', 'scripts/patch-openjdk-zero.py', 'scripts/ci-ios15-package.sh') }}
+          key: simulator-x64-ios15-${{ hashFiles('OpenJdkMobile/scripts/**', 'OpenJdkMobile/patches/**', 'LegadoJvmEngine/**', 'scripts/patch-openjdk-*.py', 'scripts/ci-ios15-package.sh') }}
       - uses: actions/setup-java@v5
         if: steps.sim.outputs.cache-hit != 'true'
         with:
@@ -178,7 +180,7 @@ jobs:
         id: engine
         with:
           path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
-          key: leaflow-arm64-15-${{ runner.arch }}-${{ hashFiles('OpenJdkMobile/scripts/**', 'LegadoJvmEngine/**', 'scripts/patch-openjdk-zero.py', 'scripts/ci-ios15-package.sh') }}
+          key: leaflow-arm64-15-${{ runner.arch }}-${{ hashFiles('OpenJdkMobile/scripts/**', 'LegadoJvmEngine/**', 'scripts/patch-openjdk-*.py', 'scripts/ci-ios15-package.sh') }}
       - uses: actions/cache/restore@v5
         id: host
         if: steps.engine.outputs.cache-hit != 'true'

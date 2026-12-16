@@ -18,6 +18,7 @@ git -C "$mobile" init
 git -C "$mobile" fetch --depth 1 https://github.com/openjdk/mobile.git c13417aa36f8f44755d0984b58aa735d0b41f233
 git -C "$mobile" checkout --detach FETCH_HEAD
 python3 scripts/patch-openjdk-zero.py "$mobile/src/hotspot/os_cpu/bsd_zero/os_bsd_zero.cpp" "$mobile/src/hotspot"
+python3 scripts/patch-openjdk-jimage.py "$mobile/src/java.base/share/native/libjimage/imageDecompressor.cpp"
 bash OpenJdkMobile/scripts/setup_toolchain.sh
 if [[ ! -x "$LEAFLOW_HOST_BIN/jmod" ]]; then
 (
