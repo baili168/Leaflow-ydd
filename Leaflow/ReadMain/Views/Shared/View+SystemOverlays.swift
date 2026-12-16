@@ -5,6 +5,19 @@ extension View {
     /// - Parameter hidden: When true, tries to hide system overlays for a more immersive experience.
     @ViewBuilder
     func immersiveSystemOverlays(hidden: Bool) -> some View {
-        persistentSystemOverlays(hidden ? .hidden : .visible)
+        if #available(iOS 16.0, *) {
+            persistentSystemOverlays(hidden ? .hidden : .visible)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func browserBarsHidden() -> some View {
+        if #available(iOS 16.0, *) {
+            toolbar(.hidden, for: .tabBar, .navigationBar)
+        } else {
+            navigationBarHidden(true)
+        }
     }
 }

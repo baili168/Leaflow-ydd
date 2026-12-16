@@ -44,8 +44,8 @@ struct BookmarkListView: View {
                             .appThemeText(.secondary)
                     }
                 }
-                if !bookmarks.isEmpty {
-                    ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if !bookmarks.isEmpty {
                         EditButton()
                     }
                 }

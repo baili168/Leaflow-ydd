@@ -342,7 +342,7 @@ struct ReaderPrimarySheetsModifier: ViewModifier {
             }
             .sheet(isPresented: $showChapterTitleSettings) {
                 LFNavigationStack {
-                    ChapterTitleStyleSettingsView(settings: .constant(ReadingSettings.shared))
+                    ChapterTitleStyleSettingsView(settings: ReadingSettings.shared)
                         .toolbar {
                             ToolbarItem(placement: .navigationBarTrailing) {
                                 Button("完成") {

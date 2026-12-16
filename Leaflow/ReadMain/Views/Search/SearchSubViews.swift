@@ -67,15 +67,19 @@ struct SearchHistoryFlowView: View {
                 }
             }
 
-            FlowLayout(spacing: 8) {
-                ForEach(keywords, id: \.self) { keyword in
-                    HistoryChip(keyword: keyword,
-                                onTap: { onTap(keyword) },
-                                onDelete: { onDelete(keyword) })
-                }
+            if #available(iOS 16.0, *) {
+                FlowLayout(spacing: 8) { historyChips }
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), alignment: .leading)], spacing: 8) { historyChips }
             }
         }
         .padding(16)
+    }
+
+    private var historyChips: some View {
+        ForEach(keywords, id: \.self) { keyword in
+            HistoryChip(keyword: keyword, onTap: { onTap(keyword) }, onDelete: { onDelete(keyword) })
+        }
     }
 }
 

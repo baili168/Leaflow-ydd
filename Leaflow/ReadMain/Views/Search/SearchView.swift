@@ -47,8 +47,8 @@ struct SearchView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .searchableIfReady(isSearchFieldReady, text: $vm.searchText, prompt: searchPrompt)
                     .toolbar {
-                        if usesSourceSearch && vm.isSearching {
-                            ToolbarItem(placement: .navigationBarTrailing) {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            if usesSourceSearch && vm.isSearching {
                                 Button("停止") { vm.stopSearch() }
                                     .foregroundColor(.red)
                             }

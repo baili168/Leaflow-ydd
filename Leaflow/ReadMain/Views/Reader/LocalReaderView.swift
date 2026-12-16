@@ -984,7 +984,7 @@ private struct LocalReaderPrimarySheetsModifier: ViewModifier {
             }
             .sheet(isPresented: $showChapterTitleSettings) {
                 LocalReaderSimpleSettingsSheet(isPresented: $showChapterTitleSettings) {
-                    ChapterTitleStyleSettingsView(settings: .constant(ReadingSettings.shared))
+                    ChapterTitleStyleSettingsView(settings: ReadingSettings.shared)
                 }
             }
             .fullScreenCover(isPresented: $showTtsPlayer) {

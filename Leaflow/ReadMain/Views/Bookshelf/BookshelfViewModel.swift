@@ -5,7 +5,7 @@ import Combine
 ///
 /// 封装导入流程和书籍增删逻辑，从 BookshelfView 中提取出来保持 MVVM 一致性。
 /// 纯 UI 状态（isEditing / selectedGroup 等）仍留在 View 层。
-nonisolated
+@MainActor
 final class BookshelfViewModel: ObservableObject {
     private var childObservations: Set<AnyCancellable> = []
 
@@ -36,7 +36,7 @@ final class BookshelfViewModel: ObservableObject {
     @Published var refreshTotal: Int = 0
     
     /// 上次刷新时间戳（URL → Date），避免短时间内重复刷新
-    @Published private var lastRefreshTimes: [String: Date] = [:]
+    private var lastRefreshTimes: [String: Date] = [:]
     /// 刷新去重间隔（5分钟内不重复刷新同一本书）
     private static let refreshDebounceInterval: TimeInterval = 300
     
@@ -144,10 +144,10 @@ final class BookshelfViewModel: ObservableObject {
     // MARK: - 缓存书架项（避免每帧重排）
     
     /// 缓存 key（分组名）与缓存的排序结果
-    @Published private var cachedGroup: String = ""
-    @Published private var cachedOrder: [CachedItemIdentity] = []
+    private var cachedGroup: String = ""
+    private var cachedOrder: [CachedItemIdentity] = []
     /// 数据快照指纹，用于检测数据变化
-    @Published private var cachedFingerprint: Int = 0
+    private var cachedFingerprint: Int = 0
     
     /// 获取书架项的置顶标识符
     @MainActor

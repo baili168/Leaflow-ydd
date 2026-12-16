@@ -1,6 +1,24 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+private struct SourceFileShareButton: View {
+    let fileURL: URL
+    @State private var showing = false
+
+    private var label: some View {
+        Label("分享", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+    }
+
+    var body: some View {
+        if #available(iOS 16.0, *) {
+            ShareLink(item: fileURL, preview: SharePreview(fileURL.lastPathComponent, image: Image(systemName: "doc.text"))) { label }
+        } else {
+            Button { showing = true } label: { label }
+                .sheet(isPresented: $showing) { LFActivitySheet(items: [fileURL]) }
+        }
+    }
+}
+
 // MARK: - 导出视图
 struct ExportSourceView: View {
     @Environment(\.dismiss) private var dismiss
@@ -70,11 +88,7 @@ struct ExportSourceView: View {
                     .disabled(isGenerating)
                     
                     if let fileURL = exportFileURL {
-                        ShareLink(item: fileURL, preview: SharePreview(fileURL.lastPathComponent, image: Image(systemName: "doc.text"))) {
-                            Label("分享", systemImage: "square.and.arrow.up")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
+                        SourceFileShareButton(fileURL: fileURL).buttonStyle(.bordered)
                     } else {
                         Button {} label: {
                             Label("分享", systemImage: "square.and.arrow.up")

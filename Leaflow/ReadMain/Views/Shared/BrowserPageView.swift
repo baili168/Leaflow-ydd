@@ -104,8 +104,7 @@ struct BrowserPageView: View {
         }
         .background(Color(uiColor: browserBackgroundColor).ignoresSafeArea())
         .preferredColorScheme(browserColorScheme)
-        .toolbar(.hidden, for: .tabBar)
-        .toolbar(.hidden, for: .navigationBar)
+        .browserBarsHidden()
         .fullScreenCover(item: $readingModeBook, onDismiss: cleanupTemporaryReadingModeBook) { book in
             LocalReaderView(book: book)
                 .id(book.id)
