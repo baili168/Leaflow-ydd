@@ -62,7 +62,7 @@ jobs:
         id: sim
         with:
           path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
-          key: simulator-x64-ios15-${{ hashFiles('OpenJdkMobile/scripts/**', 'OpenJdkMobile/patches/**', 'LegadoJvmEngine/**', 'scripts/ci-ios15-package.sh') }}
+          key: simulator-x64-ios15-${{ hashFiles('OpenJdkMobile/scripts/**', 'OpenJdkMobile/patches/**', 'LegadoJvmEngine/**', 'scripts/patch-openjdk-zero.py', 'scripts/ci-ios15-package.sh') }}
       - uses: actions/setup-java@v5
         if: steps.sim.outputs.cache-hit != 'true'
         with:
@@ -107,8 +107,8 @@ jobs:
           import pathlib, re
           for f in pathlib.Path('build/smoke').glob('*.log'):
               lines=f.read_text(errors='replace').splitlines()
-              problems=[s for s in lines if 'error:' in s.lower() or 'fatal' in s.lower()]
-              for line in (problems[:12]+lines[-12:]): print('::error::'+line[:600].replace('%','%25'))
+              problems=[s for s in lines if re.search(r'error:|fatal|Internal Error|ShouldNotCallThis|Build failed',s,re.I)]
+              for line in (problems[:80]+lines[-8:]): print('::error::'+line[:600].replace('%','%25'))
           PY
       - uses: actions/upload-artifact@v6
         if: always()
@@ -155,7 +155,7 @@ jobs:
         id: engine
         with:
           path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
-          key: leaflow-arm64-15-${{ runner.arch }}-${{ hashFiles('OpenJdkMobile/scripts/**', 'LegadoJvmEngine/**', 'scripts/ci-ios15-package.sh') }}
+          key: leaflow-arm64-15-${{ runner.arch }}-${{ hashFiles('OpenJdkMobile/scripts/**', 'LegadoJvmEngine/**', 'scripts/patch-openjdk-zero.py', 'scripts/ci-ios15-package.sh') }}
       - uses: actions/cache/restore@v5
         id: host
         if: steps.engine.outputs.cache-hit != 'true'
