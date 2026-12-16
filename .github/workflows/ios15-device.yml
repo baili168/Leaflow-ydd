@@ -11,7 +11,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  previous-diagnostics:
+    if: contains(github.event.head_commit.message, '[read-smoke]')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: startup-49754841860
+          run-id: 49754841860
+          github-token: ${{ github.token }}
+          path: smoke
+      - name: Extract startup evidence
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, json
+          data=[]
+          for f in pathlib.Path('smoke').iterdir():
+              if f.name in ['err-1.log','out-1.log','runtime.txt','device.log','launch.log']:
+                  lines=f.read_text(errors='replace').splitlines()
+                  if f.name=='launch.log': lines=lines[-55:]
+                  if f.name=='device.log': lines=[s for s in lines if re.search('LeaflowSmoke|Exception|abort|Fatal|fault|dyld|JVM|crash|[Ee]rror',s)][-30:]
+                  data.extend([f.name]+lines[:75])
+              elif f.suffix=='.ips':
+                  report=json.loads(f.read_text().split('\n',1)[1]); t=report['threads'][report.get('faultingThread',0)]
+                  data.extend([f.name,str(report.get('exception')),str(report.get('termination')),str(t.get('queue'))]+[str(frame) for frame in t['frames'][:20]])
+          for i in range(0,len(data),8): print('::notice::'+'%0A'.join(s[:550].replace('%','%25') for s in data[i:i+8]))
+          PY
   startup:
+    if: "!contains(github.event.head_commit.message, '[read-smoke]')"
     runs-on: macos-15-intel
     timeout-minutes: 125
     defaults:
@@ -87,6 +117,7 @@ jobs:
           path: build/smoke/
           retention-days: 7
   device:
+    if: "!contains(github.event.head_commit.message, '[read-smoke]')"
     runs-on: macos-15-intel
     timeout-minutes: 180
     defaults:
