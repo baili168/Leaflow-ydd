@@ -115,6 +115,24 @@ jobs:
               problems=[s for s in lines if re.search(r'error:|fatal|Internal Error|ShouldNotCallThis|Build failed',s,re.I)]
               for line in (problems[:80]+lines[-8:]): print('::error::'+line[:600].replace('%','%25'))
           PY
+      - name: Publish launch checkpoints and original fault context
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          evidence=[]
+          for f in sorted(pathlib.Path('build/smoke').glob('*')):
+              if not f.is_file() or f.suffix not in ['.txt','.log']: continue
+              if f.name.startswith(('compile','host','engine','legacy-install')): continue
+              lines=f.read_text(errors='replace').splitlines()
+              if f.name.startswith(('runtime','udid')):
+                  selected=lines[:15]
+              else:
+                  selected=[s for s in lines if re.search(r'LFV|LeaflowSmoke|JNI_CreateJavaVM|Darwin Zero|SIGSEGV|Current thread|Native frames|si_addr|Launch [12]|PASS launch|No bootable',s)]
+              if selected: evidence.extend([f.name]+selected[-100:])
+          for i in range(0,len(evidence),8):
+              print('::notice::'+'%0A'.join(s[:900].replace('%','%25').replace('\r','') for s in evidence[i:i+8]))
+          PY
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -122,7 +140,7 @@ jobs:
           path: build/smoke/
           retention-days: 7
   device:
-    if: "!contains(github.event.head_commit.message, '[read-smoke]')"
+    if: "!contains(github.event.head_commit.message, '[read-smoke]') && !contains(github.event.head_commit.message, '[startup-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 180
     defaults:
