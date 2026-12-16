@@ -33,6 +33,28 @@ install_legacy() (
   xcrun simctl runtime list
 )
 
+# Linux-free, code-signed Apple runtimes boot under Xcode 26, but the first
+# boot after registration sometimes waits indefinitely for SpringBoard. Retry
+# with a clean device before declaring the runtime unavailable.
+boot_ios15() {
+  local runtime="$1"
+  local candidate attempt
+  for attempt in 1 2 3; do
+    echo "iOS 15 runtime boot attempt $attempt"
+    candidate=$(xcrun simctl create "LeaflowTest$attempt" com.apple.CoreSimulator.SimDeviceType.iPhone-13 "$runtime") || return 1
+    if xcrun simctl boot "$candidate" 2>/dev/null || true; then :; fi
+    if python3 -c 'import subprocess,sys;subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],timeout=420,check=True)' "$candidate"; then
+      udid="$candidate"
+      echo "$runtime" > "$dir/runtime.txt"
+      echo "$udid" > "$dir/udid.txt"
+      return 0
+    fi
+    xcrun simctl shutdown "$candidate" 2>/dev/null || true
+    xcrun simctl delete "$candidate" 2>/dev/null || true
+  done
+  return 1
+}
+
 if ! xcrun simctl list runtimes | grep -q 'iOS 15\.'; then
   set +e
   install_legacy > "$dir/legacy-install.log" 2>&1
@@ -49,14 +71,10 @@ udid=''
 while read -r runtime; do
   [[ "$runtime" == *.iOS-15-* ]] || continue
   echo "Trying $runtime"
-  if candidate=$(xcrun simctl create LeaflowTest com.apple.CoreSimulator.SimDeviceType.iPhone-13 "$runtime") &&
-    python3 -c 'import subprocess,sys;subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],timeout=200,check=True)' "$candidate"; then
-    udid="$candidate"
-    break
-  fi
+  if boot_ios15 "$runtime"; then break; fi
 done < "$dir/candidates.txt"
 test -n "$udid" || { echo 'No bootable iOS 15 simulator. Legacy launch not tested.'; exit 1; }
-echo "Testing $runtime on $udid" | tee "$dir/runtime.txt"
+echo "Testing $runtime on $udid" | tee -a "$dir/runtime.txt"
 trap 'xcrun simctl shutdown "$udid" || true' EXIT
 xcrun simctl install "$udid" "$app"
 container=$(xcrun simctl get_app_container "$udid" "$bundle" data)
