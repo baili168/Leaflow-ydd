@@ -20,8 +20,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          name: startup-49768143835
-          run-id: 49768143835
+          name: startup-49780792043
+          run-id: 49780792043
           github-token: ${{ github.token }}
           path: smoke
       - name: Extract startup evidence
@@ -30,11 +30,13 @@ jobs:
           import pathlib, re, json
           data=[]
           for f in pathlib.Path('smoke').iterdir():
-              if f.name in ['err-1.log','out-1.log','runtime.txt','device.log','launch.log']:
+              if f.is_file() and (f.suffix=='.log' or 'hs_err' in f.name):
                   lines=f.read_text(errors='replace').splitlines()
-                  if f.name=='launch.log': lines=lines[-55:]
-                  if f.name=='device.log': lines=[s for s in lines if re.search('LeaflowSmoke|Exception|abort|Fatal|fault|dyld|JVM|crash|[Ee]rror',s)][-30:]
-                  data.extend([f.name]+lines[:75])
+                  data.append(f.name)
+                  if f.name in ['err-1.log','out-1.log'] or 'hs_err' in f.name:
+                      data.extend(lines[:140])
+                  else:
+                      data.extend(s for s in lines if re.search('LeaflowSmoke|Exception|abort|Fatal|fault|dyld|JVM|crash|Internal Error|ShouldNotCallThis|No bootable|Launch [12]',s,re.I))
               elif f.suffix=='.ips':
                   report=json.loads(f.read_text().split('\n',1)[1]); t=report['threads'][report.get('faultingThread',0)]
                   data.extend([f.name,str(report.get('exception')),str(report.get('termination')),str(t.get('queue'))]+[str(frame) for frame in t['frames'][:20]])
