@@ -94,9 +94,24 @@ new_print = """void os::print_context(outputStream* st, const void* context) {
     st->print_cr("Darwin Zero context: unavailable");
     return;
   }
-  st->print_cr("Darwin Zero context: pc=%p sp=%p fp=%p",
+#if defined(__APPLE__) && defined(__x86_64__)
+  const auto* state = &uc->uc_mcontext->LF_DARWIN_UC(ss, rax);
+  st->print_cr("Darwin Zero x86_64 pc=%p sp=%p fp=%p rax=%llx rbx=%llx rcx=%llx rdx=%llx rdi=%llx rsi=%llx r8=%llx r9=%llx r10=%llx r11=%llx r12=%llx r13=%llx r14=%llx r15=%llx flags=%llx",
+               (void*)os::Posix::ucontext_get_pc(uc), (void*)lf_ucontext_sp(uc),
+               (void*)lf_ucontext_fp(uc), state[0], state[1], state[2], state[3],
+               state[4], state[5], state[8], state[9], state[10], state[11],
+               state[12], state[13], state[14], state[15], state[17]);
+#elif defined(__APPLE__) && (defined(__aarch64__) || defined(__arm64__))
+  const auto* state = &uc->uc_mcontext->LF_DARWIN_UC(ss, x[0]);
+  st->print_cr("Darwin Zero arm64 pc=%p sp=%p fp=%p lr=%p x0=%llx x1=%llx x2=%llx x3=%llx x4=%llx x5=%llx x6=%llx x7=%llx",
+               (void*)os::Posix::ucontext_get_pc(uc), (void*)lf_ucontext_sp(uc),
+               (void*)lf_ucontext_fp(uc), (void*)uc->uc_mcontext->LF_DARWIN_UC(ss, lr),
+               state[0], state[1], state[2], state[3], state[4], state[5], state[6], state[7]);
+#else
+  st->print_cr("Darwin Zero context pc=%p sp=%p fp=%p",
                (void*)os::Posix::ucontext_get_pc(uc),
                (void*)lf_ucontext_sp(uc), (void*)lf_ucontext_fp(uc));
+#endif
 }
 
 void os::print_register_info(outputStream *st, const void *context, int& continuation) {
