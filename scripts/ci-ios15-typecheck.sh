@@ -15,8 +15,9 @@ mkdir "$work/zip"
 curl -fsSL --retry 3 "https://codeload.github.com/weichsel/ZIPFoundation/tar.gz/$pin" | tar -xz -C "$work/zip" --strip-components 1
 xcrun swiftc "${flags[@]}" -swift-version 5 -module-name ZIPFoundation -emit-module \
   -emit-module-path "$work/ZIPFoundation.swiftmodule" "$work"/zip/Sources/ZIPFoundation/*.swift
-find Leaflow -name '*.swift' -type f | LC_ALL=C sort > "$work/sources"
+sources=()
+while IFS= read -r -d '' file; do sources+=("$file"); done < <(find Leaflow -type f -name '*.swift' -print0)
 xcrun swiftc "${flags[@]}" -typecheck -module-name Leaflow -swift-version 6 \
   -I "$work" -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault \
   -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature MemberImportVisibility \
-  -D RELEASE -filelist "$work/sources"
+  -D RELEASE "${sources[@]}"
