@@ -92,7 +92,9 @@ build_slice() {
     fi
 
     echo ">>> Building static-libs-image for $conf_name..."
-    make CONF="$conf_name" JOBS="$NCPU" static-libs-image
+    # Runtime jimage assembly needs the target platform's compiled Java module
+    # classes as well as the interpreter/native static libraries.
+    make CONF="$conf_name" JOBS="$NCPU" jdk static-libs-image
   )
 
   local archive
