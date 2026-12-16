@@ -4,12 +4,17 @@ import WebKit
 private extension WKWebView {
     // The WebKit completion and the caller both run on the main actor.
     @MainActor func runPageScript(_ source: String, arguments: [String: Any]) async throws -> Any? {
-        try await withCheckedThrowingContinuation { continuation in
+        var result: Any?
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             LFCallPageScript(self, source, arguments) { value, error in
                 if let error { continuation.resume(throwing: error) }
-                else { continuation.resume(returning: value) }
+                else {
+                    result = value
+                    continuation.resume()
+                }
             }
         }
+        return result
     }
 }
 

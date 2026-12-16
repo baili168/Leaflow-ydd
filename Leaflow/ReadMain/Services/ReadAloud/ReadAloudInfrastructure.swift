@@ -37,7 +37,7 @@ final class ReadAloudAudioSessionController: ReadAloudAudioSessionControlling {
     private let mixWithOthers: @MainActor () -> Bool
     private let transitionQueue = AsyncSerialQueue()
     private var activeLease: ReadAloudAudioSessionLease?
-    private var interruptionObserver: (any NSObjectProtocol)?
+    private let interruptionObserver = UncheckedLockedState<(any NSObjectProtocol)?>(nil)
 
     init(
         backend: ReadAloudAudioSessionBackend = AVReadAloudAudioSessionBackend(),
@@ -47,7 +47,7 @@ final class ReadAloudAudioSessionController: ReadAloudAudioSessionControlling {
     ) {
         self.backend = backend
         self.mixWithOthers = mixWithOthers
-        interruptionObserver = NotificationCenter.default.addObserver(
+        interruptionObserver.value = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification,
             object: AVAudioSession.sharedInstance(),
             queue: .main
@@ -61,8 +61,8 @@ final class ReadAloudAudioSessionController: ReadAloudAudioSessionControlling {
     }
 
     deinit {
-        if let interruptionObserver {
-            NotificationCenter.default.removeObserver(interruptionObserver)
+        if let token = interruptionObserver.value {
+            NotificationCenter.default.removeObserver(token)
         }
     }
 
