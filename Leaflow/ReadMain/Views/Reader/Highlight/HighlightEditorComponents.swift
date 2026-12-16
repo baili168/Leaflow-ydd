@@ -248,8 +248,8 @@ struct HighlightEditorToolbar: ViewModifier {
         content
             .navigationBarBackButtonHidden(hasChanges)
             .toolbar {
-                if hasChanges {
-                    ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) {
+                    if hasChanges {
                         Button("取消") { confirmDiscard = true }
                     }
                 }

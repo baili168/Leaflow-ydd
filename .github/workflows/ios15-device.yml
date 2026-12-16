@@ -54,9 +54,10 @@ jobs:
           import pathlib,re
           for log in pathlib.Path('build/logs').glob('*.log'):
               lines = log.read_text(errors='replace').splitlines()
-              errors = [s for s in lines if re.search(r'error:|FAILED|Error |FAILURE:|^e: ', s, re.I)]
-              for s in (errors or lines[-10:])[:40]:
-                  print('::error::' + s[:1400].replace('%', '%25'))
+              errors = list(dict.fromkeys(s for s in lines if re.search(r'^\S.*(?:error:|FAILED|Error |FAILURE:)|^error:|^e: ', s, re.I)))
+              report = errors[:200] + lines[-12:]
+              for i in range(0, len(report), 6):
+                  print('::error::' + '%0A'.join(s[:600].replace('%', '%25') for s in report[i:i+6]))
           PY
       - uses: actions/upload-artifact@v6
         if: always()
