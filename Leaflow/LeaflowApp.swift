@@ -122,6 +122,9 @@ struct LeaflowApp: App {
         LegadoIO.setThreadCount(initialThreadCount)
         Task(priority: .userInitiated) {
             await LegadoCoreEngineRuntime.ensureBooted()
+            #if targetEnvironment(simulator)
+            await SimulatorRuleSmoke.runIfRequested()
+            #endif
         }
         
         Task { @MainActor in

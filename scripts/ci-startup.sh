@@ -78,22 +78,28 @@ echo "Testing $runtime on $udid" | tee -a "$dir/runtime.txt"
 trap 'xcrun simctl shutdown "$udid" || true' EXIT
 xcrun simctl install "$udid" "$app"
 container=$(xcrun simctl get_app_container "$udid" "$bundle" data)
+python3 scripts/ci-rule-fixture.py "$dir/fixture-url.txt" > "$dir/fixture.log" 2>&1 &
+fixture_pid=$!
+trap 'kill "$fixture_pid" 2>/dev/null || true; xcrun simctl shutdown "$udid" || true' EXIT
+for i in {1..100}; do [[ -s "$dir/fixture-url.txt" ]] && break; sleep 0.2; done
+test -s "$dir/fixture-url.txt"
+export SIMCTL_CHILD_LEAFLOW_SMOKE_BASE=$(cat "$dir/fixture-url.txt")
 for pass in 1 2; do
   pid=$(xcrun simctl launch --stdout="$dir/out-$pass.log" --stderr="$dir/err-$pass.log" "$udid" "$bundle" | awk '/com.leaflow.app:/ {print $NF}')
   [[ "$pid" =~ ^[0-9]+$ ]]
   echo "Launch $pass pid $pid"
   reached() { [[ -f "$container/tmp/leaflow-$1" && $(cat "$container/tmp/leaflow-$1") == "$pid" ]]; }
-  for i in {1..60}; do
-    if ! kill -0 "$pid" 2>/dev/null || reached jvm-failed; then break; fi
-    if reached shelf && reached responsive && reached jvm-ready; then break; fi
+  for i in {1..240}; do
+    if ! kill -0 "$pid" 2>/dev/null || reached jvm-failed || reached rules-failed; then break; fi
+    if reached shelf && reached responsive && reached jvm-ready && reached rules-ready; then break; fi
     sleep 1
   done
   sleep 3
   xcrun simctl io "$udid" screenshot "$dir/screen-$pass.png" || true
-  for mark in init services shelf responsive jvm-start jvm-ready jvm-failed; do
+  for mark in init services shelf responsive jvm-start jvm-ready jvm-failed rhino-ready search-ready toc-ready content-ready rules-ready rules-failed; do
     if reached "$mark"; then echo "Launch $pass $mark"; fi
   done
-  if ! kill -0 "$pid" 2>/dev/null || ! reached responsive || ! reached shelf || ! reached jvm-ready; then
+  if ! kill -0 "$pid" 2>/dev/null || ! reached responsive || ! reached shelf || ! reached jvm-ready || ! reached rules-ready; then
     xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "Leaflow"' > "$dir/device.log" || true
     find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" "$RUNNER_TEMP" \
       -type f \( -name 'hs_err_pid*' -o -name 'java_error_in_Leaflow*' \) \
