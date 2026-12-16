@@ -20,4 +20,4 @@ while IFS= read -r -d '' file; do sources+=("$file"); done < <(find Leaflow -typ
 xcrun swiftc "${flags[@]}" -typecheck -whole-module-optimization -module-name Leaflow -swift-version 6 \
   -I "$work" -default-isolation MainActor -enable-upcoming-feature NonisolatedNonsendingByDefault \
   -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature MemberImportVisibility \
-  -D RELEASE "${sources[@]}"
+  -import-objc-header Leaflow/Leaflow-Bridging-Header.h -D RELEASE "${sources[@]}"

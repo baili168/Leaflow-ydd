@@ -772,10 +772,10 @@ final class ChapterTitleSnapshotService: NSObject, WKNavigationDelegate {
         }
         return contentHeight();
         """
-        webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { [weak self] result in
+        LFCallPageScript(webView, script, [:]) { [weak self] value, error in
             guard let self, self.pendingAutoHeight, self.measurementGeneration == generation else { return }
             self.cleanupAutoHeight()
-            guard case .success(let value) = result, let height = value as? Double,
+            guard error == nil, let height = value as? Double,
                   height.isFinite, height > 1 else {
                 self.done(nil)
                 return

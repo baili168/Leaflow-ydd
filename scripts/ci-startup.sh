@@ -17,7 +17,20 @@ install_legacy() (
   pkg=$(find "$mount" -name '*.pkg' -maxdepth 2 -print -quit)
   test -n "$pkg"
   pkgutil --check-signature "$pkg"
-  sudo installer -pkg "$pkg" -target /
+  # The legacy package has a relative install location. New macOS installers
+  # refuse to unpack it at /. Install only its runtime in CoreSimulator's path.
+  extracted="$RUNNER_TEMP/leaflow-runtime"
+  pkgutil --expand-full "$pkg" "$extracted"
+  runtime=$(find "$extracted" -type d -name '*.simruntime' -print -quit)
+  if [[ -z "$runtime" ]]; then
+    runtime=$(find "$extracted" -type d -name Payload -print -quit)
+  fi
+  test -d "$runtime/Contents/Resources/RuntimeRoot"
+  destination='/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 15.2.simruntime'
+  sudo mkdir -p "$(dirname "$destination")"
+  sudo mv "$runtime" "$destination"
+  xcrun simctl list runtimes
+  xcrun simctl runtime list
 )
 
 if ! xcrun simctl list runtimes | grep -q 'iOS 15\.'; then

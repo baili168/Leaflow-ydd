@@ -1,6 +1,18 @@
 import UIKit
 import WebKit
 
+private extension WKWebView {
+    // The WebKit completion and the caller both run on the main actor.
+    @MainActor func runPageScript(_ source: String, arguments: [String: Any]) async throws -> Any? {
+        try await withCheckedThrowingContinuation { continuation in
+            LFCallPageScript(self, source, arguments) { value, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: value) }
+            }
+        }
+    }
+}
+
 nonisolated struct WebPageCurlGlassSlot: Equatable, Sendable {
     let commentIndex: Int
     let rect: CGRect
@@ -247,7 +259,7 @@ final class WebPageCurlWebView: NSObject, WKNavigationDelegate, WKScriptMessageH
                 Logger.warning("[ReaderExt] \(error.localizedDescription)", module: .reader)
             }
         }
-        let value = try await view.callAsyncJavaScript(
+        let value = try await view.runPageScript(
             """
             const result = await QiReaderPaged.install(input, measure);
             if (presentation) {
@@ -256,8 +268,7 @@ final class WebPageCurlWebView: NSObject, WKNavigationDelegate, WKScriptMessageH
             }
             return result;
             """,
-            arguments: ["input": input, "measure": measure, "presentation": presentation?.arguments as Any? ?? NSNull()],
-            contentWorld: .page
+            arguments: ["input": input, "measure": measure, "presentation": presentation?.arguments as Any? ?? NSNull()]
         )
         try checkContentProcess(generation)
         documentID = document.id
@@ -271,13 +282,12 @@ final class WebPageCurlWebView: NSObject, WKNavigationDelegate, WKScriptMessageH
         let generation = contentProcessGeneration
         var arguments = presentation.arguments
         arguments["clearsSelection"] = clearsSelection
-        let value = try await view.callAsyncJavaScript(
+        let value = try await view.runPageScript(
             """
             if (clearsSelection) getSelection().removeAllRanges();
             return QiReaderPaged.show(page, start, length, color, title);
             """,
-            arguments: arguments,
-            contentWorld: .page
+            arguments: arguments
         )
         try checkContentProcess(generation)
         return Self.decodeGlassSlots(from: value)
@@ -285,10 +295,9 @@ final class WebPageCurlWebView: NSObject, WKNavigationDelegate, WKScriptMessageH
 
     func queryVisibleGlassSlots() async throws -> [WebPageCurlGlassSlot] {
         let generation = contentProcessGeneration
-        let value = try await view.callAsyncJavaScript(
+        let value = try await view.runPageScript(
             "return QiReaderPaged.visibleGlassSlots();",
-            arguments: [:],
-            contentWorld: .page
+            arguments: [:]
         )
         try checkContentProcess(generation)
         return Self.decodeGlassSlots(from: value)
