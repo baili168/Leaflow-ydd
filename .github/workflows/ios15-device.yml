@@ -54,15 +54,15 @@ jobs:
         id: host
         if: steps.engine.outputs.cache-hit != 'true'
         with:
-          path: ~/.local/legado-toolchain/src/openjdk-mobile/build/leaflow-host/jdk
-          key: leaflow-host-jdk28-${{ runner.arch }}-c13417aa-v1
+          path: ~/.local/legado-toolchain/src/openjdk-mobile/build/leaflow-host/images/jdk
+          key: leaflow-host-jdk28-${{ runner.arch }}-c13417aa-v2
       - name: Build macOS JDK tools and prepare libffi
         if: steps.engine.outputs.cache-hit != 'true'
         run: bash scripts/ci-ios15-package.sh host 2>&1 | tee build/logs/host.log
       - uses: actions/cache/save@v5
         if: steps.engine.outputs.cache-hit != 'true' && steps.host.outputs.cache-hit != 'true'
         with:
-          path: ~/.local/legado-toolchain/src/openjdk-mobile/build/leaflow-host/jdk
+          path: ~/.local/legado-toolchain/src/openjdk-mobile/build/leaflow-host/images/jdk
           key: ${{ steps.host.outputs.cache-primary-key }}
       - name: Build arm64 OpenJDK and Legado
         if: steps.engine.outputs.cache-hit != 'true'

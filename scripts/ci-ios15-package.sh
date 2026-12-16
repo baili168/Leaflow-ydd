@@ -5,7 +5,7 @@ source OpenJdkMobile/scripts/ios_build_common.sh
 tools="$HOME/.local/legado-toolchain"
 mobile="$tools/src/openjdk-mobile"
 export PATH="$tools/tools/bin:$PATH"
-export LEAFLOW_HOST_BIN="$mobile/build/leaflow-host/jdk/bin"
+export LEAFLOW_HOST_BIN="$mobile/build/leaflow-host/images/jdk/bin"
 if [[ ${1:-} == host ]]; then
 mkdir -p "$tools/jdk21/Contents" "$tools/tools/bin" "$tools/downloads" "$mobile"
 ln -s "$JAVA_HOME" "$tools/jdk21/Contents/Home"
@@ -23,7 +23,7 @@ if [[ ! -x "$LEAFLOW_HOST_BIN/jmod" ]]; then
   cd "$mobile"
   bash configure --with-conf-name=leaflow-host --with-boot-jdk="$tools/jdk26/Contents/Home" \
     --disable-warnings-as-errors --with-native-debug-symbols=none
-  make CONF=leaflow-host JOBS="$(sysctl -n hw.ncpu)" jdk
+  make CONF=leaflow-host JOBS="$(sysctl -n hw.ncpu)" jdk-image
 )
 fi
 "$LEAFLOW_HOST_BIN/jmod" --version
