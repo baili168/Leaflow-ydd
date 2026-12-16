@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   device:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 180
     defaults:
       run:
