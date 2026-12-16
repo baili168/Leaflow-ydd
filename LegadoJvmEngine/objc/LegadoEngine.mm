@@ -557,6 +557,8 @@ bool EnsureJvmBooted(NSError * _Nullable * _Nullable outError) {
         if (outError) *outError = err;
         return false;
     }
+    os_log_info(LegadoEngineLog(), "JVM resolved javaHome=%{public}@ jarBytes=%{public}llu",
+                javaHome, (unsigned long long)[[[NSFileManager defaultManager] attributesOfItemAtPath:jarPath error:nil] fileSize]);
 
     NSString *tmpDir = NSTemporaryDirectory() ?: @"/tmp";
     NSString *tzName = [NSTimeZone localTimeZone].name ?: @"UTC";
@@ -590,6 +592,7 @@ bool EnsureJvmBooted(NSError * _Nullable * _Nullable outError) {
         "-Xss512k",
         "-XX:+UseSerialGC",
         "-Dkotlinx.coroutines.io.parallelism=16",
+        "-Xlog:os+thread=trace,os+signal=trace,init=debug:stderr:uptime,tid,level,tags",
     };
     std::vector<JavaVMOption> vmOpts(opts.size());
     for (size_t i = 0; i < opts.size(); ++i) {
@@ -605,7 +608,9 @@ bool EnsureJvmBooted(NSError * _Nullable * _Nullable outError) {
 
     JavaVM *createdVm = nullptr;
     JNIEnv *env = nullptr;
+    os_log_info(LegadoEngineLog(), "JNI_CreateJavaVM enter options=%{public}d", args.nOptions);
     jint rc = JNI_CreateJavaVM(&createdVm, (void **)&env, &args);
+    os_log_info(LegadoEngineLog(), "JNI_CreateJavaVM return rc=%{public}d vm=%{public}p env=%{public}p", (int)rc, createdVm, env);
     if (rc != JNI_OK || !createdVm || !env) {
         NSError *err = [NSError errorWithDomain:LegadoEngineErrorDomain code:500
                                        userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"JNI_CreateJavaVM failed: %d", (int)rc]}];
