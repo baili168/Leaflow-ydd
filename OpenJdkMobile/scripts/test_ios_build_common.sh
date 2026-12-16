@@ -9,7 +9,9 @@ touch "$TEST_DIR/libtest.a"
 
 xcrun() {
   case "$1" in
-    lipo) return "${MOCK_ARCH_STATUS:-0}" ;;
+    lipo)
+      [[ $# == 4 && $2 == "$TEST_DIR/libtest.a" && $3 == -verify_arch && $4 == arm64 ]] || return 1
+      return "${MOCK_ARCH_STATUS:-0}" ;;
     otool) printf '%s\n' "$MOCK_LOAD_COMMANDS" ;;
     *) return 1 ;;
   esac

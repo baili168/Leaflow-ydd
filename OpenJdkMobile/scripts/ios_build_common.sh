@@ -22,7 +22,7 @@ ios_verify_macho() {
     echo "ERROR: Missing iOS binary: $binary" >&2
     return 1
   fi
-  xcrun lipo -verify_arch "$arch" "$binary" || return 1
+  xcrun lipo "$binary" -verify_arch "$arch" || return 1
   load_commands="$(xcrun otool -l "$binary")" || return 1
   if ! printf '%s\n' "$load_commands" | awk -v limit="$IOS_MIN_VERSION" -v expected="$platform" '
     function newer(value, ceiling, a, b, i) {
