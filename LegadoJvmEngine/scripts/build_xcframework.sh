@@ -59,16 +59,18 @@ build_jimage() {
   local TARGET_PLATFORM="$2"
   local ARCH_OVERRIDE_BUILD="$3"
   local OUT_CACHE="$ENGINE_DIR/build/jimage-cache-$ARCH_KEY"
+  local HOST_JDK="${HOST_JDK28%/bin}"
+  local TARGET_ASSETS="$SIM_BUILD/jdk"
+  local HOST_ASSETS="$HOST_JDK"
 
   # Rebuild whenever module list, OpenJDK archive, conf, cacerts, or tzdb.dat changes
   local SIG_PARTS=("ios-$IOS_MIN_VERSION" "${MODS[@]}")
   local SIG_SOURCE="${ARCH_OVERRIDE_BUILD:-$SIM_BUILD}/images/static-libs/lib/zero/libjvm.a"
   for asset in \
     "$SIG_SOURCE" \
-    "$SIM_BUILD/jdk/lib/tzdb.dat" \
-    "$SIM_BUILD/jdk/lib/security/cacerts" \
-    "${ARCH_OVERRIDE_BUILD:+$ARCH_OVERRIDE_BUILD/jdk/lib/security/cacerts}" \
-    "$SIM_BUILD/jdk/conf/security/java.security"; do
+    "$HOST_ASSETS/lib/tzdb.dat" \
+    "$HOST_ASSETS/lib/security/cacerts" \
+    "$HOST_ASSETS/conf/security/java.security"; do
     if [ -n "$asset" ] && [ -f "$asset" ]; then
       SIG_PARTS+=("$(stat -f '%z-%m' "$asset" 2>/dev/null || wc -c < "$asset")")
     fi
@@ -119,23 +121,19 @@ build_jimage() {
     --output "$OUT_CACHE"
 
   mkdir -p "$OUT_CACHE/conf" "$OUT_CACHE/lib/security"
-  if [ ! -d "$SIM_BUILD/jdk/conf" ] || [ ! -d "$SIM_BUILD/jdk/lib/security" ] || [ ! -f "$SIM_BUILD/jdk/lib/tzdb.dat" ]; then
-    echo "ERROR: Missing required OpenJDK runtime assets under $SIM_BUILD/jdk" >&2
+  if [ ! -d "$HOST_ASSETS/conf" ] || [ ! -d "$HOST_ASSETS/lib/security" ] || [ ! -f "$HOST_ASSETS/lib/tzdb.dat" ]; then
+    echo "ERROR: Missing host OpenJDK runtime assets under $HOST_ASSETS" >&2
     exit 1
   fi
-  cp -RL "$SIM_BUILD/jdk/conf/"* "$OUT_CACHE/conf/"
-  if [ -n "$ARCH_OVERRIDE_BUILD" ] && [ -d "$ARCH_OVERRIDE_BUILD/jdk/conf" ]; then
-    cp -RL "$ARCH_OVERRIDE_BUILD/jdk/conf/"* "$OUT_CACHE/conf/"
-  fi
-  cp -RL "$SIM_BUILD/jdk/lib/security/"* "$OUT_CACHE/lib/security/"
-  if [ -n "$ARCH_OVERRIDE_BUILD" ] && [ -d "$ARCH_OVERRIDE_BUILD/jdk/lib/security" ]; then
-    cp -RL "$ARCH_OVERRIDE_BUILD/jdk/lib/security/"* "$OUT_CACHE/lib/security/"
-  fi
-  cp -L "$SIM_BUILD/jdk/lib/tzdb.dat" "$OUT_CACHE/lib/"
+  cp -RL "$HOST_ASSETS/conf/"* "$OUT_CACHE/conf/"
+  cp -RL "$HOST_ASSETS/lib/security/"* "$OUT_CACHE/lib/security/"
+  cp -L "$HOST_ASSETS/lib/tzdb.dat" "$OUT_CACHE/lib/"
   if [ -n "$ARCH_OVERRIDE_BUILD" ] && [ -f "$ARCH_OVERRIDE_BUILD/jdk/lib/jvm.cfg" ]; then
     cp -L "$ARCH_OVERRIDE_BUILD/jdk/lib/jvm.cfg" "$OUT_CACHE/lib/"
   elif [ -f "$SIM_BUILD/jdk/lib/jvm.cfg" ]; then
     cp -L "$SIM_BUILD/jdk/lib/jvm.cfg" "$OUT_CACHE/lib/"
+  elif [ -f "$HOST_ASSETS/lib/jvm.cfg" ]; then
+    cp -L "$HOST_ASSETS/lib/jvm.cfg" "$OUT_CACHE/lib/"
   fi
   if [ ! -f "$OUT_CACHE/lib/modules" ] || [ ! -f "$OUT_CACHE/lib/security/cacerts" ] || [ ! -f "$OUT_CACHE/lib/tzdb.dat" ]; then
     echo "ERROR: Incomplete jimage cache at $OUT_CACHE (missing modules/cacerts/tzdb.dat)" >&2
