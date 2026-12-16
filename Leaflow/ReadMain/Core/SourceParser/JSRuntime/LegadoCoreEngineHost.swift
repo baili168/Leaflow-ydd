@@ -637,6 +637,9 @@ nonisolated enum LegadoCoreEngineRuntime {
         let dirPath = dataDirectoryURL.path
         let defaultHost = _defaultPlatformHost
         do {
+            #if targetEnvironment(simulator)
+            LaunchProbe.record("jvm-start")
+            #endif
             try LegadoEngine.initialize(withDataDir: dirPath)
             LegadoEngine.registerDefaultHost(defaultHost)
             isBootedFlag.value = true
@@ -644,7 +647,14 @@ nonisolated enum LegadoCoreEngineRuntime {
                 LegadoEngine.updateRuntimeConfig(cfg)
             }
             PlatformNetworkMonitor.shared.startIfNeeded()
+            #if targetEnvironment(simulator)
+            LaunchProbe.record("jvm-ready")
+            #endif
         } catch {
+            #if targetEnvironment(simulator)
+            LaunchProbe.record("jvm-failed")
+            NSLog("LeaflowSmoke JVM failed: %@", error.localizedDescription)
+            #endif
             Logger.error("[LegadoEngine] JVM bootstrap failed (will retry on next call): \(error.localizedDescription)")
         }
     }

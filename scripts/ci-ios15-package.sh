@@ -29,6 +29,11 @@ fi
 "$LEAFLOW_HOST_BIN/jmod" --version
 exit 0
 fi
+if [[ ${1:-} == simulator ]]; then
+  bash OpenJdkMobile/scripts/build_openjdk_ios.sh sim-x86_64
+  SIMULATOR_ONLY=1 bash LegadoJvmEngine/scripts/build_xcframework.sh
+  exit 0
+fi
 if [[ ${1:-} == engine ]]; then
 bash OpenJdkMobile/scripts/build_openjdk_ios.sh device
 DEVICE_ONLY=1 bash LegadoJvmEngine/scripts/build_xcframework.sh

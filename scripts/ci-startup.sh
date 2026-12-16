@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dir="$PWD/build/smoke"
+app="$PWD/build/Sim/Build/Products/Release-iphonesimulator/Leaflow.app"
+bundle=com.leaflow.app
+test -s "$app/Frameworks/LegadoCoreEngine.framework/lib/legado-core-all.jar"
+mkdir -p "$dir"
+
+install_legacy() (
+  set -e
+  mount=$(mktemp -d)
+  dmg="$RUNNER_TEMP/ios15.dmg"
+  curl --max-time 450 --retry 1 -fLsS -o "$dmg" https://devimages-cdn.apple.com/downloads/xcode/simulators/com.apple.pkg.iPhoneSimulatorSDK15_2-15.2.1.1643410298.dmg
+  hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+  trap 'hdiutil detach "$mount" || true' EXIT
+  pkg=$(find "$mount" -name '*.pkg' -maxdepth 2 -print -quit)
+  test -n "$pkg"
+  pkgutil --check-signature "$pkg"
+  sudo installer -pkg "$pkg" -target /
+)
+
+if ! xcrun simctl list runtimes | grep -q 'iOS 15\.'; then
+  set +e
+  install_legacy > "$dir/legacy-install.log" 2>&1
+  result=$?
+  set -e
+  echo "iOS 15.2 installer status $result"
+  tail -12 "$dir/legacy-install.log"
+fi
+xcrun simctl list runtimes | tee "$dir/runtime-after-install.txt"
+xcrun simctl list -j runtimes | python3 -c 'import json,sys
+items=[r for r in json.load(sys.stdin)["runtimes"] if r["identifier"].split(".")[-1].startswith("iOS-") and r["isAvailable"] and int(r["version"].split(".")[0])>=15]
+for r in sorted(items,key=lambda r: tuple(map(int,r["version"].split(".")))): print(r["identifier"])' > "$dir/candidates.txt"
+udid=''
+while read -r runtime; do
+  echo "Trying $runtime"
+  if candidate=$(xcrun simctl create LeaflowTest com.apple.CoreSimulator.SimDeviceType.iPhone-13 "$runtime") &&
+    python3 -c 'import subprocess,sys;subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],timeout=200,check=True)' "$candidate"; then
+    udid="$candidate"
+    break
+  fi
+done < "$dir/candidates.txt"
+test -n "$udid" || { echo 'No bootable iOS simulator'; exit 1; }
+echo "Testing $runtime on $udid" | tee "$dir/runtime.txt"
+trap 'xcrun simctl shutdown "$udid" || true' EXIT
+xcrun simctl install "$udid" "$app"
+container=$(xcrun simctl get_app_container "$udid" "$bundle" data)
+for pass in 1 2; do
+  pid=$(xcrun simctl launch --stdout="$dir/out-$pass.log" --stderr="$dir/err-$pass.log" "$udid" "$bundle" | awk '/com.leaflow.app:/ {print $NF}')
+  [[ "$pid" =~ ^[0-9]+$ ]]
+  echo "Launch $pass pid $pid"
+  reached() { [[ -f "$container/tmp/leaflow-$1" && $(cat "$container/tmp/leaflow-$1") == "$pid" ]]; }
+  for i in {1..60}; do
+    if ! kill -0 "$pid" 2>/dev/null || reached jvm-failed; then break; fi
+    if reached shelf && reached responsive && reached jvm-ready; then break; fi
+    sleep 1
+  done
+  sleep 3
+  xcrun simctl io "$udid" screenshot "$dir/screen-$pass.png" || true
+  for mark in init services shelf responsive jvm-start jvm-ready jvm-failed; do
+    if reached "$mark"; then echo "Launch $pass $mark"; fi
+  done
+  if ! kill -0 "$pid" 2>/dev/null || ! reached responsive || ! reached shelf || ! reached jvm-ready; then
+    xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "Leaflow"' > "$dir/device.log" || true
+    find "$HOME/Library/Logs/DiagnosticReports" -name 'Leaflow*' -type f -exec cp {} "$dir/" \; || true
+    tail -30 "$dir/err-$pass.log" || true
+    echo "Launch $pass failed on $runtime"
+    exit 1
+  fi
+  xcrun simctl terminate "$udid" "$bundle"
+  echo "PASS launch $pass on $runtime" | tee -a "$GITHUB_STEP_SUMMARY"
+done

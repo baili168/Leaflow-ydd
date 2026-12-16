@@ -159,6 +159,14 @@ struct BookshelfView: View {
     var body: some View {
         LFNavigationStack {
             bookshelfChrome
+            #if targetEnvironment(simulator)
+            .onAppear {
+                LaunchProbe.record("shelf")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    LaunchProbe.record("responsive")
+                }
+            }
+            #endif
             .background { ColorMixedBackground(tabPage: .bookshelf).ignoresSafeArea() }
             .bookshelfPresentations(
                 vm: vm,

@@ -11,6 +11,79 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  startup:
+    runs-on: macos-15-intel
+    timeout-minutes: 125
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Select Xcode and inventory installed simulators
+        run: |
+          mkdir -p build/smoke
+          export DEVELOPER_DIR=$(python3 -c 'import glob,re; print(max(glob.glob("/Applications/Xcode_26*.app"),key=lambda p: tuple(map(int,re.findall(r"\d+",p)))))')/Contents/Developer
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun simctl list runtimes | tee build/smoke/runtimes.txt
+      - uses: actions/cache/restore@v5
+        id: sim
+        with:
+          path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
+          key: simulator-x64-ios15-${{ hashFiles('OpenJdkMobile/scripts/**', 'LegadoJvmEngine/**', 'scripts/ci-ios15-package.sh') }}
+      - uses: actions/setup-java@v5
+        if: steps.sim.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '26'
+      - if: steps.sim.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.local/legado-toolchain/jdk26/Contents"
+          ln -s "$JAVA_HOME" "$HOME/.local/legado-toolchain/jdk26/Contents/Home"
+      - uses: actions/setup-java@v5
+        if: steps.sim.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache/restore@v5
+        if: steps.sim.outputs.cache-hit != 'true'
+        with:
+          path: ~/.local/legado-toolchain/src/openjdk-mobile/build/leaflow-host/images/jdk
+          key: leaflow-host-jdk28-${{ runner.arch }}-c13417aa-v2
+      - name: Build simulator OpenJDK and Legado
+        if: steps.sim.outputs.cache-hit != 'true'
+        run: |
+          bash scripts/ci-ios15-package.sh host 2>&1 | tee build/smoke/host.log
+          bash scripts/ci-ios15-package.sh simulator 2>&1 | tee build/smoke/engine.log
+      - uses: actions/cache/save@v5
+        if: steps.sim.outputs.cache-hit != 'true'
+        with:
+          path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
+          key: ${{ steps.sim.outputs.cache-primary-key }}
+      - name: Compile Release for simulator
+        run: |
+          xcodebuild -project Leaflow.xcodeproj -scheme Leaflow -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/build/Sim" \
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES build 2>&1 | tee build/smoke/compile.log
+      - name: Install and launch twice with real JVM
+        run: bash scripts/ci-startup.sh 2>&1 | tee build/smoke/launch.log
+      - if: failure()
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          for f in pathlib.Path('build/smoke').glob('*.log'):
+              lines=f.read_text(errors='replace').splitlines()
+              problems=[s for s in lines if 'error:' in s.lower() or 'fatal' in s.lower()]
+              for line in (problems[:12]+lines[-12:]): print('::error::'+line[:600].replace('%','%25'))
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: startup-${{ github.run_id }}
+          path: build/smoke/
+          retention-days: 7
   device:
     runs-on: macos-15-intel
     timeout-minutes: 180

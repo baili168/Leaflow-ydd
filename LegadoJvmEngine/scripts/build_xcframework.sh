@@ -17,7 +17,10 @@ OUT_XCFRAMEWORK="$DIST_DIR/LegadoCoreEngine.xcframework"
 JAR_PATH="$ENGINE_DIR/build/libs/legado-core-all.jar"
 
 native_builds=("$DEV_BUILD" "$LIBFFI_ROOT/device")
-if [[ ${DEVICE_ONLY:-0} == 1 ]]; then
+if [[ ${SIMULATOR_ONLY:-0} == 1 ]]; then
+  [[ ${DEVICE_ONLY:-0} != 1 ]] || exit 2
+  native_builds=("$SIM_BUILD" "$LIBFFI_ROOT/simulator-x86_64")
+elif [[ ${DEVICE_ONLY:-0} == 1 ]]; then
   # Use the device classes and resources for both the base and overlay.
   SIM_BUILD="$DEV_BUILD"
 else
@@ -148,7 +151,9 @@ build_jimage() {
 if [[ ${DEVICE_ONLY:-0} != 1 ]]; then
   build_jimage "x86_64" "ios-x86_64" ""
 fi
-build_jimage "arm64" "ios-aarch64" "$DEV_BUILD"
+if [[ ${SIMULATOR_ONLY:-0} != 1 ]]; then
+  build_jimage "arm64" "ios-aarch64" "$DEV_BUILD"
+fi
 
 build_slice() {
   local SLICE_NAME="$1"
@@ -273,22 +278,24 @@ EOF
 rm -rf "$BUILD_TMP" "$OUT_XCFRAMEWORK"
 mkdir -p "$BUILD_TMP" "$DIST_DIR"
 
-sim_args=()
+frameworks=()
 if [[ ${DEVICE_ONLY:-0} != 1 ]]; then
   build_slice "ios-simulator" "iphonesimulator" "x86_64-apple-ios$IOS_MIN_VERSION-simulator" \
     "$SIM_BUILD" "$LIBFFI_ROOT/simulator-x86_64/libffi.a" "iPhoneSimulator" \
     "$ENGINE_DIR/build/jimage-cache-x86_64"
-  sim_args=(-framework "$BUILD_TMP/ios-simulator/LegadoCoreEngine.framework")
+  frameworks+=(-framework "$BUILD_TMP/ios-simulator/LegadoCoreEngine.framework")
 fi
 
-build_slice "ios-device" "iphoneos" "arm64-apple-ios$IOS_MIN_VERSION" \
-  "$DEV_BUILD" "$LIBFFI_ROOT/device/libffi.a" "iPhoneOS" \
-  "$ENGINE_DIR/build/jimage-cache-arm64"
+if [[ ${SIMULATOR_ONLY:-0} != 1 ]]; then
+  build_slice "ios-device" "iphoneos" "arm64-apple-ios$IOS_MIN_VERSION" \
+    "$DEV_BUILD" "$LIBFFI_ROOT/device/libffi.a" "iPhoneOS" \
+    "$ENGINE_DIR/build/jimage-cache-arm64"
+  frameworks+=(-framework "$BUILD_TMP/ios-device/LegadoCoreEngine.framework")
+fi
 
 echo ">>> [4/4] Packaging LegadoCoreEngine.xcframework..."
 xcodebuild -create-xcframework \
-  ${sim_args[@]+"${sim_args[@]}"} \
-  -framework "$BUILD_TMP/ios-device/LegadoCoreEngine.framework" \
+  "${frameworks[@]}" \
   -output "$OUT_XCFRAMEWORK"
 
 echo ">>> DONE: $OUT_XCFRAMEWORK"

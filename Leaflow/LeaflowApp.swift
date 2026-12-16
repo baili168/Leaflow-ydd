@@ -65,9 +65,22 @@ enum AppDebugConfiguration {
     #endif
 }
 
+#if targetEnvironment(simulator)
+nonisolated enum LaunchProbe {
+    static func record(_ stage: String) {
+        NSLog("LeaflowSmoke %@", stage)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("leaflow-" + stage)
+        try? Data(String(ProcessInfo.processInfo.processIdentifier).utf8).write(to: url, options: .atomic)
+    }
+}
+#endif
+
 @main
 struct LeaflowApp: App {
     init() {
+        #if targetEnvironment(simulator)
+        LaunchProbe.record("init")
+        #endif
         // 统一调试入口：在这里集中控制日志预设、配置规则调试、SourceParser 内存调试
         AppDebugConfiguration.apply()
 
@@ -101,6 +114,9 @@ struct LeaflowApp: App {
         _ = AppErrorPresenter.shared
         _ = ReadingStatisticsService.shared
         _ = AppThemeManager.shared
+        #if targetEnvironment(simulator)
+        LaunchProbe.record("services")
+        #endif
 
         // 通过 controlQueue 异步预热 LegadoCoreEngine 并同步线程数，避免阻塞主线程或占用全局 GCD 线程
         LegadoIO.setThreadCount(initialThreadCount)
