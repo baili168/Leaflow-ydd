@@ -34,13 +34,9 @@ jobs:
                   lines=f.read_text(errors='replace').splitlines()
                   data.append(f.name)
                   if 'hs_err' in f.name:
-                      selected=[i for i,s in enumerate(lines) if re.search(r'SIGSEGV|Problematic frame|Current thread|JavaThread|Native frames|Java frames|\bps=|\bsp=|\bfp=|^C  \[|^V  \[|^J  |^j  |^Native frames:|^Java frames:|VM Arguments|JNI global|Java Threads|Internal Error|registers:',s)]
-                      keep=set()
-                      for i in selected:
-                          keep.update(range(max(0,i-2),min(len(lines),i+4)))
-                      data.extend(lines[i] for i in sorted(keep)[:320])
+                      data.extend(lines[:210])
                   elif f.name in ['err-1.log','out-1.log']:
-                      data.extend(lines[:70])
+                      data.extend(lines[:30])
                   else:
                       data.extend(s for s in lines if re.search('LeaflowSmoke|Exception|abort|Fatal|fault|dyld|JVM|crash|Internal Error|ShouldNotCallThis|No bootable|Launch [12]',s,re.I))
               elif f.suffix=='.ips':
