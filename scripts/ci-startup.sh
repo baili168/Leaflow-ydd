@@ -47,6 +47,7 @@ items=[r for r in json.load(sys.stdin)["runtimes"] if r["identifier"].split(".")
 for r in sorted(items,key=lambda r: tuple(map(int,r["version"].split(".")))): print(r["identifier"])' > "$dir/candidates.txt"
 udid=''
 while read -r runtime; do
+  [[ "$runtime" == *.iOS-15-* ]] || continue
   echo "Trying $runtime"
   if candidate=$(xcrun simctl create LeaflowTest com.apple.CoreSimulator.SimDeviceType.iPhone-13 "$runtime") &&
     python3 -c 'import subprocess,sys;subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],timeout=200,check=True)' "$candidate"; then
@@ -54,7 +55,7 @@ while read -r runtime; do
     break
   fi
 done < "$dir/candidates.txt"
-test -n "$udid" || { echo 'No bootable iOS simulator'; exit 1; }
+test -n "$udid" || { echo 'No bootable iOS 15 simulator. Legacy launch not tested.'; exit 1; }
 echo "Testing $runtime on $udid" | tee "$dir/runtime.txt"
 trap 'xcrun simctl shutdown "$udid" || true' EXIT
 xcrun simctl install "$udid" "$app"
@@ -77,7 +78,7 @@ for pass in 1 2; do
   if ! kill -0 "$pid" 2>/dev/null || ! reached responsive || ! reached shelf || ! reached jvm-ready; then
     xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "Leaflow"' > "$dir/device.log" || true
     find "$HOME/Library/Logs/DiagnosticReports" -name 'Leaflow*' -type f -exec cp {} "$dir/" \; || true
-    tail -30 "$dir/err-$pass.log" || true
+    head -25 "$dir/err-$pass.log" || true
     echo "Launch $pass failed on $runtime"
     exit 1
   fi

@@ -956,7 +956,11 @@ class AppThemeManager: ObservableObject {
         // 导航栏标题按钮字体
         let buttonFont = UIFont(name: family, size: 17) ?? .systemFont(ofSize: 17)
         navAppearance.buttonAppearance.normal.titleTextAttributes[.font] = buttonFont
-        navAppearance.prominentButtonAppearance.normal.titleTextAttributes[.font] = buttonFont.withSize(17)
+        if #available(iOS 26.0, *) {
+            navAppearance.prominentButtonAppearance.normal.titleTextAttributes[.font] = buttonFont
+        } else {
+            navAppearance.doneButtonAppearance.normal.titleTextAttributes[.font] = buttonFont
+        }
         
         if let font = UIFont(name: family, size: 17) {
             navAppearance.titleTextAttributes[.font] = font
@@ -1009,7 +1013,11 @@ class AppThemeManager: ObservableObject {
         appearance.titleTextAttributes[.foregroundColor] = primaryColor
         appearance.largeTitleTextAttributes[.foregroundColor] = primaryColor
         appearance.buttonAppearance.normal.titleTextAttributes[.foregroundColor] = primaryColor
-        appearance.prominentButtonAppearance.normal.titleTextAttributes[.foregroundColor] = primaryColor
+        if #available(iOS 26.0, *) {
+            appearance.prominentButtonAppearance.normal.titleTextAttributes[.foregroundColor] = primaryColor
+        } else {
+            appearance.doneButtonAppearance.normal.titleTextAttributes[.foregroundColor] = primaryColor
+        }
         return appearance
     }
 
