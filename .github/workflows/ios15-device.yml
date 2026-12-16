@@ -62,7 +62,7 @@ jobs:
         id: sim
         with:
           path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
-          key: simulator-x64-ios15-${{ hashFiles('OpenJdkMobile/scripts/**', 'LegadoJvmEngine/**', 'scripts/ci-ios15-package.sh') }}
+          key: simulator-x64-ios15-${{ hashFiles('OpenJdkMobile/scripts/**', 'OpenJdkMobile/patches/**', 'LegadoJvmEngine/**', 'scripts/ci-ios15-package.sh') }}
       - uses: actions/setup-java@v5
         if: steps.sim.outputs.cache-hit != 'true'
         with:

@@ -77,7 +77,14 @@ for pass in 1 2; do
   done
   if ! kill -0 "$pid" 2>/dev/null || ! reached responsive || ! reached shelf || ! reached jvm-ready; then
     xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "Leaflow"' > "$dir/device.log" || true
+    find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" "$RUNNER_TEMP" \
+      -type f \( -name 'hs_err_pid*' -o -name 'java_error_in_Leaflow*' \) \
+      -exec cp {} "$dir/" \; || true
     find "$HOME/Library/Logs/DiagnosticReports" -name 'Leaflow*' -type f -exec cp {} "$dir/" \; || true
+    for fatal in "$dir"/hs_err_pid*; do
+      [[ -f "$fatal" ]] && head -100 "$fatal"
+    done
+    head -35 "$dir/out-$pass.log" || true
     head -25 "$dir/err-$pass.log" || true
     echo "Launch $pass failed on $runtime"
     exit 1
