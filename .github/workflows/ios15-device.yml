@@ -36,9 +36,10 @@ jobs:
                   if 'hs_err' in f.name:
                       data.extend(lines[:210])
                   elif f.name in ['err-1.log','out-1.log']:
-                      data.extend(lines[:30])
+                      data.extend(lines[:60])
+                      data.extend(s for s in lines if re.search('LFV|JNI_CreateJavaVM|Darwin Zero|SIGSEGV',s,re.I))
                   else:
-                      data.extend(s for s in lines if re.search('LeaflowSmoke|Exception|abort|Fatal|fault|dyld|JVM|crash|Internal Error|ShouldNotCallThis|No bootable|Launch [12]',s,re.I))
+                      data.extend(s for s in lines if re.search('LeaflowSmoke|LFV|JNI_CreateJavaVM|Darwin Zero|Exception|abort|Fatal|fault|dyld|JVM|crash|Internal Error|ShouldNotCallThis|No bootable|Launch [12]',s,re.I))
               elif f.suffix=='.ips':
                   report=json.loads(f.read_text().split('\n',1)[1]); t=report['threads'][report.get('faultingThread',0)]
                   data.extend([f.name,str(report.get('exception')),str(report.get('termination')),str(t.get('queue'))]+[str(frame) for frame in t['frames'][:20]])

@@ -160,3 +160,59 @@ if changes:
     print(f"Applied {', '.join(changes)} to {path}")
 else:
     print(f"Darwin Zero diagnostic patch already applied to {path}")
+
+
+def add_phase_markers(file_path, replacements):
+    file_path = Path(file_path)
+    text = file_path.read_text(encoding="utf-8")
+    if '"logging/log.hpp"' not in text:
+        first = text.find("#include ")
+        if first < 0:
+            raise SystemExit(f"No include found to instrument: {file_path}")
+        end = text.find("\n", first) + 1
+        text = text[:end] + '#include "logging/log.hpp"\n' + text[end:]
+    for needle, replacement, marker in replacements:
+        if marker in text:
+            continue
+        if needle not in text:
+            raise SystemExit(f"OpenJDK phase marker anchor missing in {file_path}: {needle!r}")
+        text = text.replace(needle, replacement, 1)
+    file_path.write_text(text, encoding="utf-8")
+
+
+if len(sys.argv) > 2:
+    root = Path(sys.argv[2])
+    init = root / "share/runtime/init.cpp"
+    add_phase_markers(init, [
+        ("jint init_globals() {", "jint init_globals() {\n  log_info(init)(\"LFV init_globals.begin\");", "LFV init_globals.begin"),
+        ("  jint status = universe_init();", "  log_info(init)(\"LFV universe_init.begin\");\n  jint status = universe_init();\n  log_info(init)(\"LFV universe_init.end status=%d\", (int)status);", "LFV universe_init.begin"),
+        ("  initial_stubs_init();", "  log_info(init)(\"LFV initial_stubs_init.begin\");\n  initial_stubs_init();\n  log_info(init)(\"LFV initial_stubs_init.end\");", "LFV initial_stubs_init.begin"),
+        ("  interpreter_init_stub();", "  log_info(init)(\"LFV interpreter_init_stub.begin\");\n  interpreter_init_stub();\n  log_info(init)(\"LFV interpreter_init_stub.end\");", "LFV interpreter_init_stub.begin"),
+        ("jint init_globals2() {", "jint init_globals2() {\n  log_info(init)(\"LFV init_globals2.begin\");", "LFV init_globals2.begin"),
+        ("  interpreter_init_code();", "  log_info(init)(\"LFV interpreter_init_code.begin\");\n  interpreter_init_code();\n  log_info(init)(\"LFV interpreter_init_code.end\");", "LFV interpreter_init_code.begin"),
+    ])
+
+    threads = root / "share/runtime/threads.cpp"
+    add_phase_markers(threads, [
+        ("  jint status = init_globals();", "  log_info(init)(\"LFV Threads.init_globals.begin thread=%p\", main_thread);\n  jint status = init_globals();\n  log_info(init)(\"LFV Threads.init_globals.end status=%d\", (int)status);", "LFV Threads.init_globals.begin"),
+        ("  status = init_globals2();", "  log_info(init)(\"LFV Threads.init_globals2.begin\");\n  status = init_globals2();\n  log_info(init)(\"LFV Threads.init_globals2.end status=%d\", (int)status);", "LFV Threads.init_globals2.begin"),
+        ("  // Create the VMThread", "  log_info(init)(\"LFV vmthread.create.begin\");\n  // Create the VMThread", "LFV vmthread.create.begin"),
+        ("      while (!vmthread->is_running()) {\n        ml.wait();\n      }", "      while (!vmthread->is_running()) {\n        ml.wait();\n      }\n      log_info(init)(\"LFV vmthread.ready\");", "LFV vmthread.ready"),
+        ("  initialize_java_lang_classes(main_thread, CHECK_JNI_ERR);", "  log_info(init)(\"LFV initialize_java_lang_classes.begin\");\n  initialize_java_lang_classes(main_thread, CHECK_JNI_ERR);\n  log_info(init)(\"LFV initialize_java_lang_classes.end\");", "LFV initialize_java_lang_classes.begin"),
+    ])
+
+    calls = root / "share/runtime/javaCalls.cpp"
+    add_phase_markers(calls, [
+        ("  { JavaCallWrapper link(method, receiver, result, CHECK);",
+         "  { log_info(init)(\"LFV JavaCalls.before_wrapper method=%p state=%d\", method(), (int)thread->thread_state());\n    JavaCallWrapper link(method, receiver, result, CHECK);",
+         "LFV JavaCalls.before_wrapper"),
+        ("      address entry_point;", "      log_info(init)(\"LFV JavaCallWrapper.begin method=%p state=%d\", method(), (int)thread->thread_state());\n      address entry_point;", "LFV JavaCallWrapper.begin"),
+        ("        StubRoutines::call_stub()(", "        log_info(init)(\"LFV JavaCall.invoke method=%p entry=%p call_stub=%p state=%d\", method(), entry_point, StubRoutines::call_stub(), (int)thread->thread_state());\n        StubRoutines::call_stub()(", "LFV JavaCall.invoke"),
+    ])
+
+    zero = root / "cpu/zero/zeroInterpreter_zero.cpp"
+    add_phase_markers(zero, [
+        ("void ZeroInterpreter::invoke_method(Method* method, address entry_point, TRAPS) {",
+         "void ZeroInterpreter::invoke_method(Method* method, address entry_point, TRAPS) {\n  ZeroEntry* ze = (ZeroEntry*)entry_point;\n  address target = ze == nullptr ? nullptr : ze->entry_point();\n  log_info(init)(\"LFV ZeroEntry.invoke method=%p record=%p target=%p state=%d\", method, entry_point, target, (int)THREAD->thread_state());\n  guarantee(ze != nullptr && target != nullptr, \"LFV null ZeroEntry indirect target\");",
+         "LFV ZeroEntry.invoke"),
+    ])
