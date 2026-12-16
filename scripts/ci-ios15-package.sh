@@ -5,6 +5,8 @@ source OpenJdkMobile/scripts/ios_build_common.sh
 tools="$HOME/.local/legado-toolchain"
 mobile="$tools/src/openjdk-mobile"
 export PATH="$tools/tools/bin:$PATH"
+export LEAFLOW_HOST_BIN="$mobile/build/leaflow-host/jdk/bin"
+if [[ ${1:-} == host ]]; then
 mkdir -p "$tools/jdk21/Contents" "$tools/tools/bin" "$tools/downloads" "$mobile"
 ln -s "$JAVA_HOME" "$tools/jdk21/Contents/Home"
 brew install autoconf m4 make
@@ -16,15 +18,23 @@ git -C "$mobile" init
 git -C "$mobile" fetch --depth 1 https://github.com/openjdk/mobile.git c13417aa36f8f44755d0984b58aa735d0b41f233
 git -C "$mobile" checkout --detach FETCH_HEAD
 bash OpenJdkMobile/scripts/setup_toolchain.sh
-export LEAFLOW_HOST_BIN="$mobile/build/leaflow-host/jdk/bin"
+if [[ ! -x "$LEAFLOW_HOST_BIN/jmod" ]]; then
 (
   cd "$mobile"
   bash configure --with-conf-name=leaflow-host --with-boot-jdk="$tools/jdk26/Contents/Home" \
-    --disable-warnings-as-errors --enable-headless-only --with-native-debug-symbols=none
+    --disable-warnings-as-errors --with-native-debug-symbols=none
   make CONF=leaflow-host JOBS="$(sysctl -n hw.ncpu)" jdk
 )
+fi
+"$LEAFLOW_HOST_BIN/jmod" --version
+exit 0
+fi
+if [[ ${1:-} == engine ]]; then
 bash OpenJdkMobile/scripts/build_openjdk_ios.sh device
 DEVICE_ONLY=1 bash LegadoJvmEngine/scripts/build_xcframework.sh
+exit 0
+fi
+[[ ${1:-} == app ]] || { echo 'Expected host, engine, or app' >&2; exit 2; }
 xcodebuild -project Leaflow.xcodeproj -scheme Leaflow -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build/DerivedData" \
   CODE_SIGNING_ALLOWED=NO build

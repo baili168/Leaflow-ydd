@@ -71,6 +71,9 @@ build_slice() {
         --with-libffi-lib="$ffi_dir"
         --with-cups-include="$CUPS_INC"
       )
+      if [ -n "${LEAFLOW_HOST_BIN:-}" ]; then
+        cfg_args+=(--with-build-jdk="${LEAFLOW_HOST_BIN%/bin}")
+      fi
       if [ -n "$extra_flags" ]; then
         cfg_args+=(
           --with-extra-cflags="$extra_flags"

@@ -45,14 +45,43 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Build native engine and package unsigned device IPA
-        run: bash scripts/ci-ios15-package.sh 2>&1 | tee build/logs/package.log
+      - uses: actions/cache/restore@v5
+        id: engine
+        with:
+          path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
+          key: leaflow-arm64-15-${{ runner.arch }}-${{ hashFiles('OpenJdkMobile/scripts/**', 'LegadoJvmEngine/**', 'scripts/ci-ios15-package.sh') }}
+      - uses: actions/cache/restore@v5
+        id: host
+        if: steps.engine.outputs.cache-hit != 'true'
+        with:
+          path: ~/.local/legado-toolchain/src/openjdk-mobile/build/leaflow-host/jdk
+          key: leaflow-host-jdk28-${{ runner.arch }}-c13417aa-v1
+      - name: Build macOS JDK tools and prepare libffi
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: bash scripts/ci-ios15-package.sh host 2>&1 | tee build/logs/host.log
+      - uses: actions/cache/save@v5
+        if: steps.engine.outputs.cache-hit != 'true' && steps.host.outputs.cache-hit != 'true'
+        with:
+          path: ~/.local/legado-toolchain/src/openjdk-mobile/build/leaflow-host/jdk
+          key: ${{ steps.host.outputs.cache-primary-key }}
+      - name: Build arm64 OpenJDK and Legado
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: bash scripts/ci-ios15-package.sh engine 2>&1 | tee build/logs/engine.log
+      - uses: actions/cache/save@v5
+        if: steps.engine.outputs.cache-hit != 'true'
+        with:
+          path: LegadoJvmEngine/dist/LegadoCoreEngine.xcframework
+          key: ${{ steps.engine.outputs.cache-primary-key }}
+      - name: Package and verify unsigned device IPA
+        run: bash scripts/ci-ios15-package.sh app 2>&1 | tee build/logs/package.log
       - name: Publish compiler diagnostics
         if: failure()
         run: |
           python3 - <<'PY'
           import pathlib,re
           for log in pathlib.Path('build/logs').glob('*.log'):
+              if log.stem == 'swift' and any(p.stem != 'swift' for p in log.parent.glob('*.log')):
+                  continue
               lines = log.read_text(errors='replace').splitlines()
               errors = list(dict.fromkeys(s for s in lines if re.search(r'^\S.*(?:error:|FAILED|Error |FAILURE:)|^error:|^e: ', s, re.I)))
               report = errors[:200] + lines[-12:]
