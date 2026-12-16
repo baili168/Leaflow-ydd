@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct CacheManageView: View {
-    @Environment(ChapterCacheService.self) private var chapterCache
+    @EnvironmentObject private var chapterCache: ChapterCacheService
     @State private var cacheSize: String = "计算中..."
     @State private var audioCacheSize: String = "计算中..."
     @State private var mangaCacheSize: String = "计算中..."

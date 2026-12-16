@@ -1,21 +1,20 @@
 import Foundation
 import SwiftUI
-import Observation
+import Combine
 
 @MainActor
-@Observable
-class ReplaceRuleService {
+class ReplaceRuleService: ObservableObject {
     static let shared = ReplaceRuleService()
 
     private let database: AppDatabase
 
-    var rules: [ReplaceRule] = []
-    var isLoading = false
+    @Published var rules: [ReplaceRule] = []
+    @Published var isLoading = false
 
     /// 规则版本号，每次增删改操作后自增，供外部检测规则是否变化
-    private(set) var rulesVersion: Int = 0
+    @Published private(set) var rulesVersion: Int = 0
 
-    private var cachedEnabledRulesJson: String?
+    @Published private var cachedEnabledRulesJson: String?
 
     init(database: AppDatabase = .shared) {
         self.database = database

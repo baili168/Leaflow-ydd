@@ -14,7 +14,7 @@ extension EnvironmentValues {
 private struct AppThemeTextStyleModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     let level: AppThemeTextLevel
     let opacity: Double
@@ -34,7 +34,7 @@ private struct AppThemeTextStyleModifier: ViewModifier {
 private struct AppThemeTextOrWhiteModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     let level: AppThemeTextLevel
     let inverted: Bool
@@ -60,7 +60,7 @@ private struct AppThemeTextOrWhiteModifier: ViewModifier {
 private struct AppThemeTintModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     let level: AppThemeTextLevel
     let opacity: Double
@@ -80,7 +80,7 @@ private struct AppThemeTintModifier: ViewModifier {
 private struct AppThemeAccentModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     let opacity: Double
 
@@ -97,7 +97,7 @@ private struct AppThemeAccentModifier: ViewModifier {
 }
 
 private struct AppAppearanceColorSchemeModifier: ViewModifier {
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     private var colorScheme: ColorScheme {
         themeManager.appAppearanceColorScheme
@@ -108,7 +108,7 @@ private struct AppAppearanceColorSchemeModifier: ViewModifier {
             .environment(\.colorScheme, colorScheme)
             .appThemeColorScheme(colorScheme)
             .preferredColorScheme(colorScheme)
-            .toolbarColorScheme(colorScheme, for: .navigationBar)
+            .lfToolbarColorScheme(colorScheme, for: .navigationBar)
             .tint(themeManager.accentColor(for: colorScheme))
     }
 }
@@ -116,7 +116,7 @@ private struct AppAppearanceColorSchemeModifier: ViewModifier {
 struct AppThemeSettingsLabel: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     let title: String
     let systemImage: String

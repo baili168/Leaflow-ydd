@@ -1,6 +1,6 @@
 import AVFoundation
 import Foundation
-import Observation
+import Combine
 
 nonisolated struct ReadAloudVoice: Identifiable, Hashable, Sendable {
     let id: String
@@ -15,8 +15,7 @@ nonisolated struct ReadAloudVoice: Identifiable, Hashable, Sendable {
 }
 
 @MainActor
-@Observable
-final class ReadAloudPreferences {
+final class ReadAloudPreferences: ObservableObject {
     static let shared = ReadAloudPreferences()
 
     private enum Key {
@@ -33,14 +32,14 @@ final class ReadAloudPreferences {
 
     private let defaults: UserDefaults
 
-    private(set) var selectedHTTPSourceID: Int64?
-    private(set) var systemVoiceIdentifier: String
-    private(set) var systemRate: Float
-    private(set) var systemPitch: Float
-    private(set) var systemQueueAhead: Int
-    private(set) var httpRate: Float
-    private(set) var httpDownloadAhead: Int
-    private(set) var httpTailTrimMilliseconds: Int
+    @Published private(set) var selectedHTTPSourceID: Int64?
+    @Published private(set) var systemVoiceIdentifier: String
+    @Published private(set) var systemRate: Float
+    @Published private(set) var systemPitch: Float
+    @Published private(set) var systemQueueAhead: Int
+    @Published private(set) var httpRate: Float
+    @Published private(set) var httpDownloadAhead: Int
+    @Published private(set) var httpTailTrimMilliseconds: Int
 
     let availableSystemVoices: [ReadAloudVoice]
 

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 正文片段：不绑定规则、作用于整个正文的 CSS / JS 用例，如首字下沉。勾选即启用。
 struct HighlightSnippetListView: View {
-    @State private var settings = ReadingSettings.shared
+    @StateObject private var settings = ReadingSettings.shared
     @State private var editing: EditorTarget?
 
     private var library: HighlightLibrary { settings.highlightLibrary }
@@ -21,7 +21,7 @@ struct HighlightSnippetListView: View {
         .settingsCardListStyle()
         .navigationTitle("正文")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $editing) { target in
+        .lfNavigationDestination(item: $editing) { target in
             HighlightSnippetEditorView(snippetID: target.id)
         }
     }
@@ -75,7 +75,7 @@ struct HighlightSnippetListView: View {
 // MARK: - 正文片段编辑
 
 struct HighlightSnippetEditorView: View {
-    @State private var settings = ReadingSettings.shared
+    @StateObject private var settings = ReadingSettings.shared
     @State private var draft: ReaderBodySnippet
     @State private var errors: [ReaderContentPreviewError] = []
     @State private var confirmDelete = false

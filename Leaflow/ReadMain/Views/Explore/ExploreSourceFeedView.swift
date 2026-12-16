@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 
 /// 单个榜单/分类在 feed 中的渲染数据
 struct ExploreFeedSection: Identifiable, Equatable {
@@ -30,10 +30,10 @@ struct ExploreFeedSeeAllRoute: Identifiable, Equatable {
 struct ExploreSourceFeedView: View {
     let source: BookSource
 
-    @Environment(SourceService.self) private var sourceService
-    @Environment(ReadingSettings.self) private var settings
+    @EnvironmentObject private var sourceService: SourceService
+    @EnvironmentObject private var settings: ReadingSettings
 
-    @State private var engine: ExploreFilterEngine
+    @StateObject private var engine: ExploreFilterEngine
     @State private var sections: [ExploreFeedSection] = []
     @State private var categoryGroups: [ExploreCategoryGroup] = []
     @State private var isParsing = true
@@ -52,14 +52,14 @@ struct ExploreSourceFeedView: View {
 
     init(source: BookSource) {
         self.source = source
-        _engine = State(initialValue: ExploreFilterEngine(source: source))
+        _engine = StateObject(wrappedValue: ExploreFilterEngine(source: source))
     }
 
     var body: some View {
         content
             .background { ColorMixedBackground(tabPage: .explore).ignoresSafeArea() }
             .sheet(item: $seeAllRoute) { route in
-                NavigationStack {
+                LFNavigationStack {
                     ExploreOpenedBookListView(source: source, title: route.title, exploreUrl: route.url, keyword: nil)
                 }
             }
@@ -112,7 +112,7 @@ struct ExploreSourceFeedView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let parseError {
-            ContentUnavailableView {
+            LFContentUnavailableView {
                 Label("加载失败", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(parseError)
@@ -121,7 +121,7 @@ struct ExploreSourceFeedView: View {
                     .buttonStyle(.borderedProminent)
             }
         } else if sections.isEmpty {
-            ContentUnavailableView {
+            LFContentUnavailableView {
                 Label("无法解析分类", systemImage: "square.grid.2x2")
             } description: {
                 Text("该配置的发现规则可能有误")
@@ -156,7 +156,7 @@ struct ExploreSourceFeedView: View {
                     .padding(.bottom, 16)
                 }
             }
-            .scrollContentBackground(.hidden)
+            .lfScrollContentBackground(.hidden)
             .refreshable { await refreshFeed() }
         }
     }
@@ -470,7 +470,7 @@ private struct ExploreFeedSectionView: View, Equatable {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 6)
                     }
-                    .scrollClipDisabled()
+                    .lfScrollClipDisabled()
                 }
             }
         }

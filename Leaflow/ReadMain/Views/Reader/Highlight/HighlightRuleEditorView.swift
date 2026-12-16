@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 规则编辑：只负责匹配；外观由绑定的样式决定。
 struct HighlightRuleEditorView: View {
-    @State private var settings = ReadingSettings.shared
+    @StateObject private var settings = ReadingSettings.shared
     @State private var draft: HighlightRule
     @State private var styleID: String?
     @State private var errors: [ReaderContentPreviewError] = []
@@ -102,8 +102,13 @@ struct HighlightRuleEditorView: View {
 
             settingsGroupHeader("示例文本")
             settingsCardRow(padding: HighlightRowMetrics.padding) {
-                TextField("用于预览，留空时使用默认段落", text: $draft.sample, axis: .vertical)
-                    .lineLimit(2...6)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("用于预览，留空时使用默认段落")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextEditor(text: $draft.sample)
+                        .frame(minHeight: 64, maxHeight: 150)
+                }
             }
 
             settingsGroupHeader("JS（可选）")
@@ -174,9 +179,9 @@ struct HighlightRuleEditorView: View {
                     .padding(.vertical, 6)
                     .background(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(isOn ? AnyShapeStyle(.tint.opacity(0.16)) : AnyShapeStyle(.primary.opacity(0.05)))
+                            .fill(isOn ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.05))
                     )
-                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isOn ? Color.accentColor : Color.secondary)
                 }
                 .buttonStyle(.plain)
             }

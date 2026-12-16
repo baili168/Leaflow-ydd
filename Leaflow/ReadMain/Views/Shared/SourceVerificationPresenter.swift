@@ -200,7 +200,7 @@ private struct GlobalVerificationBrowserSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 if isCloudflareChallenge {
                     HStack(spacing: 8) {
@@ -414,7 +414,7 @@ private struct VerificationCodeDialogView: View {
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 18) {
                 Text(request.sourceName.isEmpty ? "请输入图形验证码" : "\(request.sourceName) · 验证码")
                     .font(.subheadline)
@@ -453,7 +453,7 @@ private struct VerificationCodeDialogView: View {
                     TextField("请输入验证码", text: $code)
                         .textFieldStyle(.roundedBorder)
                         .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled(true)
+                        .disableAutocorrection(true)
                         .submitLabel(.done)
                         .focused($isInputFocused)
                         .onSubmit {

@@ -29,10 +29,10 @@ private struct TtsRowUi: Identifiable {
 // MARK: - TTS 源管理视图
 
 struct TtsSourceManageView: View {
-    @State private var sources = HttpTtsSourceRepository.shared
-    @State private var preferences = ReadAloudPreferences.shared
-    @State private var coordinator = ReadAloudCoordinator.shared
-    @State private var previewPlayer = HttpTtsPreviewPlayer.shared
+    @StateObject private var sources = HttpTtsSourceRepository.shared
+    @StateObject private var preferences = ReadAloudPreferences.shared
+    @StateObject private var coordinator = ReadAloudCoordinator.shared
+    @StateObject private var previewPlayer = HttpTtsPreviewPlayer.shared
     @State private var cacheRevision = 0
     @State private var searchText = ""
     @State private var showImportSheet = false
@@ -150,7 +150,7 @@ struct TtsSourceManageView: View {
         .glassSettingsListStyle()
         .navigationTitle("朗读管理")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
                     Button {
                         showCreateSheet = true
@@ -358,7 +358,7 @@ struct TtsSourceManageView: View {
 
 private struct TtsSourceRow: View {
     @Environment(\.colorScheme) private var colorScheme
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     let source: HttpTts
     let isSelected: Bool
@@ -465,7 +465,7 @@ private struct TtsImportSheet: View {
     @Environment(\.dismiss) private var dismiss
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 20) {
                 Text("输入朗读源 JSON 的网络地址")
                     .font(.subheadline)
@@ -473,7 +473,7 @@ private struct TtsImportSheet: View {
                 
                 TextField("https://example.com/tts.json", text: $urlText)
                     .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
+                    .disableAutocorrection(true)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
                 
@@ -493,12 +493,11 @@ private struct TtsImportSheet: View {
             .navigationTitle("网络导入")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") { dismiss() }
                 }
             }
         }
-        .presentationDetents([.medium])
+        .lfPresentationDetents([.medium])
     }
 }
-

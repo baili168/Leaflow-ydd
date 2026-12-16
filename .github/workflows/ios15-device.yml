@@ -1,0 +1,72 @@
+name: Leaflow iOS 15 device test
+on:
+  push:
+    branches: [ci/ios15-device]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: leaflow-ios15-device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  device:
+    runs-on: macos-26
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode 26 and check source boundaries
+        run: |
+          mkdir -p build/logs
+          dev=$(python3 -c 'import glob,re; print(max(glob.glob("/Applications/Xcode_26*.app"),key=lambda p: tuple(map(int,re.findall(r"\d+",p)))))')/Contents/Developer
+          echo "DEVELOPER_DIR=$dev" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$dev"
+          xcodebuild -version
+          xcrun swiftc -version
+          python3 scripts/check_architecture_boundaries.py
+          bash OpenJdkMobile/scripts/test_ios_build_common.sh
+      - name: Type-check all Swift sources for iPhoneOS 15
+        run: bash scripts/ci-ios15-typecheck.sh 2>&1 | tee build/logs/swift.log
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '26'
+      - name: Prepare boot JDK
+        run: |
+          mkdir -p "$HOME/.local/legado-toolchain/jdk26/Contents"
+          ln -s "$JAVA_HOME" "$HOME/.local/legado-toolchain/jdk26/Contents/Home"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build native engine and package unsigned device IPA
+        run: bash scripts/ci-ios15-package.sh 2>&1 | tee build/logs/package.log
+      - name: Publish compiler diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import pathlib,re
+          for log in pathlib.Path('build/logs').glob('*.log'):
+              lines = log.read_text(errors='replace').splitlines()
+              errors = [s for s in lines if re.search(r'error:|FAILED|Error |FAILURE:|^e: ', s, re.I)]
+              for s in (errors or lines[-10:])[:40]:
+                  print('::error::' + s[:1400].replace('%', '%25'))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios15-logs-${{ github.run_id }}
+          path: build/logs/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Leaflow-ios15-unsigned-${{ github.run_id }}
+          path: build/Leaflow-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7

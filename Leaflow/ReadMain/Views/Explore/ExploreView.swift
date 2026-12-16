@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 
 /// 发现分类模型
 nonisolated struct ExploreCategory: Identifiable, Hashable, Sendable, Codable {
@@ -159,14 +159,13 @@ struct BrowserSite: Identifiable, Codable, Hashable {
 }
 
 @MainActor
-@Observable
-final class BrowserSiteStore {
-    var sites: [BrowserSite] = []
+final class BrowserSiteStore: ObservableObject {
+    @Published var sites: [BrowserSite] = []
 
     private static let storageKey = "BrowserSites"
     private static let defaultBingSeededKey = "BrowserSites.defaultBingSeeded"
     private static let defaultBingSite = BrowserSite(name: "Bing 搜索", rawURL: "https://www.bing.com")
-    @ObservationIgnored private let userDefaults: UserDefaults
+    private let userDefaults: UserDefaults
 
     init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
@@ -243,17 +242,17 @@ private enum BrowserHomeItem: Identifiable {
 // MARK: - 浏览器主视图（站点 + 配置发现）
 
 struct ExploreView: View {
-    @Environment(SourceService.self) private var sourceService
-    @Environment(BookService.self) private var bookService
-    @Environment(TabSelection.self) private var tabSelection
-    @Environment(ReadingSettings.self) private var settings
-    @State private var siteStore = BrowserSiteStore()
+    @EnvironmentObject private var sourceService: SourceService
+    @EnvironmentObject private var bookService: BookService
+    @EnvironmentObject private var tabSelection: TabSelection
+    @EnvironmentObject private var settings: ReadingSettings
+    @StateObject private var siteStore = BrowserSiteStore()
     
     @State private var searchText = ""
     @State private var selectedGroup: String = "全部"
     @State private var exploreSources: [BookSource] = []
     @State private var refreshTask: Task<Void, Never>?
-    @State private var navigationPath = NavigationPath()
+    @State private var navigationPath = LFNavigationPath()
     @State private var loginSource: BookSource?
     @State private var editSource: BookSource?
     @State private var showAddSiteSheet = false
@@ -334,23 +333,23 @@ struct ExploreView: View {
     }
     
     var body: some View {
-        NavigationStack(path: $navigationPath) {
+        LFNavigationStack(path: $navigationPath) {
             Group {
                 exploreList
                     .searchable(text: $searchText, prompt: "搜索站点或配置")
                     .navigationTitle("浏览器")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
+                        ToolbarItem(placement: .navigationBarLeading) {
                             exploreSettingsButton
                         }
-                        ToolbarItemGroup(placement: .topBarTrailing) {
+                        ToolbarItemGroup(placement: .navigationBarTrailing) {
                             systemToolbarContent
                         }
                     }
             }
             .background { ColorMixedBackground(tabPage: .explore).ignoresSafeArea() }
-            .toolbarBackground(.visible, for: .tabBar)
+            .lfToolbarBackground(.visible, for: .tabBar)
             .sheet(isPresented: $showAddSiteSheet) {
                 AddBrowserSiteSheet { name, url in
                     siteStore.addSite(name: name, rawURL: url)
@@ -362,7 +361,7 @@ struct ExploreView: View {
                         ExploreSettingsSheet.LaunchSourceCandidate(url: $0.bookSourceUrl, name: $0.bookSourceName)
                     }
                 )
-                .environment(settings)
+                .environmentObject(settings)
             }
             .onAppear {
                 scheduleLoadSources()
@@ -371,11 +370,11 @@ struct ExploreView: View {
             .onReceive(NotificationCenter.default.publisher(for: .sourcesDidChange)) { _ in
                 scheduleLoadSources()
             }
-            .onChange(of: sourceService.bookSources.count) {
+            .lfOnChange(of: sourceService.bookSources.count) {
                 scheduleLoadSources()
                 autoEnterLaunchSourceIfNeeded()
             }
-            .navigationDestination(for: String.self) { sourceId in
+            .lfNavigationDestination(for: String.self) { sourceId in
                 if let source = sourceService.getSource(byId: sourceId) ?? sourceService.getSource(byUrl: sourceId) {
                     if settings.exploreUsesFeedLayout {
                         ExploreSourceFeedView(source: source)
@@ -383,13 +382,13 @@ struct ExploreView: View {
                         ExploreSourceDetailView(source: source)
                     }
                 } else {
-                    ContentUnavailableView("配置不存在", systemImage: "exclamationmark.triangle")
+                    LFContentUnavailableView("配置不存在", systemImage: "exclamationmark.triangle")
                 }
             }
             .sourceLogin(source: $loginSource)
             .sheet(item: $editSource) { source in
                 EditableSourceView(source: source, dismissOnSave: false)
-                    .environment(sourceService)
+                    .environmentObject(sourceService)
             }
         }
         .fullScreenCover(item: $activeBrowserSite) { site in
@@ -415,14 +414,14 @@ struct ExploreView: View {
                 browserHomeSection
             }
             .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .lfScrollContentBackground(.hidden)
         }
     }
 
     private var exploreGrid: some View {
         ScrollView {
             if filteredHomeItems.isEmpty {
-                ContentUnavailableView(
+                LFContentUnavailableView(
                     siteStore.sites.isEmpty ? "暂无站点" : "未找到匹配内容",
                     systemImage: siteStore.sites.isEmpty ? "safari" : "magnifyingglass"
                 )
@@ -437,7 +436,7 @@ struct ExploreView: View {
                 .padding(.top, 8)
             }
         }
-        .scrollContentBackground(.hidden)
+        .lfScrollContentBackground(.hidden)
     }
 
     private var gridColumns: [GridItem] {
@@ -462,7 +461,7 @@ struct ExploreView: View {
                 }
 
         case .source(let source):
-            NavigationLink(value: source.id) {
+            LFNavigationLink(value: source.id) {
                 ExploreSourceGridCell(source: source)
             }
             .buttonStyle(.plain)
@@ -516,7 +515,7 @@ struct ExploreView: View {
     /// 一级页面布局切换：列表 ↔ 网格
     private var homeLayoutToggleButton: some View {
         Button {
-            withAnimation(.spring(duration: 0.3)) {
+            withAnimation(.lfSpring(duration: 0.3)) {
                 settings.exploreHomeUsesGrid.toggle()
             }
             settings.flushPendingSave()  // 立即落盘，避免随后退出 App 丢失
@@ -551,7 +550,7 @@ struct ExploreView: View {
     private var browserHomeSection: some View {
         if filteredHomeItems.isEmpty {
             Section {
-                ContentUnavailableView(
+                LFContentUnavailableView(
                     siteStore.sites.isEmpty ? "暂无站点" : "未找到匹配内容",
                     systemImage: siteStore.sites.isEmpty ? "safari" : "magnifyingglass"
                 )
@@ -582,7 +581,7 @@ struct ExploreView: View {
 
                     case .source(let source):
                         ZStack {
-                            NavigationLink(value: source.id) {
+                            LFNavigationLink(value: source.id) {
                                 EmptyView()
                             }
                             .opacity(0)
@@ -634,7 +633,7 @@ struct ExploreView: View {
         Menu {
             ForEach(allGroups, id: \.self) { group in
                 Button {
-                    withAnimation(.spring(duration: 0.3)) {
+                    withAnimation(.lfSpring(duration: 0.3)) {
                         selectedGroup = group
                     }
                 } label: {
@@ -761,13 +760,13 @@ struct AddBrowserSiteSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Form {
                 Section {
                     TextField("名称", text: $name)
                     TextField("网址", text: $url)
                         .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                        .disableAutocorrection(true)
                         .keyboardType(.URL)
                 }
             }
@@ -793,7 +792,7 @@ struct AddBrowserSiteSheet: View {
 
 struct ExploreSourceRow: View {
     let source: BookSource
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var bookService: BookService
     
     /// 根据配置名称生成稳定的色相
     private var iconHue: Double {
@@ -866,6 +865,8 @@ struct ExploreSourceRow: View {
 
 /// 书签页站点/配置图标：开启「标签页默认封面」且有默认封面时用随机默认封面图，否则用渐变首字母
 struct ExploreHomeIcon: View {
+    @ObservedObject private var observedReadingSettings = ReadingSettings.shared
+
     let title: String
     /// 稳定 key（用于挑选稳定的默认封面编号），如站点 id 或配置 url
     let coverKey: String
@@ -877,7 +878,7 @@ struct ExploreHomeIcon: View {
     var adaptive: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     private var iconText: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -970,7 +971,7 @@ struct BrowserSiteGridCell: View {
 
 struct ExploreSourceGridCell: View {
     let source: BookSource
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var bookService: BookService
 
     private var iconHue: Double {
         let hash = abs(source.bookSourceName.hashValue)
@@ -1022,9 +1023,9 @@ struct ExploreSourceGridCell: View {
 
 #Preview {
     ExploreView()
-        .environment(SourceService.shared)
-    .environment(BookService.shared)
-    .environment(TabSelection())
+        .environmentObject(SourceService.shared)
+    .environmentObject(BookService.shared)
+    .environmentObject(TabSelection())
 }
 
 // MARK: - Liquid Glass 辅助修饰器
@@ -1039,7 +1040,7 @@ extension View {
             self
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
         } else {
-            self.glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+            self.lfGlassEffect(in: .rect(cornerRadius: 16))
         }
     }
     
@@ -1074,7 +1075,7 @@ extension View {
                     }
                 }
                 .clipShape(Capsule())
-                .glassEffect(isSelected ? .regular.tint(Color.accentColor) : .regular, in: .capsule)
+                .lfGlassEffect(interactive: false, tint: isSelected ? Color.accentColor : nil, in: .capsule)
         }
     }
 
@@ -1114,7 +1115,7 @@ extension View {
                     }
                 }
                 .clipShape(Capsule())
-                .glassEffect(isSelected ? .regular.tint(Color.accentColor) : .regular, in: .capsule)
+                .lfGlassEffect(interactive: false, tint: isSelected ? Color.accentColor : nil, in: .capsule)
         }
     }
     
@@ -1127,7 +1128,7 @@ extension View {
             self
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
         } else {
-            self.glassEffect(.regular, in: .rect(cornerRadius: 12))
+            self.lfGlassEffect(interactive: false, in: .rect(cornerRadius: 12))
         }
     }
     
@@ -1140,7 +1141,7 @@ extension View {
             self
                 .background(Capsule().fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
         } else {
-            self.glassEffect(.regular, in: .capsule)
+            self.lfGlassEffect(interactive: false, in: .capsule)
         }
     }
     
@@ -1153,7 +1154,7 @@ extension View {
             self
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
         } else {
-            self.glassEffect(.regular, in: .rect(cornerRadius: 10))
+            self.lfGlassEffect(interactive: false, in: .rect(cornerRadius: 10))
         }
     }
     
@@ -1166,7 +1167,7 @@ extension View {
             self
                 .background(Capsule().fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
         } else {
-            self.glassEffect(.regular.interactive(), in: .capsule)
+            self.lfGlassEffect(in: .capsule)
         }
     }
     

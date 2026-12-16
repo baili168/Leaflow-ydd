@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - URL导入视图
 struct URLImportView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(SourceService.self) private var sourceService
+    @EnvironmentObject private var sourceService: SourceService
     
     let onSuccess: () -> Void
     
@@ -14,7 +14,7 @@ struct URLImportView: View {
     @State private var importTask: Task<Void, Never>?
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("配置文件 URL")
@@ -44,7 +44,7 @@ struct URLImportView: View {
                         ProgressView()
                     } else {
                         Text("导入")
-                            .fontWeight(.semibold)
+                            .lfFontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -58,10 +58,10 @@ struct URLImportView: View {
             .navigationTitle("URL导入")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         if let text = UIPasteboard.general.string {
                             urlText = text

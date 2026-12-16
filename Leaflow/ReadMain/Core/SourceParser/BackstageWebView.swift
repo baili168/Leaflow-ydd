@@ -663,8 +663,15 @@ final class BackstageWebView: NSObject {
             }
             return false
         }
-        guard let regex = try? Regex(pattern) else { return false }
-        return (try? regex.wholeMatch(in: text)) != nil
+        if #available(iOS 16.0, *) {
+            guard let regex = try? Regex(pattern) else { return false }
+            return (try? regex.wholeMatch(in: text)) != nil
+        }
+        // The normal path already uses an anchored Foundation regex. Keep that same
+        // full-string behavior on iOS 15 when no precompiled expression was supplied.
+        guard let regex = try? NSRegularExpression(pattern: "\\A(?:\(pattern))\\z") else { return false }
+        let fullRange = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.firstMatch(in: text, range: fullRange)?.range == fullRange
     }
 }
 

@@ -2,11 +2,11 @@ import SwiftUI
 
 // MARK: - 搜索视图
 struct SearchView: View {
-    @Environment(TabSelection.self) private var tabSelection
-    @Environment(SourceService.self) private var sourceService
-    @Environment(BookService.self) private var bookService
-    @Environment(LocalBookService.self) private var localBookService
-    @State private var vm = SearchViewModel()
+    @EnvironmentObject private var tabSelection: TabSelection
+    @EnvironmentObject private var sourceService: SourceService
+    @EnvironmentObject private var bookService: BookService
+    @EnvironmentObject private var localBookService: LocalBookService
+    @StateObject private var vm = SearchViewModel()
     /// ★ selectedBook 独立于 @Observable VM，避免搜索进度更新触发 sheet re-evaluation 导致 AttributeGraph 崩溃
     @State private var selectedBook: Book?
     @State private var selectedBookSources: [Book] = []
@@ -40,7 +40,7 @@ struct SearchView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Group {
                 searchContent
                     .navigationTitle("搜索")
@@ -48,7 +48,7 @@ struct SearchView: View {
                     .searchableIfReady(isSearchFieldReady, text: $vm.searchText, prompt: searchPrompt)
                     .toolbar {
                         if usesSourceSearch && vm.isSearching {
-                            ToolbarItem(placement: .topBarTrailing) {
+                            ToolbarItem(placement: .navigationBarTrailing) {
                                 Button("停止") { vm.stopSearch() }
                                     .foregroundColor(.red)
                             }
@@ -56,7 +56,7 @@ struct SearchView: View {
                     }
             }
             .background { ColorMixedBackground(tabPage: .search).ignoresSafeArea() }
-            .toolbarBackground(.visible, for: .tabBar)
+            .lfToolbarBackground(.visible, for: .tabBar)
             .onSubmit(of: .search) {
                 submitSourceSearch()
             }
@@ -106,7 +106,7 @@ struct SearchView: View {
                     .id(book.id)
             }
         }
-        .onChange(of: selectedBook) { _, newValue in
+        .lfOnChange(of: selectedBook) { _, newValue in
             // 等待 sheet 关闭动画完成后打开全屏阅读器，避免转场冲突
             if newValue == nil, let book = pendingReadBook {
                 selectedBookSources = []
@@ -118,7 +118,7 @@ struct SearchView: View {
                 selectedBookSources = []
             }
         }
-        .onChange(of: usesSourceSearch) { _, newValue in
+        .lfOnChange(of: usesSourceSearch) { _, newValue in
             if !newValue {
                 vm.stopSearch()
             }
@@ -126,7 +126,7 @@ struct SearchView: View {
         // ★ 搜索结果不再随 Tab 切换清理——保留结果供换源复用
         // 但切换离开搜索 Tab 时释放 ViewModel 的显示数组（占用内存的是 filteredResults 副本）
         // SearchResultCache 保留数据供换源使用，ViewModel 下次回来从缓存恢复
-        .onChange(of: tabSelection.selectedTab) { _, newTab in
+        .lfOnChange(of: tabSelection.selectedTab) { _, newTab in
             if newTab == .search {
                 consumePendingSingleSourceIfNeeded()
                 vm.resumeSearch()
@@ -174,19 +174,19 @@ struct SearchView: View {
                     } else if vm.isSearching || !vm.searchResults.isEmpty {
                         searchResultsView
                     } else if vm.failedSourceCount > 0 && vm.failedSourceCount == vm.totalCount {
-                        ContentUnavailableView(
+                        LFContentUnavailableView(
                             "搜索失败",
                             systemImage: "exclamationmark.triangle",
                             description: Text("全部 \(vm.totalCount) 个配置均搜索失败\n请检查网络连接或更换关键词")
                         )
                     } else if vm.failedSourceCount > 0 {
-                        ContentUnavailableView(
+                        LFContentUnavailableView(
                             "未找到结果",
                             systemImage: "magnifyingglass",
                             description: Text("\(vm.totalCount - vm.failedSourceCount)/\(vm.totalCount) 个配置搜索成功，但未找到匹配结果\n\(vm.failedSourceCount) 个配置搜索失败")
                         )
                     } else {
-                        ContentUnavailableView {
+                        LFContentUnavailableView {
                             Label("未找到结果", systemImage: "magnifyingglass")
                         } description: {
                             Text("尝试其他关键词、关闭精准搜索或选择更多分组")
@@ -403,7 +403,7 @@ struct SearchView: View {
             }
 
             if !vm.isSearching && vm.filteredResults.isEmpty && !vm.searchResults.isEmpty {
-                ContentUnavailableView {
+                LFContentUnavailableView {
                     Label("暂无精准匹配结果", systemImage: "text.badge.checkmark")
                 } description: {
                     Text("已搜索到 \(vm.searchResults.count) 本相关书籍，但均未匹配精准条件")
@@ -465,7 +465,7 @@ struct SearchView: View {
             .padding(.vertical, 6)
 
             if bookshelfSearchResults.isEmpty {
-                ContentUnavailableView(
+                LFContentUnavailableView(
                     vm.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "暂无书籍" : "未找到结果",
                     systemImage: vm.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "books.vertical" : "magnifyingglass",
                     description: Text(
@@ -485,7 +485,7 @@ struct SearchView: View {
                     }
                 }
                 .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .lfScrollContentBackground(.hidden)
             }
         }
     }
@@ -536,9 +536,9 @@ struct SearchView: View {
 
 #Preview {
     SearchView()
-        .environment(TabSelection())
-        .environment(SourceService.shared)
-        .environment(BookService.shared)
-        .environment(LocalBookService.shared)
-        .environment(ChapterCacheService.shared)
+        .environmentObject(TabSelection())
+        .environmentObject(SourceService.shared)
+        .environmentObject(BookService.shared)
+        .environmentObject(LocalBookService.shared)
+        .environmentObject(ChapterCacheService.shared)
 }

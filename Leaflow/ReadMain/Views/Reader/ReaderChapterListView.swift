@@ -5,7 +5,7 @@ struct ReaderChapterListView<C: ReadableChapter>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
     
     let chapters: [C]
     let currentIndex: Int
@@ -47,14 +47,14 @@ struct ReaderChapterListView<C: ReadableChapter>: View {
     // MARK: - Body
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             ScrollViewReader { proxy in
                 List {
                     chapterSection
                 }
                 .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .scrollDismissesKeyboard(.interactively)
+                .lfScrollContentBackground(.hidden)
+                .lfScrollDismissesKeyboard(.interactively)
                 .onAppear { scrollToCurrent(proxy) }
                 .navigationTitle(bookName.isEmpty ? "目录" : bookName)
                 .navigationBarTitleDisplayMode(.inline)
@@ -64,10 +64,10 @@ struct ReaderChapterListView<C: ReadableChapter>: View {
                     prompt: "搜索章节"
                 )
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .navigationBarLeading) {
                         leadingButtons(proxy: proxy)
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button { dismiss() } label: {
                             Image(systemName: "xmark")
                                 .font(.system(size: 16, weight: .semibold))
@@ -77,9 +77,9 @@ struct ReaderChapterListView<C: ReadableChapter>: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationContentInteraction(.scrolls)
+        .lfPresentationDetents([.medium, .large])
+        .lfPresentationDragIndicator(.visible)
+        .lfPresentationContentInteraction(.scrolls)
     }
     
     // MARK: - 工具栏按钮组
@@ -93,7 +93,7 @@ struct ReaderChapterListView<C: ReadableChapter>: View {
                 refreshButton
             }
         }
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .lfGlassEffect(in: .capsule)
     }
 
     private func scrollToggleButton(proxy: ScrollViewProxy) -> some View {
@@ -110,7 +110,7 @@ struct ReaderChapterListView<C: ReadableChapter>: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(isScrolledToBottom ? Color.accentColor : .secondary)
                 .frame(width: 40, height: 32)
-                .contentTransition(.symbolEffect(.replace))
+                .lfSymbolReplaceTransition()
         }
     }
 
@@ -130,7 +130,7 @@ struct ReaderChapterListView<C: ReadableChapter>: View {
     private var chapterSection: some View {
         Section {
             if displayChapters.isEmpty && !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                ContentUnavailableView.search(text: searchText)
+                LFContentUnavailableView.search(text: searchText)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             } else {

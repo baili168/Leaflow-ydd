@@ -85,7 +85,7 @@ struct SourceHelpSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(alignment: .leading, spacing: 14) {
                 Picker("帮助文档", selection: $selectedDocument) {
                     ForEach(SourceHelpDocument.allCases) { document in
@@ -124,7 +124,7 @@ struct SourceHelpSheet: View {
                                     .stroke(Color.primary.opacity(0.08), lineWidth: 1)
                             }
                     } else {
-                        ContentUnavailableView {
+                        LFContentUnavailableView {
                             Label("帮助文档不可用", systemImage: "doc.text.magnifyingglass")
                         } description: {
                             Text("未能读取内置帮助资源，请稍后重试。")
@@ -145,11 +145,11 @@ struct SourceHelpSheet: View {
                     Button("关闭") { dismiss() }
                 }
             }
-            .onChange(of: selectedDocument) { _, _ in
+            .lfOnChange(of: selectedDocument) { _, _ in
                 matchCount = 0
             }
         }
-        .presentationDetents([.large])
+        .lfPresentationDetents([.large])
     }
 }
 

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// SwiftUI cached cover image view backed by `ImageCacheService`.
 struct CachedAsyncImage: View {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     let url: String?
     private let requestDescriptor: ImageRequestDescriptor?
     private let requestIdentity: String?

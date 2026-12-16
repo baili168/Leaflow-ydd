@@ -27,7 +27,7 @@ struct SourceGroupPickerSheet: View {
     }
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 // 新建分组
                 Section {
@@ -137,7 +137,7 @@ struct SourceGroupPickerSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .lfPresentationDetents([.medium, .large])
     }
     
     private func createNewGroup() {
@@ -166,7 +166,7 @@ struct SourceGroupMergeSheet: View {
     }
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 Section {
                     ForEach(targetGroups, id: \.self) { group in
@@ -216,6 +216,6 @@ struct SourceGroupMergeSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .lfPresentationDetents([.medium, .large])
     }
 }

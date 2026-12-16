@@ -3,7 +3,7 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 struct ReaderToolbarIconSettingsView: View {
-    var themeManager: AppThemeManager { AppThemeManager.shared }
+    @ObservedObject var themeManager = AppThemeManager.shared
     @State private var editingTheme: AppTheme?
     @State private var hasChanges = false
     @Environment(\.dismiss) private var dismiss
@@ -12,7 +12,7 @@ struct ReaderToolbarIconSettingsView: View {
     // PhotosPicker 状态
     @State private var pickerButton: ReaderToolbarButton?
     @State private var pickerIsDark: Bool = false
-    @State private var pickerItem: PhotosPickerItem?
+    @State private var pickerItem: LFPhotosPickerItem?
     @State private var showingIconPhotoPicker = false
     @State private var showingIconFileImporter = false
     @State private var importErrorMessage: String?
@@ -31,25 +31,25 @@ struct ReaderToolbarIconSettingsView: View {
             .navigationTitle("阅读工具栏图标")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     if hasChanges {
                         Button("保存") {
                             applyEdit()
                         }
-                        .fontWeight(.semibold)
+                        .font(.body.weight(.semibold))
                     }
                 }
             }
             .onAppear { editingTheme = themeManager.currentTheme }
-            .onChange(of: themeManager.currentThemeId) {
+            .lfOnChange(of: themeManager.currentThemeId) {
                 editingTheme = themeManager.currentTheme
                 hasChanges = false
             }
             .copiedFileImporter(isPresented: $showingIconFileImporter, allowedContentTypes: [.image]) { result in
                 handleIconFileImport(result)
             }
-            .photosPicker(isPresented: $showingIconPhotoPicker, selection: $pickerItem, matching: .images)
-            .onChange(of: pickerItem) {
+            .lfPhotosPicker(isPresented: $showingIconPhotoPicker, selection: $pickerItem, matching: .images)
+            .lfOnChange(of: pickerItem) {
                 guard let button = pickerButton, pickerItem != nil else { return }
                 loadIcon(for: button, isDark: pickerIsDark)
             }

@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 
 /// 发现页榜单呈现样式判定模式（决定某个榜单用竖排序号还是横滑封面）
 enum ExploreSectionRankingMode: String, CaseIterable, Sendable {
@@ -77,8 +77,7 @@ enum ReaderBottomToolbarStyle: String, CaseIterable, Codable, Identifiable {
 }
 
 @MainActor
-@Observable
-class ReadingSettings {
+class ReadingSettings: ObservableObject {
     static let shared = ReadingSettings()
     static let screenAwakeOptionStorageKey = "screenAwakeOption"
     // 经典 2.0 上线时重置旧版底栏选择。
@@ -118,7 +117,7 @@ class ReadingSettings {
             }
         }
 
-        var duration: Duration? {
+        var duration: RuntimeDuration? {
             switch self {
             case .system: return .zero
             case .fiveMinutes: return .seconds(5 * 60)
@@ -144,7 +143,7 @@ class ReadingSettings {
     }
 
     // 标记是否需要重新分页（供外部检查）
-    var needsRepagination = false {
+    @Published var needsRepagination = false {
         didSet {
             if needsRepagination {
                 paginationRevision &+= 1
@@ -152,15 +151,15 @@ class ReadingSettings {
             }
         }
     }
-    private(set) var paginationRevision: UInt64 = 0
-    @ObservationIgnored private var repaginationBatchDepth: Int = 0
-    @ObservationIgnored private var repaginationNeedsFlush = false
+    @Published private(set) var paginationRevision: UInt64 = 0
+    private var repaginationBatchDepth: Int = 0
+    private var repaginationNeedsFlush = false
     
     // MARK: - 字体设置
-    var fontSize: CGFloat {
+    @Published var fontSize: CGFloat {
         didSet { save(); markNeedsRepagination(); _invalidateFontCaches() }
     }
-    var fontFamily: String {
+    @Published var fontFamily: String {
         didSet {
             save(); markNeedsRepagination(); _invalidateFontCaches()
             // CSS 章节标题的缓存键已包含 fontFamily，但旧截图/高度缓存需清除以避免残留
@@ -168,7 +167,7 @@ class ReadingSettings {
             ChapterTitleHeightCache.shared.clear()
         }
     }
-    var fontWeight: CGFloat {
+    @Published var fontWeight: CGFloat {
         didSet {
             let clamped = min(max(fontWeight, -0.8), 0.62)
             if fontWeight != clamped {
@@ -191,7 +190,7 @@ class ReadingSettings {
     }
     
     // MARK: - 间距设置
-    var lineSpacing: CGFloat {
+    @Published var lineSpacing: CGFloat {
         didSet {
             let clamped = min(max(lineSpacing, 0), 100)
             if lineSpacing != clamped {
@@ -201,7 +200,7 @@ class ReadingSettings {
             save(); markNeedsRepagination()
         }
     }
-    var paragraphSpacing: CGFloat {
+    @Published var paragraphSpacing: CGFloat {
         didSet {
             let clamped = min(max(paragraphSpacing, 0), 150)
             if paragraphSpacing != clamped {
@@ -211,7 +210,7 @@ class ReadingSettings {
             save(); markNeedsRepagination()
         }
     }
-    var leftPageMargin: CGFloat {
+    @Published var leftPageMargin: CGFloat {
         didSet {
             let clamped = min(max(leftPageMargin, 0), 120)
             if leftPageMargin != clamped {
@@ -221,7 +220,7 @@ class ReadingSettings {
             save(); markNeedsRepagination()
         }
     }
-    var rightPageMargin: CGFloat {
+    @Published var rightPageMargin: CGFloat {
         didSet {
             let clamped = min(max(rightPageMargin, 0), 120)
             if rightPageMargin != clamped {
@@ -234,11 +233,11 @@ class ReadingSettings {
     
     // MARK: - 排版设置
     /// 首行缩进字符数（0~4，全角空格）
-    var textIndent: Int {
+    @Published var textIndent: Int {
         didSet { save(); markNeedsRepagination() }
     }
     /// 字间距（-5.0 ~ 30.0 pt）
-    var letterSpacing: CGFloat {
+    @Published var letterSpacing: CGFloat {
         didSet {
             let clamped = min(max(letterSpacing, -5), 30)
             if letterSpacing != clamped {
@@ -249,19 +248,19 @@ class ReadingSettings {
         }
     }
     /// 文字对齐方式
-    var textAlignment: TextAlignmentMode {
+    @Published var textAlignment: TextAlignmentMode {
         didSet { save(); markNeedsRepagination() }
     }
     /// 段落间空行数（0~3，额外添加的空行数量）
-    var paragraphSeparatorLines: Int {
+    @Published var paragraphSeparatorLines: Int {
         didSet { save(); markNeedsRepagination() }
     }
     /// 整行底线开关
-    var textUnderlineEnabled: Bool {
+    @Published var textUnderlineEnabled: Bool {
         didSet { save(); _invalidateContentStyleSignatureCache() }
     }
     /// 底线粗细（pt）
-    var textUnderlineThicknessPt: CGFloat {
+    @Published var textUnderlineThicknessPt: CGFloat {
         didSet {
             let clamped = Self.clampedTextUnderlineThicknessPt(textUnderlineThicknessPt)
             if textUnderlineThicknessPt != clamped {
@@ -272,7 +271,7 @@ class ReadingSettings {
         }
     }
     /// 底线与正文的距离（pt）
-    var textUnderlineOffsetPt: CGFloat {
+    @Published var textUnderlineOffsetPt: CGFloat {
         didSet {
             let clamped = Self.clampedTextUnderlineOffsetPt(textUnderlineOffsetPt)
             if textUnderlineOffsetPt != clamped {
@@ -283,15 +282,15 @@ class ReadingSettings {
         }
     }
     /// 底线样式
-    var textUnderlinePattern: TextUnderlinePattern {
+    @Published var textUnderlinePattern: TextUnderlinePattern {
         didSet { save(); _invalidateContentStyleSignatureCache() }
     }
     /// 底线绘制模式
-    var textUnderlineMode: TextUnderlineMode {
+    @Published var textUnderlineMode: TextUnderlineMode {
         didSet { save(); _invalidateContentStyleSignatureCache() }
     }
     /// nil = 跟随正文颜色；非 nil = 独立底线颜色
-    var textUnderlineColorHex: String? {
+    @Published var textUnderlineColorHex: String? {
         didSet { save(); _invalidateContentStyleSignatureCache() }
     }
     
@@ -327,7 +326,7 @@ class ReadingSettings {
     }
     
     // MARK: - 颜色设置
-    var textColor: Color {
+    @Published var textColor: Color {
         didSet {
             save()
             _cachedTextUIColor = nil
@@ -335,7 +334,7 @@ class ReadingSettings {
             markAppearanceChanged()
         }
     }
-    var backgroundColor: Color {
+    @Published var backgroundColor: Color {
         didSet {
             save(); _cachedBgUIColor = nil
             _lastIsDark = isDarkMode
@@ -345,24 +344,24 @@ class ReadingSettings {
     }
     
     // MARK: - UIColor 缓存（避免 SwiftUI Color→UIColor 重复桥接）
-    @ObservationIgnored private var _cachedTextUIColor: UIColor?
-    @ObservationIgnored private var _cachedTextColorHex: String?
-    @ObservationIgnored private var _cachedBgUIColor: UIColor?
-    @ObservationIgnored private var _cachedContentStyleSignature: Int?
-    @ObservationIgnored private var _lastIsDark: Bool = false
-    var appearanceVersion: Int = 0
-    @ObservationIgnored private var appearanceBatchDepth: Int = 0
-    @ObservationIgnored private var appearanceVersionNeedsFlush = false
+    private var _cachedTextUIColor: UIColor?
+    private var _cachedTextColorHex: String?
+    private var _cachedBgUIColor: UIColor?
+    private var _cachedContentStyleSignature: Int?
+    private var _lastIsDark: Bool = false
+    @Published var appearanceVersion: Int = 0
+    private var appearanceBatchDepth: Int = 0
+    private var appearanceVersionNeedsFlush = false
     
     // MARK: - TTS 高亮颜色（字体颜色）
-    var ttsHighlightColorLight: Color {
+    @Published var ttsHighlightColorLight: Color {
         didSet { save(); _cachedTtsHighlightLight = nil }
     }
-    var ttsHighlightColorDark: Color {
+    @Published var ttsHighlightColorDark: Color {
         didSet { save(); _cachedTtsHighlightDark = nil }
     }
-    @ObservationIgnored private var _cachedTtsHighlightLight: UIColor?
-    @ObservationIgnored private var _cachedTtsHighlightDark: UIColor?
+    private var _cachedTtsHighlightLight: UIColor?
+    private var _cachedTtsHighlightDark: UIColor?
     
     /// 根据当前深色/浅色模式返回 TTS 高亮 UIColor
     var ttsHighlightUIColor: UIColor {
@@ -406,13 +405,13 @@ class ReadingSettings {
         _cachedBgUIColor = c
         return c
     }
-    var backgroundImage: String? {
+    @Published var backgroundImage: String? {
         didSet {
             save()
             markAppearanceChanged()
         }
     }
-    var readerBackgroundImageEnabled: Bool {
+    @Published var readerBackgroundImageEnabled: Bool {
         didSet {
             save()
             markAppearanceChanged()
@@ -428,8 +427,8 @@ class ReadingSettings {
     }
 
     /// 背景图缓存（避免每次从磁盘读取）
-    @ObservationIgnored private var _cachedBgImage: UIImage?
-    @ObservationIgnored private var _cachedBgImageName: String?
+    private var _cachedBgImage: UIImage?
+    private var _cachedBgImageName: String?
     
     /// 获取背景图 UIImage（带内存缓存）
     var backgroundUIImage: UIImage? {
@@ -465,21 +464,21 @@ class ReadingSettings {
     }
 
     /// 仿真翻页单面模式：开启后使用系统原生单面卷页（零背面控制器）
-    var pageCurlSingleSided: Bool {
+    @Published var pageCurlSingleSided: Bool {
         didSet {
             save()
             markAppearanceChanged()
         }
     }
     /// 双面仿真翻页时是否绘制背面镜像文字（关闭后仅显示主题纸底，零截屏开销）
-    var pageCurlBackTextEnabled: Bool {
+    @Published var pageCurlBackTextEnabled: Bool {
         didSet {
             save()
             markAppearanceChanged()
         }
     }
     /// 双面仿真翻页背面文字采样倍率
-    var pageCurlBackSampling: PageCurlBackSampling {
+    @Published var pageCurlBackSampling: PageCurlBackSampling {
         didSet {
             save()
             markAppearanceChanged()
@@ -540,33 +539,33 @@ class ReadingSettings {
     }
     
     // MARK: - 翻页设置
-    var pageMode: PageMode {
+    @Published var pageMode: PageMode {
         didSet { save() }
     }
-    var doublePageMode: DoublePageMode {
+    @Published var doublePageMode: DoublePageMode {
         didSet { save(); markNeedsRepagination() }
     }
-    var volumeButtonPageTurnEnabled: Bool {
+    @Published var volumeButtonPageTurnEnabled: Bool {
         didSet { save() }
     }
     /// 全屏翻页：点击页面任意位置（中心菜单区域除外）均为下一页
-    var fullScreenTap: Bool {
+    @Published var fullScreenTap: Bool {
         didSet { save() }
     }
     /// 上下滚动模式全屏显示：内容延伸至页眉页脚区域
-    var verticalScrollFullScreen: Bool {
+    @Published var verticalScrollFullScreen: Bool {
         didSet { save() }
     }
     
     // MARK: - 其他设置
-    var isSimplifiedChinese: Bool {
+    @Published var isSimplifiedChinese: Bool {
         didSet {
             save()
             markNeedsRepagination()
             _invalidateFontCaches()
         }
     }
-    var brightness: Double {
+    @Published var brightness: Double {
         didSet {
             save()
             if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
@@ -574,7 +573,7 @@ class ReadingSettings {
             }
         }
     }
-    var screenAwakeOption: ScreenAwakeOption {
+    @Published var screenAwakeOption: ScreenAwakeOption {
         didSet {
             save()
             flushPendingSave()
@@ -582,24 +581,24 @@ class ReadingSettings {
         }
     }
     /// 阅读时显示系统状态栏
-    var showStatusBar: Bool {
+    @Published var showStatusBar: Bool {
         didSet { save() }
     }
     /// 阅读底部工具栏呈现样式
-    var readerBottomToolbarStyle: ReaderBottomToolbarStyle {
+    @Published var readerBottomToolbarStyle: ReaderBottomToolbarStyle {
         didSet { save() }
     }
 
     // MARK: - 高亮样式库与正文自定义
     /// 样式（外观）+ 规则（匹配）+ 正文 CSS/JS
-    var highlightLibrary: HighlightLibrary = .builtin {
+    @Published var highlightLibrary: HighlightLibrary = .builtin {
         didSet {
             guard highlightLibrary != oldValue else { return }
             handleContentCustomizationChange()
         }
     }
     /// 高亮库任何变化时递增；任何变化都可能影响排版，翻页模式需重新分页。
-    var contentCustomizationVersion: Int = 0
+    @Published var contentCustomizationVersion: Int = 0
 
     /// 实际下发到阅读页的样式与规则
     var activeHighlights: HighlightLibrary.Resolved {
@@ -617,7 +616,7 @@ class ReadingSettings {
         contentCustomizationVersion &+= 1
     }
 
-    @ObservationIgnored private var lastCustomizationAppearanceIsDark: Bool?
+    private var lastCustomizationAppearanceIsDark: Bool?
 
     /// 深浅色切换时，若存在正文自定义（CSS 可按主题改变字号等），翻页模式需重新分页。
     func consumeContentCustomizationAppearanceChangeIfNeeded() -> Bool {
@@ -629,50 +628,50 @@ class ReadingSettings {
 
     // MARK: - 搜索设置
     
-    var threadCount: Int {
+    @Published var threadCount: Int {
         didSet { save() }
     }
     /// 解析超时（秒）—— 搜索、详情、目录、正文、发现等全部解析操作的超时时间
-    var parsingTimeout: Double {
+    @Published var parsingTimeout: Double {
         didSet { save() }
     }
-    var searchByGroup: Bool {
+    @Published var searchByGroup: Bool {
         didSet { save() }
     }
-    var exactSearch: Bool {
+    @Published var exactSearch: Bool {
         didSet { save() }
     }
     /// 搜索自动翻页数（首页结果 >= 10 条时自动并行获取后续页，1 = 不自动翻页）
-    var searchMaxPages: Int {
+    @Published var searchMaxPages: Int {
         didSet { save() }
     }
     /// 自定义 User-Agent（空字符串表示使用默认值）
-    var customUserAgent: String {
+    @Published var customUserAgent: String {
         didSet { save() }
     }
     
     // MARK: - 阅读缓存设置
-    var chapterPreloadCount: Int {
+    @Published var chapterPreloadCount: Int {
         didSet { save() }
     }
 
     // MARK: - 功能开关
-    var showReviewButton: Bool {
+    @Published var showReviewButton: Bool {
         didSet { save() }
     }
-    var showStatisticsTab: Bool {
+    @Published var showStatisticsTab: Bool {
         didSet { save() }
     }
     /// 配置发现页使用杂志式聚合布局（榜单 feed），关闭则使用分类+书卡片列表
-    var exploreUsesFeedLayout: Bool {
+    @Published var exploreUsesFeedLayout: Bool {
         didSet { save() }
     }
     /// 书签一级页面使用网格布局（关闭则单列列表）
-    var exploreHomeUsesGrid: Bool {
+    @Published var exploreHomeUsesGrid: Bool {
         didSet { save() }
     }
     /// 书签一级页面网格列数（2...5，默认 3）
-    var exploreHomeGridColumns: Int {
+    @Published var exploreHomeGridColumns: Int {
         didSet {
             let clamped = min(max(exploreHomeGridColumns, 2), 5)
             if clamped != exploreHomeGridColumns { exploreHomeGridColumns = clamped; return }
@@ -680,11 +679,11 @@ class ReadingSettings {
         }
     }
     /// 书签一级页面的站点/配置卡片使用随机默认封面图（列表和网格均生效）
-    var exploreHomeUsesDefaultCover: Bool {
+    @Published var exploreHomeUsesDefaultCover: Bool {
         didSet { save() }
     }
     /// 发现页杂志布局预加载榜单数（滚到某榜单时向后多加载几个，范围 2~10，默认 5）
-    var exploreFeedPrefetchCount: Int {
+    @Published var exploreFeedPrefetchCount: Int {
         didSet {
             let clamped = min(max(exploreFeedPrefetchCount, 2), 10)
             if clamped != exploreFeedPrefetchCount { exploreFeedPrefetchCount = clamped; return }
@@ -692,7 +691,7 @@ class ReadingSettings {
         }
     }
     /// 发现页竖排榜单展示的书籍数（范围 2~10，默认 4）
-    var exploreFeedRankCount: Int {
+    @Published var exploreFeedRankCount: Int {
         didSet {
             let clamped = min(max(exploreFeedRankCount, 2), 10)
             if clamped != exploreFeedRankCount { exploreFeedRankCount = clamped; return }
@@ -700,7 +699,7 @@ class ReadingSettings {
         }
     }
     /// 发现页横滑榜单展示的书籍数（范围 4~20，默认 8）
-    var exploreFeedTrackCount: Int {
+    @Published var exploreFeedTrackCount: Int {
         didSet {
             let clamped = min(max(exploreFeedTrackCount, 4), 20)
             if clamped != exploreFeedTrackCount { exploreFeedTrackCount = clamped; return }
@@ -709,7 +708,7 @@ class ReadingSettings {
     }
     /// 封面图片同时下载并发上限（范围 2~12，默认 6）。
     /// 滚动杂志发现页时压低该值可缓解发热，分类极多的源尤其建议调低。
-    var exploreCoverMaxConcurrent: Int {
+    @Published var exploreCoverMaxConcurrent: Int {
         didSet {
             let clamped = min(max(exploreCoverMaxConcurrent, 2), 12)
             if clamped != exploreCoverMaxConcurrent { exploreCoverMaxConcurrent = clamped; return }
@@ -720,91 +719,91 @@ class ReadingSettings {
         }
     }
     /// 发现页榜单呈现样式判定模式（关键词/随机/循环）
-    var exploreSectionRankingMode: ExploreSectionRankingMode {
+    @Published var exploreSectionRankingMode: ExploreSectionRankingMode {
         didSet { save() }
     }
     /// 发现页关键词排列：命中这些关键词的榜单用竖排序号样式，其余用横滑封面
-    var exploreRankKeywords: [String] {
+    @Published var exploreRankKeywords: [String] {
         didSet { save() }
     }
     /// 循环顺序：每个周期内竖排榜单的数量（1...10）
-    var exploreAlternateRankedCount: Int {
+    @Published var exploreAlternateRankedCount: Int {
         didSet { save() }
     }
     /// 循环顺序：每个周期内横滑榜单的数量（1...10）
-    var exploreAlternateCoverCount: Int {
+    @Published var exploreAlternateCoverCount: Int {
         didSet { save() }
     }
     /// 发现页缓存有效期
-    var exploreCacheTTLOption: ExploreCacheTTLOption {
+    @Published var exploreCacheTTLOption: ExploreCacheTTLOption {
         didSet { save() }
     }
     /// 发现页缓存有效秒数（供缓存层读取）
     var exploreCacheTTLSeconds: TimeInterval { exploreCacheTTLOption.seconds }
     /// 首屏配置：设置后打开书签页直接进入该配置发现页（存 bookSourceUrl，空=不启用）
-    var exploreLaunchSourceUrl: String {
+    @Published var exploreLaunchSourceUrl: String {
         didSet { save() }
     }
     /// 漫画阅读模式（翻页/条漫）
-    var mangaReadingMode: MangaReadingMode {
+    @Published var mangaReadingMode: MangaReadingMode {
         didSet { save() }
     }
     /// 打开段评浏览器时默认选中的展示高度；打开后仍可拖动切换
-    var paragraphCommentBrowserDefaultPresentation: ParagraphCommentBrowserPresentation {
+    @Published var paragraphCommentBrowserDefaultPresentation: ParagraphCommentBrowserPresentation {
         didSet { save() }
     }
     /// 是否允许从左右屏幕边缘滑动关闭 Browser
-    var paragraphCommentBrowserEdgeSwipeDismissEnabled: Bool {
+    @Published var paragraphCommentBrowserEdgeSwipeDismissEnabled: Bool {
         didSet { save() }
     }
     /// 段评点击/长按时是否触发触感反馈（默认开启）
-    var commentHapticEnabled: Bool {
+    @Published var commentHapticEnabled: Bool {
         didSet { save() }
     }
     /// 是否将书源段评计数气泡替换为自定义气泡（SVG/图片）
-    var replaceParagraphCommentBubble: Bool {
+    @Published var replaceParagraphCommentBubble: Bool {
         didSet {
             guard replaceParagraphCommentBubble != oldValue else { return }
             handleContentCustomizationChange()
         }
     }
     /// 是否将书源行内热评/神评卡片替换为原生样式
-    var replaceHotReviewCard: Bool {
+    @Published var replaceHotReviewCard: Bool {
         didSet {
             guard replaceHotReviewCard != oldValue else { return }
             handleContentCustomizationChange()
         }
     }
     /// 是否将书源章末本章说/讨论/作家说替换为原生样式
-    var replaceChapterEndCard: Bool {
+    @Published var replaceChapterEndCard: Bool {
         didSet {
             guard replaceChapterEndCard != oldValue else { return }
             handleContentCustomizationChange()
         }
     }
     /// 翻页模式下是否使用原生液态玻璃（UIGlassEffect）渲染热评与章末卡片；上下滚动模式不启用
-    var useLiquidGlassCommentCards: Bool {
+    @Published var useLiquidGlassCommentCards: Bool {
         didSet {
             guard useLiquidGlassCommentCards != oldValue else { return }
             handleContentCustomizationChange()
         }
     }
     /// 当前选中的自定义段评气泡样式
-    var commentBubbleStyle: CommentBubbleStyle {
+    @Published var commentBubbleStyle: CommentBubbleStyle {
         didSet {
             guard commentBubbleStyle != oldValue else { return }
             handleContentCustomizationChange()
         }
     }
     /// 用户创建的自定义气泡列表（仅 SVG / 图片）
-    var customBubbleStyles: [CommentBubbleStyle] {
+    @Published var customBubbleStyles: [CommentBubbleStyle] {
         didSet {
             guard customBubbleStyles != oldValue else { return }
             save()
         }
     }
     /// 跳过气泡/卡片替换的书源 URL 集合（对指定书源原样保留其 SVG）
-    var commentReplacementExcludedSourceUrls: Set<String> {
+    @Published var commentReplacementExcludedSourceUrls: Set<String> {
         didSet {
             guard commentReplacementExcludedSourceUrls != oldValue else { return }
             handleContentCustomizationChange()
@@ -831,7 +830,7 @@ class ReadingSettings {
         }
     }
     /// 是否启用上滑退出阅读手势（默认开启）
-    var swipeUpToDismissEnabled: Bool {
+    @Published var swipeUpToDismissEnabled: Bool {
         didSet { save() }
     }
 
@@ -907,10 +906,10 @@ class ReadingSettings {
     }
     
     // MARK: - 布局配置
-    var chapterTitleConfig: ChapterTitleConfig {
+    @Published var chapterTitleConfig: ChapterTitleConfig {
         didSet { save(); markNeedsRepagination() }
     }
-    var darkChapterTitleConfig: ChapterTitleConfig {
+    @Published var darkChapterTitleConfig: ChapterTitleConfig {
         didSet { save(); markNeedsRepagination() }
     }
     var activeChapterTitleConfig: ChapterTitleConfig {
@@ -972,27 +971,27 @@ class ReadingSettings {
         return (light, dark)
     }
 
-    var chapterTitleCustomPresets: [ChapterTitlePreset] {
+    @Published var chapterTitleCustomPresets: [ChapterTitlePreset] {
         didSet { save() }
     }
     /// 自由定位的布局 widgets（替代页眉/页脚概念）
-    var layoutWidgets: [LayoutWidget] {
+    @Published var layoutWidgets: [LayoutWidget] {
         didSet {
             pendingLayoutTemplate = nil
             save()
         }
     }
-    @ObservationIgnored private var widgetLayoutMetrics: ReaderWidgetLayoutMetrics?
-    @ObservationIgnored private var pendingLayoutTemplate: ReaderLayoutTemplate?
+    private var widgetLayoutMetrics: ReaderWidgetLayoutMetrics?
+    private var pendingLayoutTemplate: ReaderLayoutTemplate?
     /// 页面信息组件是否使用自定义字体（跟随正文字体）
-    var widgetUseCustomFont: Bool {
+    @Published var widgetUseCustomFont: Bool {
         didSet { save() }
     }
     /// 阅读界面 UI（目录、设置、搜索、菜单栏）跟随外观主题字体（true）还是阅读字体（false）
-    var readerUIFollowAppFont: Bool {
+    @Published var readerUIFollowAppFont: Bool {
         didSet { save() }
     }
-    var layoutTemplate: ReaderLayoutTemplate {
+    @Published var layoutTemplate: ReaderLayoutTemplate {
         didSet {
             if oldValue != layoutTemplate && layoutTemplate != .custom {
                 applyLayoutTemplate(layoutTemplate)
@@ -1002,10 +1001,10 @@ class ReadingSettings {
     }
     
     // MARK: - 顶部间距设置（适配不同设备）
-    var topInsetExtra: CGFloat {
+    @Published var topInsetExtra: CGFloat {
         didSet { save(); markNeedsRepagination() }
     }
-    var bottomInsetExtra: CGFloat {
+    @Published var bottomInsetExtra: CGFloat {
         didSet { save(); markNeedsRepagination() }
     }
     
@@ -1042,8 +1041,8 @@ class ReadingSettings {
     }
     
     private let defaults = UserDefaults.standard
-    @ObservationIgnored private var screenAwakeExpirationTask: Task<Void, Never>?
-    @ObservationIgnored private var isReloading = false
+    private var screenAwakeExpirationTask: Task<Void, Never>?
+    private var isReloading = false
     
     private convenience init() {
         self.init(applySideEffects: true)
@@ -1464,7 +1463,7 @@ class ReadingSettings {
         guard let duration = screenAwakeOption.duration else { return }
         screenAwakeExpirationTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(for: duration)
+                try await RuntimeSleep.sleep(for: duration)
             } catch {
                 return
             }
@@ -1477,13 +1476,13 @@ class ReadingSettings {
     
     // MARK: - 防抖保存（避免拖动 Slider 等高频操作时每次都全量写入 UserDefaults）
     
-    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    private var saveTask: Task<Void, Never>?
     
     private func save() {
         guard !isReloading else { return }
         saveTask?.cancel()
         saveTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(0.3))
+            try? await RuntimeSleep.sleep(for: .seconds(0.3))
             guard !Task.isCancelled, let self else { return }
             self.performSave()
         }
@@ -1851,8 +1850,8 @@ class ReadingSettings {
     }
     
     // MARK: - UIFont 缓存（避免重复 UIFont(name:size:) 字体注册表查询）
-    @ObservationIgnored private var _cachedUIFont: UIFont?
-    @ObservationIgnored private var _cachedWidgetFonts: [CGFloat: UIFont] = [:]
+    private var _cachedUIFont: UIFont?
+    private var _cachedWidgetFonts: [CGFloat: UIFont] = [:]
     
     var uiFont: UIFont {
         if let cached = _cachedUIFont { return cached }

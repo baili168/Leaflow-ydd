@@ -179,7 +179,7 @@ struct SearchResultListContent: View, Equatable {
 
 // MARK: - 搜索结果卡片（Equatable 跳过未变化卡片的 body 重算）
 struct SearchResultCard: View, Equatable {
-    @Environment(SourceService.self) private var sourceService
+    @EnvironmentObject private var sourceService: SourceService
 
     let book: SearchResultBook
     let onTap: () -> Void

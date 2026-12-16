@@ -101,7 +101,7 @@ struct TtsEditView: View {
     }
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Form {
                 basicSection
                 requestSection
@@ -121,7 +121,7 @@ struct TtsEditView: View {
                         }
                     }
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     // 更多操作菜单
                     Menu {
                         Button {

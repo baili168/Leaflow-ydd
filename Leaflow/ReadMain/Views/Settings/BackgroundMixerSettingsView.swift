@@ -9,9 +9,11 @@ extension UTType {
 }
 
 struct AppThemeSettingsView: View {
-    var themeManager: AppThemeManager { AppThemeManager.shared }
-    @Bindable private var readerThemeManager = ThemeManager.shared
-    @Bindable private var readingSettings = ReadingSettings.shared
+    @ObservedObject private var observedCustomFontService = CustomFontService.shared
+
+    @ObservedObject var themeManager = AppThemeManager.shared
+    @ObservedObject private var readerThemeManager = ThemeManager.shared
+    @ObservedObject private var readingSettings = ReadingSettings.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var editingTheme: AppTheme?
     @State private var showingSaveDialog = false
@@ -36,7 +38,7 @@ struct AppThemeSettingsView: View {
     /// 当前正在编辑的模式：false = 亮色，true = 深色
     @State private var editingDarkMode = false
 
-    @State private var bgPhotoItem: PhotosPickerItem?
+    @State private var bgPhotoItem: LFPhotosPickerItem?
 
     /// 外观主题页的二级页面（自绘行整卡可点，所以不用 NavigationLink）
     private enum AppearanceRoute: Hashable {
@@ -113,7 +115,7 @@ struct AppThemeSettingsView: View {
         }
         .animation(.none, value: searchText)
         .settingsCardListStyle()
-        .navigationDestination(item: $pushedAppearanceRoute) { route in
+        .lfNavigationDestination(item: $pushedAppearanceRoute) { route in
             switch route {
             case .themeSwitch:
                 themeSwitchSettingsContent
@@ -639,12 +641,12 @@ struct AppThemeSettingsView: View {
         ) { result in
             handleBackgroundImageFileImport(result)
         }
-        .photosPicker(
+        .lfPhotosPicker(
             isPresented: $showingBackgroundImagePhotoPicker,
             selection: $bgPhotoItem,
             matching: .images
         )
-        .onChange(of: bgPhotoItem) {
+        .lfOnChange(of: bgPhotoItem) {
             loadBgPhoto()
         }
     }
@@ -1282,8 +1284,8 @@ struct AppThemeSettingsView: View {
 }
 
 private struct ReaderInterfaceAppearanceSettingsView: View {
-    @Bindable private var settings = ReadingSettings.shared
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var settings = ReadingSettings.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var showingToolbarIconSettings = false
 
@@ -1301,7 +1303,7 @@ private struct ReaderInterfaceAppearanceSettingsView: View {
         .settingsCardListStyle()
         .navigationTitle("阅读界面")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $showingToolbarIconSettings) {
+        .lfNavigationDestination(isPresented: $showingToolbarIconSettings) {
             ReaderToolbarIconSettingsView()
         }
     }

@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 // MARK: - 缓存下载管理器（独立于视图生命周期，关闭半屏后继续缓存）
@@ -62,15 +63,14 @@ extension BookService: CacheDownloadBookProviding {
 extension ChapterCacheService: CacheDownloadStoring { }
 
 @MainActor
-@Observable
-final class CacheDownloadManager {
+final class CacheDownloadManager: ObservableObject {
     static let shared = CacheDownloadManager()
 
-    private(set) var activeBookKey: String?
-    private(set) var isDownloading = false
-    private(set) var progress: Int = 0
-    private(set) var total: Int = 0
-    private var task: Task<Void, Never>?
+    @Published private(set) var activeBookKey: String?
+    @Published private(set) var isDownloading = false
+    @Published private(set) var progress: Int = 0
+    @Published private(set) var total: Int = 0
+    @Published private var task: Task<Void, Never>?
 
     func start(
         book: Book,
@@ -176,9 +176,10 @@ struct BookActionSheetView: View {
     let onOpenReader: (Book) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(BookService.self) private var bookService
-    @Environment(SourceService.self) private var sourceService
-    @Environment(ChapterCacheService.self) private var chapterCache
+    @EnvironmentObject private var bookService: BookService
+    @EnvironmentObject private var sourceService: SourceService
+    @EnvironmentObject private var chapterCache: ChapterCacheService
+    @ObservedObject private var cacheDownloader = CacheDownloadManager.shared
 
     // MARK: - 子面板状态
 
@@ -201,7 +202,7 @@ struct BookActionSheetView: View {
     @State private var showDownloadAllConfirm = false
     @State private var skipUpdate: Bool = false
     @State private var selectedBookType: Int = 0  // 0=文本 1=音频 2=漫画
-    @State private var changeSourceCache = ChangeSourceCache()
+    @StateObject private var changeSourceCache = ChangeSourceCache()
 
     private var bookSource: BookSource? {
         guard let url = book.bookSourceUrl else { return nil }
@@ -265,7 +266,7 @@ struct BookActionSheetView: View {
                 let currentBook = latestBook
                 dismiss()
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(300))
+                    try? await RuntimeSleep.sleep(for: .milliseconds(300))
                     chapterCache.clearCache(bookUrl: currentBook.chapterCacheKey)
                     let switchedBook = bookService.changeBookSource(oldBook: currentBook, newBook: newBook) ?? newBook
                     chapterCache.clearCache(bookUrl: switchedBook.chapterCacheKey)
@@ -282,7 +283,7 @@ struct BookActionSheetView: View {
             BookDetailView(book: latestBook) { selectedBook in
                 dismiss()
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(300))
+                    try? await RuntimeSleep.sleep(for: .milliseconds(300))
                     onOpenReader(selectedBook)
                 }
             }
@@ -451,7 +452,7 @@ struct BookActionSheetView: View {
         HStack(spacing: 0) {
             ForEach(types, id: \.0) { type in
                 Button {
-                    withAnimation(.smooth(duration: 0.25)) {
+                    withAnimation(.lfSmooth(duration: 0.25)) {
                         selectedBookType = type.0
                     }
                 } label: {
@@ -469,7 +470,7 @@ struct BookActionSheetView: View {
             }
         }
         .glassListCardStyle()
-        .onChange(of: selectedBookType) { _, newValue in
+        .lfOnChange(of: selectedBookType) { _, newValue in
             var bookToUpdate = latestBook
             bookToUpdate.putVariable("bookType", String(newValue))
             bookService.updateBook(bookToUpdate)
@@ -766,7 +767,7 @@ struct BookActionSheetView: View {
     // MARK: - 源变量编辑 Sheet
 
     private var variableEditorSheet: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 if let comment = bookSource?.variableComment, !comment.isEmpty {
                     Section {
@@ -777,10 +778,10 @@ struct BookActionSheetView: View {
                 }
 
                 Section(header: Text("源变量 (sourceVariable)").textCase(nil)) {
-                    TextField("可在 JS 中通过 source.getVariable() 获取", text: $sourceVariable, axis: .vertical)
+                    LFTextField("可在 JS 中通过 source.getVariable() 获取", text: $sourceVariable, axis: .vertical)
                         .font(.system(.body, design: .monospaced))
-                        .lineLimit(3...10)
-                        .autocorrectionDisabled()
+                        .lfLineLimit(3...10)
+                        .disableAutocorrection(true)
                         .textInputAutocapitalization(.never)
                 }
 
@@ -796,28 +797,28 @@ struct BookActionSheetView: View {
             .navigationTitle("源变量")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") {
                         sourceVariable = currentSourceVariable()
                         showVariableEditor = false
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("保存") {
                         saveSourceVariable()
                         showVariableEditor = false
                     }
-                    .fontWeight(.semibold)
+                    .lfFontWeight(.semibold)
                 }
             }
         }
-        .presentationDetents([.medium])
+        .lfPresentationDetents([.medium])
     }
 
     // MARK: - 书籍变量编辑 Sheet
 
     private var bookVariableEditorSheet: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 if let comment = bookSource?.variableComment, !comment.isEmpty {
                     Section {
@@ -828,10 +829,10 @@ struct BookActionSheetView: View {
                 }
 
                 Section(header: Text("书籍变量 (bookVariable)").textCase(nil)) {
-                    TextField("可在 JS 中通过 book.getVariable(\"custom\") 获取", text: $bookVariable, axis: .vertical)
+                    LFTextField("可在 JS 中通过 book.getVariable(\"custom\") 获取", text: $bookVariable, axis: .vertical)
                         .font(.system(.body, design: .monospaced))
-                        .lineLimit(3...10)
-                        .autocorrectionDisabled()
+                        .lfLineLimit(3...10)
+                        .disableAutocorrection(true)
                         .textInputAutocapitalization(.never)
                 }
 
@@ -847,22 +848,22 @@ struct BookActionSheetView: View {
             .navigationTitle("书籍变量")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") {
                         bookVariable = book.getVariable("custom") ?? ""
                         showBookVariableEditor = false
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("保存") {
                         saveBookVariable()
                         showBookVariableEditor = false
                     }
-                    .fontWeight(.semibold)
+                    .lfFontWeight(.semibold)
                 }
             }
         }
-        .presentationDetents([.medium])
+        .lfPresentationDetents([.medium])
     }
 
     // MARK: - 保存变量

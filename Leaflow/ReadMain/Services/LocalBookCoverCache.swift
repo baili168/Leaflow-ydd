@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import UIKit
 
@@ -5,14 +6,13 @@ import UIKit
 /// 使用 NSCache 自动响应系统内存压力进行淘汰；磁盘读写统一经由串行 `ioQueue` + `BlockingIOExecutor`，
 /// 并以 per-bookId 单调版本号彻底消除 `loadCover` 与 `removeCover`/`saveCover` 的删除复活竞态。
 @MainActor
-@Observable
-class LocalBookCoverCache {
+class LocalBookCoverCache: ObservableObject {
     static let shared = LocalBookCoverCache()
 
     private let memoryCache = NSCache<NSString, UIImage>()
     private let coverDirectory: URL
     private let ioQueue = AsyncSerialQueue()
-    private var mutationVersion: [String: UInt64] = [:]
+    @Published private var mutationVersion: [String: UInt64] = [:]
 
     private init() {
         let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

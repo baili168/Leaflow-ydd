@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct LocalReaderView: View {
-    @State private var vm: LocalReaderViewModel
+    @StateObject private var vm: LocalReaderViewModel
     
     // MARK: - UI-only State
     
@@ -23,7 +23,7 @@ struct LocalReaderView: View {
     @State private var isCompletingGestureDismiss = false
     @State private var gestureDismissController = ReaderPresentationDismissController()
     @State private var showTtsPlayer = false
-    @State private var ttsSleepTimer = TtsSleepTimer.shared
+    @StateObject private var ttsSleepTimer = TtsSleepTimer.shared
     @State private var activeQuickSettingsPanel: ReaderQuickSettingsPanelKind?
     @State private var showTopMoreActions = false
     @State private var menuOverlayResetID = 0
@@ -47,7 +47,7 @@ struct LocalReaderView: View {
     }
     
     init(book: LocalBook) {
-        _vm = State(initialValue: LocalReaderViewModel(book: book))
+        _vm = StateObject(wrappedValue: LocalReaderViewModel(book: book))
     }
 	    
     var body: some View {
@@ -128,7 +128,7 @@ struct LocalReaderView: View {
         } message: {
             Text("点击朗读按钮可暂停，长按朗读按钮可停止。")
         }
-        .onChange(of: ttsSleepTimer.shouldStop) { _, shouldStop in
+        .lfOnChange(of: ttsSleepTimer.shouldStop) { _, shouldStop in
             if shouldStop {
                 ttsSleepTimer.shouldStop = false
                 vm.stopSpeech()
@@ -140,7 +140,7 @@ struct LocalReaderView: View {
         ) { direction in
             handleVolumeButtonPageTurn(direction)
         }
-        .onChange(of: vm.settings.pageMode) { oldMode, newMode in
+        .lfOnChange(of: vm.settings.pageMode) { oldMode, newMode in
             showMenu = false
             activeQuickSettingsPanel = nil
             isSliderChanging = false
@@ -250,7 +250,7 @@ struct LocalReaderView: View {
                 }
             }
         )
-        .presentationDetents([.height(280)])
+        .lfPresentationDetents([.height(280)])
         .appAppearanceColorScheme())
     }
 
@@ -363,7 +363,7 @@ struct LocalReaderView: View {
         )
         .id("\(vm.settings.pageMode.pagedSurfaceIdentity.rawValue)-\(isDoublePageActive ? "double" : "single")")
         .ignoresSafeArea()
-        .onChange(of: vm.currentPageIndex) { oldIndex, newIndex in
+        .lfOnChange(of: vm.currentPageIndex) { oldIndex, newIndex in
             guard oldIndex != newIndex else { return }
             vm.onPageIndexChanged(from: oldIndex, to: newIndex)
             let visibleIndices = isDoublePageActive
@@ -691,7 +691,7 @@ struct LocalReaderView: View {
                                 }
                             },
                             onSpacing: {
-                                withAnimation(.smooth(duration: 0.22)) {
+                                withAnimation(.lfSmooth(duration: 0.22)) {
                                     activeQuickSettingsPanel = .spacing
                                 }
                             },
@@ -726,7 +726,7 @@ struct LocalReaderView: View {
 
                     case .spacing:
                         ReaderSpacingSettingsPanel {
-                            withAnimation(.smooth(duration: 0.22)) {
+                            withAnimation(.lfSmooth(duration: 0.22)) {
                                 activeQuickSettingsPanel = .quick
                             }
                         }
@@ -747,7 +747,7 @@ struct LocalReaderView: View {
                             },
                             onStop: {
                                 vm.stopSpeech()
-                                withAnimation(.smooth(duration: 0.22)) {
+                                withAnimation(.lfSmooth(duration: 0.22)) {
                                     activeQuickSettingsPanel = nil
                                 }
                             }
@@ -767,7 +767,7 @@ struct LocalReaderView: View {
                     .id("readerBottomToolbar")
             }
         }
-        .animation(.smooth(duration: 0.22), value: activeQuickSettingsPanel)
+        .animation(.lfSmooth(duration: 0.22), value: activeQuickSettingsPanel)
     }
 
     private func performQuickSettingsPanelAction(_ action: @escaping () -> Void) {
@@ -867,7 +867,7 @@ struct LocalReaderView: View {
     }
 
     private func toggleQuickSettingsPanel() {
-        withAnimation(.smooth(duration: 0.22)) {
+        withAnimation(.lfSmooth(duration: 0.22)) {
             if activeQuickSettingsPanel == nil {
                 activeQuickSettingsPanel = (vm.isAnySpeaking || vm.isAnyPaused) ? .tts : .quick
             } else {
@@ -879,7 +879,7 @@ struct LocalReaderView: View {
 
 @MainActor
 private struct LocalReaderGeometryLifecycleModifier: ViewModifier {
-    let vm: LocalReaderViewModel
+    @ObservedObject var vm: LocalReaderViewModel
     let geometrySize: CGSize
     let displayedPageInChapter: Int
     @Binding var showMenu: Bool
@@ -895,10 +895,10 @@ private struct LocalReaderGeometryLifecycleModifier: ViewModifier {
             .onAppear {
                 updatePaginationBounds(size: geometrySize)
             }
-            .onChange(of: geometrySize) { _, newSize in
+            .lfOnChange(of: geometrySize) { _, newSize in
                 updatePaginationBounds(size: newSize)
             }
-            .onChange(of: showMenu) { _, isOpen in
+            .lfOnChange(of: showMenu) { _, isOpen in
                 handleMenuChange(isOpen: isOpen)
             }
     }
@@ -923,6 +923,8 @@ private struct LocalReaderGeometryLifecycleModifier: ViewModifier {
 
 @MainActor
 private struct LocalReaderSystemChromeModifier: ViewModifier {
+    @ObservedObject private var observedReadingSettings = ReadingSettings.shared
+
     let readerColorScheme: ColorScheme
     @Binding var showMenu: Bool
 
@@ -946,8 +948,9 @@ private struct LocalReaderSystemChromeModifier: ViewModifier {
 
 @MainActor
 private struct LocalReaderPrimarySheetsModifier: ViewModifier {
-    let vm: LocalReaderViewModel
-    @Binding var showChapterList: Bool
+    @ObservedObject var vm: LocalReaderViewModel
+    @Binding
+    var showChapterList: Bool
     @Binding var showSettings: Bool
     @Binding var readerSettingsInitialTabOverride: Int?
     @Binding var showBrowserSettings: Bool
@@ -993,7 +996,7 @@ private struct LocalReaderPrimarySheetsModifier: ViewModifier {
                 )
                 .appAppearanceColorScheme()
             }
-            .onChange(of: vm.isAnySpeaking) { _, isSpeaking in
+            .lfOnChange(of: vm.isAnySpeaking) { _, isSpeaking in
                 if !isSpeaking && showTtsPlayer {
                     showTtsPlayer = false
                 }
@@ -1023,10 +1026,10 @@ private struct LocalReaderSimpleSettingsSheet<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             content()
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button("完成") {
                             isPresented = false
                         }
@@ -1056,8 +1059,9 @@ private struct LocalReaderAuxiliarySheetsModifier: ViewModifier {
 
 @MainActor
 private struct LocalReaderNotificationModifier: ViewModifier {
-    let vm: LocalReaderViewModel
-    @Binding var showMenu: Bool
+    @ObservedObject var vm: LocalReaderViewModel
+    @Binding
+    var showMenu: Bool
     @Binding var showSettings: Bool
     @Binding var colorVersion: Int
     @Binding var widgetEditMode: Bool
@@ -1095,26 +1099,27 @@ private struct LocalReaderNotificationModifier: ViewModifier {
 
 @MainActor
 private struct LocalReaderSettingsLifecycleModifier: ViewModifier {
-    let vm: LocalReaderViewModel
-    @Binding var showSettings: Bool
+    @ObservedObject var vm: LocalReaderViewModel
+    @Binding
+    var showSettings: Bool
     @Binding var readerSettingsInitialTabOverride: Int?
     @Binding var pendingHighlightRulesLayoutRebuild: Bool
     @Binding var colorVersion: Int
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: showSettings) { _, isShowing in
+            .lfOnChange(of: showSettings) { _, isShowing in
                 if !isShowing {
                     handleSettingsDismissed()
                 }
             }
-            .onChange(of: vm.settings.needsRepagination) { _, needsRebuild in
+            .lfOnChange(of: vm.settings.needsRepagination) { _, needsRebuild in
                 rebuildIfNeeded(needsRebuild)
             }
-            .onChange(of: vm.settings.appearanceVersion) { _, _ in
+            .lfOnChange(of: vm.settings.appearanceVersion) { _, _ in
                 handleAppearanceChange()
             }
-            .onChange(of: vm.settings.contentCustomizationVersion) { _, _ in
+            .lfOnChange(of: vm.settings.contentCustomizationVersion) { _, _ in
                 if vm.settings.pageMode == .verticalScroll {
                     colorVersion += 1
                 } else {
@@ -1172,8 +1177,9 @@ private struct LocalReaderSettingsLifecycleModifier: ViewModifier {
 
 @MainActor
 private struct LocalReaderAppLifecycleModifier: ViewModifier {
-    let vm: LocalReaderViewModel
-    @Binding var showMenu: Bool
+    @ObservedObject var vm: LocalReaderViewModel
+    @Binding
+    var showMenu: Bool
     @Binding var isSliderChanging: Bool
     @Binding var chapterSliderDraftValue: Double?
     @State private var backgroundHookId: UUID?

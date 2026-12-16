@@ -91,11 +91,11 @@ private struct BookshelfDisplayItem: Identifiable {
 }
 
 struct BookshelfView: View {
-    @Environment(BookService.self) private var bookService
-    @Environment(LocalBookService.self) private var localBookService
+    @EnvironmentObject private var bookService: BookService
+    @EnvironmentObject private var localBookService: LocalBookService
     @Environment(\.colorScheme) private var colorScheme
-    @State private var vm = BookshelfViewModel()
-    @Bindable private var themeManager = AppThemeManager.shared
+    @StateObject private var vm = BookshelfViewModel()
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     @AppStorage("BookshelfIsGridMode") private var isGridMode = false
     @AppStorage("BookshelfSelectedGroup") private var selectedGroup: String = "全部"
@@ -113,7 +113,7 @@ struct BookshelfView: View {
     @State private var pendingImportFiles: [CopiedImportFile] = []
     @State private var showMultiImportChoice = false
     @State private var searchText = ""
-    @Environment(TabSelection.self) private var tabSelection
+    @EnvironmentObject private var tabSelection: TabSelection
 
     private var resolvedGridColumnCount: Int {
         BookshelfGridColumnSetting.sanitize(themeManager.currentTheme.bookshelfGridColumnCount)
@@ -157,7 +157,7 @@ struct BookshelfView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             bookshelfChrome
             .background { ColorMixedBackground(tabPage: .bookshelf).ignoresSafeArea() }
             .bookshelfPresentations(
@@ -199,7 +199,7 @@ struct BookshelfView: View {
                         .padding(.top, 4)
                         .padding(.bottom, 8)
                 }
-                .toolbarBackground(.visible, for: .tabBar)
+                .lfToolbarBackground(.visible, for: .tabBar)
                 .navigationTitle(selectedGroup)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -212,14 +212,14 @@ struct BookshelfView: View {
                     placement: .navigationBarDrawer(displayMode: .automatic),
                     prompt: "搜索书名或作者"
                 )
-                .toolbarBackground(.visible, for: .tabBar)
+                .lfToolbarBackground(.visible, for: .tabBar)
                 .navigationTitle("书库")
                 .toolbar {
                     standardToolbarContent
                 }
         } else {
             bookshelfContent
-                .toolbarBackground(.visible, for: .tabBar)
+                .lfToolbarBackground(.visible, for: .tabBar)
                 .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -230,7 +230,7 @@ struct BookshelfView: View {
 
     @ToolbarContentBuilder
     private var groupSearchToolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .navigationBarLeading) {
             Button(action: toggleEditing) {
                 Image(systemName: isEditing ? "checkmark" : "pencil")
                     .font(.system(size: 15, weight: .semibold))
@@ -238,7 +238,7 @@ struct BookshelfView: View {
             .accessibilityLabel(isEditing ? "完成编辑" : "编辑书架")
         }
 
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .navigationBarTrailing) {
             groupSearchOverflowMenu
         }
     }
@@ -279,13 +279,13 @@ struct BookshelfView: View {
 
     @ToolbarContentBuilder
     private var standardToolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .navigationBarLeading) {
             Button(action: toggleEditing) {
                 Text(isEditing ? "完成" : "编辑")
             }
         }
 
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .navigationBarTrailing) {
             if showGroupFilter {
                 groupSelectorMenu
             }
@@ -450,7 +450,7 @@ struct BookshelfView: View {
             }
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .lfScrollContentBackground(.hidden)
         // ★ animation 仅包裹 overlay 内容，避免 isLoading 翻转时 List 行插入也被动画化（闪烁根因）
         // ★ allowsHitTesting(false)：空书架 / 加载中遮罩仅作装饰，不可拦截穿透触摸。
         .overlay {
@@ -509,7 +509,7 @@ struct BookshelfView: View {
                 .animation(.easeInOut, value: vm.isRefreshing)
             }
         }
-        .scrollIndicators(.hidden)
+        .lfScrollIndicators(.hidden)
     }
 
     private func recommendationSection(items: [BookshelfDisplayItem]) -> some View {
@@ -592,7 +592,7 @@ struct BookshelfView: View {
         if readingItem != nil {
             readingItem = nil
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(50))
+                try? await RuntimeSleep.sleep(for: .milliseconds(50))
                 setReadingItem(item)
             }
             return
@@ -742,7 +742,7 @@ struct BookshelfView: View {
         let next = pendingImportFiles.removeFirst()
         // 延迟一点确保上一个 sheet 已关闭
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
+            try? await RuntimeSleep.sleep(for: .milliseconds(350))
             importFile = next
         }
     }
@@ -806,7 +806,7 @@ private struct BookshelfGlassSearchField: View {
         .frame(height: 46)
         .contentShape(Capsule())
         .onTapGesture { isFocused = true }
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .lfGlassEffect(in: .capsule)
     }
 }
 
@@ -829,7 +829,7 @@ private struct ContinueReadingCardScaleModifier: ViewModifier {
 
 #Preview {
     BookshelfView()
-        .environment(BookService.shared)
-        .environment(LocalBookService.shared)
-        .environment(ChapterCacheService.shared)
+        .environmentObject(BookService.shared)
+        .environmentObject(LocalBookService.shared)
+        .environmentObject(ChapterCacheService.shared)
 }

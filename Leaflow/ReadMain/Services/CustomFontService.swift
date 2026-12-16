@@ -1,10 +1,11 @@
 import Foundation
+import Combine
 import CoreText
 import UIKit
 
 /// 管理用户导入的自定义字体（导入、注册、删除、列表）
 @MainActor
-final class CustomFontService {
+final class CustomFontService: ObservableObject {
     static let shared = CustomFontService()
     
     /// 已导入的字体信息列表
@@ -49,7 +50,7 @@ final class CustomFontService {
     }
     
     /// 已导入字体列表（持久化）
-    private(set) var importedFonts: [FontInfo] = []
+    @Published private(set) var importedFonts: [FontInfo] = []
     
     private let fontsDirectoryName = "CustomFonts"
     private let database = AppDatabase.shared

@@ -8,13 +8,13 @@ struct SourceDetailView: View {
     var onSourceUpdated: (() -> Void)?
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 Section("基本信息") {
-                    LabeledContent("名称", value: source.bookSourceName)
-                    LabeledContent("网址", value: source.bookSourceUrl)
-                    LabeledContent("分组", value: source.bookSourceGroup ?? "未分组")
-                    LabeledContent("状态", value: source.enabled == true ? "已启用" : "已禁用")
+                    detailRow("名称", value: source.bookSourceName)
+                    detailRow("网址", value: source.bookSourceUrl)
+                    detailRow("分组", value: source.bookSourceGroup ?? "未分组")
+                    detailRow("状态", value: source.enabled == true ? "已启用" : "已禁用")
                 }
                 
                 if let comment = source.bookSourceComment, !comment.isEmpty {
@@ -37,10 +37,10 @@ struct SourceDetailView: View {
             .navigationTitle("配置详情")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("编辑") { showingEdit = true }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("关闭") { dismiss() }
                 }
             }
@@ -51,5 +51,9 @@ struct SourceDetailView: View {
                 })
             }
         }
+    }
+
+    private func detailRow(_ title: String, value: String) -> some View {
+        HStack { Text(title); Spacer(); Text(value).foregroundColor(.secondary).multilineTextAlignment(.trailing) }
     }
 }

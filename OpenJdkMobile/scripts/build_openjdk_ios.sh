@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/ios_build_common.sh"
+
 MODE="${1:-sim-x86_64}" # sim-x86_64 | sim-arm64 | device | all
 TOOLCHAIN_ROOT="$HOME/.local/legado-toolchain"
 export PATH="$TOOLCHAIN_ROOT/tools/bin:$PATH"
@@ -26,6 +29,28 @@ build_slice() {
 
   local sdk_path
   sdk_path="$(xcrun --sdk "$sdk_name" --show-sdk-path)"
+  local platform=7
+  if [ "$sdk_name" = "iphoneos" ]; then platform=2; fi
+  ios_require_target_stamp "$ffi_dir"
+  ios_verify_macho "$ffi_dir/libffi.a" "$cpp_arch" "$platform"
+
+  local build_dir="$MOBILE_SRC/build/$conf_name"
+  local build_signature
+  build_signature="$(
+    {
+      printf '%s\n' "$IOS_MIN_VERSION" "$target_triple" "$sdk_path" "$extra_flags" "$cpp_arch" "$JDK26_HOME"
+      xcrun --sdk "$sdk_name" --show-sdk-version
+      xcrun clang --version
+      git -C "$MOBILE_SRC" rev-parse HEAD
+      shasum -a 256 "$SCRIPT_DIR/build_openjdk_ios.sh" "$SCRIPT_DIR/ios_build_common.sh" "$ffi_dir/libffi.a"
+    } | shasum -a 256 | awk '{print $1}'
+  )"
+  if [ ! -f "$build_dir/.build-signature" ] || [ "$(cat "$build_dir/.build-signature")" != "$build_signature" ]; then
+    echo ">>> Invalidating $conf_name (deployment target/build inputs changed); clean rebuild required."
+    rm -rf "$build_dir"
+  fi
+  # A failed or interrupted rebuild must never leave a trusted deployment stamp.
+  rm -f "$build_dir/.ios-deployment-target"
 
   echo "============================================================"
   echo ">>> Configuring OpenJDK Mobile: $conf_name ($target_triple)"
@@ -67,6 +92,14 @@ build_slice() {
     make CONF="$conf_name" JOBS="$NCPU" static-libs-image
   )
 
+  local archive
+  while IFS= read -r -d '' archive; do
+    ios_verify_macho "$archive" "$cpp_arch" "$platform"
+  done < <(find "$build_dir/images/static-libs/lib" -name '*.a' -print0)
+  ios_verify_macho "$build_dir/images/static-libs/lib/zero/libjvm.a" "$cpp_arch" "$platform"
+  echo "$build_signature" > "$build_dir/.build-signature"
+  echo "$IOS_MIN_VERSION" > "$build_dir/.ios-deployment-target"
+
   echo ">>> Static libs produced for $conf_name:"
   ls -lh "$MOBILE_SRC/build/$conf_name/images/static-libs/lib/"*.a "$MOBILE_SRC/build/$conf_name/images/static-libs/lib/zero/libjvm.a"
 }
@@ -78,7 +111,7 @@ case "$MODE" in
       "x86_64-macos-ios" \
       "iphonesimulator" \
       "$LIBFFI_OUT/simulator-x86_64" \
-      "-target x86_64-apple-ios16.0-simulator -mios-simulator-version-min=16.0" \
+      "-target x86_64-apple-ios$IOS_MIN_VERSION-simulator -mios-simulator-version-min=$IOS_MIN_VERSION" \
       "x86_64"
     ;;
   sim-arm64)
@@ -87,7 +120,7 @@ case "$MODE" in
       "aarch64-macos-ios" \
       "iphonesimulator" \
       "$LIBFFI_OUT/simulator-arm64" \
-      "-target arm64-apple-ios16.0-simulator -mios-simulator-version-min=16.0" \
+      "-target arm64-apple-ios$IOS_MIN_VERSION-simulator -mios-simulator-version-min=$IOS_MIN_VERSION" \
       "arm64"
     ;;
   device)
@@ -96,7 +129,7 @@ case "$MODE" in
       "aarch64-macos-ios" \
       "iphoneos" \
       "$LIBFFI_OUT/device" \
-      "-target arm64-apple-ios16.0 -mios-version-min=16.0" \
+      "-target arm64-apple-ios$IOS_MIN_VERSION -mios-version-min=$IOS_MIN_VERSION" \
       "arm64"
     ;;
   all)

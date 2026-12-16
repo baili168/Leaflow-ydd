@@ -33,7 +33,7 @@ struct ReaderSettingsView: View {
     private let presentationMode: PresentationMode
     private let currentSourceUrl: String?
     @State private var selectedTab: Int
-    @Bindable private var appThemeManager = AppThemeManager.shared
+    @ObservedObject private var appThemeManager = AppThemeManager.shared
 
     init(
         initialTab: Int = 0,
@@ -48,7 +48,7 @@ struct ReaderSettingsView: View {
     var body: some View {
         Group {
             if presentationMode == .sheet {
-                NavigationStack {
+                LFNavigationStack {
                     ReaderSettingsContentView(
                         selectedTab: $selectedTab,
                         currentSourceUrl: currentSourceUrl
@@ -76,9 +76,9 @@ private struct ReaderSettingsContentView: View {
     let currentSourceUrl: String?
 
     @Environment(\.dismiss) private var dismiss
-    @State private var settings = ReadingSettings.shared
-    @Bindable private var themeManager = ThemeManager.shared
-    @Bindable private var appThemeManager = AppThemeManager.shared
+    @StateObject private var settings = ReadingSettings.shared
+    @ObservedObject private var themeManager = ThemeManager.shared
+    @ObservedObject private var appThemeManager = AppThemeManager.shared
     @State private var pushedRoute: ReaderSettingsRoute?
 
     var body: some View {
@@ -96,9 +96,9 @@ private struct ReaderSettingsContentView: View {
         .background { ColorMixedBackground().ignoresSafeArea() }
         .navigationTitle("阅读设置")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(appThemeManager.appAppearanceColorScheme, for: .navigationBar)
+        .lfToolbarColorScheme(appThemeManager.appAppearanceColorScheme, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button("完成") {
                     themeManager.updateCurrentThemeIfNeeded()
                     dismiss()
@@ -115,12 +115,12 @@ private struct ReaderSettingsContentView: View {
                 .frame(width: 200)
             }
         }
-        .navigationDestination(item: $pushedRoute) { route in
+        .lfNavigationDestination(item: $pushedRoute) { route in
             switch route {
             case .fontPicker:
                 FontPickerView(selectedFont: $settings.fontFamily)
             case .chapterTitleStyle:
-                ChapterTitleStyleSettingsView(settings: $settings)
+                ChapterTitleStyleSettingsView(settings: settings)
             case .paragraphComment:
                 ParagraphCommentSettingsView(currentSourceUrl: currentSourceUrl)
             case .highlightStudio:
@@ -279,8 +279,8 @@ private func readerSignedPercent(_ value: Int) -> String {
 private struct ReaderThemeSettingsTab: View {
     @Binding var pushedRoute: ReaderSettingsRoute?
 
-    @Bindable private var settings = ReadingSettings.shared
-    @Bindable private var themeManager = ThemeManager.shared
+    @ObservedObject private var settings = ReadingSettings.shared
+    @ObservedObject private var themeManager = ThemeManager.shared
 
     @State private var showSaveThemeAlert = false
     @State private var showDeleteThemeAlert = false
@@ -316,7 +316,7 @@ private struct ReaderThemeSettingsTab: View {
             )
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .lfScrollContentBackground(.hidden)
         .appThemeText(.primary)
         .sheet(isPresented: $showSaveThemeAlert) {
             SaveThemeSheet(
@@ -333,7 +333,7 @@ private struct ReaderThemeSettingsTab: View {
                 newThemeIsDark = false
                 showSaveThemeAlert = false
             }
-            .presentationDetents([.height(250)])
+            .lfPresentationDetents([.height(250)])
         }
         .alert("删除主题", isPresented: $showDeleteThemeAlert) {
             Button("删除", role: .destructive) {
@@ -423,7 +423,7 @@ private struct ReaderThemeSettingsTab: View {
 private struct ReaderThemePresetsSections: View {
     let onRequestDeleteTheme: (ReaderTheme) -> Void
 
-    @Bindable private var themeManager = ThemeManager.shared
+    @ObservedObject private var themeManager = ThemeManager.shared
 
     var body: some View {
         readerSettingsSectionHeader("浅色主题", topGap: 14)
@@ -440,7 +440,7 @@ private struct ReaderThemePresetsSections: View {
 
         settingsCardRow(topGap: SettingsCardMetrics.groupTopGap) {
             Toggle("跟随系统深色模式", isOn: $themeManager.autoDarkMode)
-                .onChange(of: themeManager.autoDarkMode) { _, newValue in
+                .lfOnChange(of: themeManager.autoDarkMode) { _, newValue in
                     if newValue {
                         themeManager.checkAndSwitchAppearance()
                     }
@@ -502,7 +502,7 @@ private struct ReaderThemePresetsSections: View {
 @MainActor
 private struct ReaderThemeNavigationSections: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Bindable private var settings = ReadingSettings.shared
+    @ObservedObject private var settings = ReadingSettings.shared
 
     var body: some View {
         readerSettingsSectionHeader("翻页模式")
@@ -595,9 +595,9 @@ private struct ReaderThemeNavigationSections: View {
 
 @MainActor
 private struct ReaderThemeBackgroundSections: View {
-    @Bindable private var settings = ReadingSettings.shared
-    @Bindable private var themeManager = ThemeManager.shared
-    @State private var selectedPhotoItem: PhotosPickerItem? = nil
+    @ObservedObject private var settings = ReadingSettings.shared
+    @ObservedObject private var themeManager = ThemeManager.shared
+    @State private var selectedPhotoItem: LFPhotosPickerItem? = nil
 
     var body: some View {
         readerSettingsSectionHeader("背景")
@@ -608,7 +608,7 @@ private struct ReaderThemeBackgroundSections: View {
 
         settingsCardRow {
             ColorPicker("文字颜色", selection: $settings.textColor, supportsOpacity: false)
-                .onChange(of: settings.textColor) { _, _ in
+                .lfOnChange(of: settings.textColor) { _, _ in
                     guard !themeManager.isApplyingTheme else { return }
                     themeManager.updateCurrentThemeIfNeeded()
                 }
@@ -616,7 +616,7 @@ private struct ReaderThemeBackgroundSections: View {
 
         settingsCardRow {
             ColorPicker("背景颜色", selection: $settings.backgroundColor, supportsOpacity: false)
-                .onChange(of: settings.backgroundColor) { _, _ in
+                .lfOnChange(of: settings.backgroundColor) { _, _ in
                     guard !themeManager.isApplyingTheme else { return }
                     Task { @MainActor in
                         themeManager.updateCurrentThemeIfNeeded()
@@ -649,7 +649,7 @@ private struct ReaderThemeBackgroundSections: View {
 
         settingsCardRow(topGap: 2) {
             Toggle("单面模式", isOn: $settings.pageCurlSingleSided)
-                .onChange(of: settings.pageCurlSingleSided) { _, _ in
+                .lfOnChange(of: settings.pageCurlSingleSided) { _, _ in
                     guard !themeManager.isApplyingTheme else { return }
                     themeManager.updateCurrentThemeIfNeeded()
                 }
@@ -658,7 +658,7 @@ private struct ReaderThemeBackgroundSections: View {
         if !settings.pageCurlSingleSided {
             settingsCardRow {
                 Toggle("显示背面文字", isOn: $settings.pageCurlBackTextEnabled)
-                    .onChange(of: settings.pageCurlBackTextEnabled) { _, _ in
+                    .lfOnChange(of: settings.pageCurlBackTextEnabled) { _, _ in
                         guard !themeManager.isApplyingTheme else { return }
                         themeManager.updateCurrentThemeIfNeeded()
                     }
@@ -680,7 +680,7 @@ private struct ReaderThemeBackgroundSections: View {
                 Text(option.displayName).tag(option)
             }
         }
-        .onChange(of: settings.pageCurlBackSampling) { _, _ in
+        .lfOnChange(of: settings.pageCurlBackSampling) { _, _ in
             guard !themeManager.isApplyingTheme else { return }
             themeManager.updateCurrentThemeIfNeeded()
         }
@@ -697,7 +697,7 @@ private struct ReaderThemeBackgroundSections: View {
     }
 
     private func backgroundPhotoPickerRow(hasBackgroundImage: Bool) -> some View {
-        PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+        LFPhotosPicker(selection: $selectedPhotoItem, matching: .images) {
             HStack(spacing: 12) {
                 Label(hasBackgroundImage ? "更换背景图" : "选择背景图", systemImage: "photo.badge.plus")
                 Spacer()
@@ -707,7 +707,7 @@ private struct ReaderThemeBackgroundSections: View {
             }
             .contentShape(Rectangle())
         }
-        .onChange(of: selectedPhotoItem) { _, newItem in
+        .lfOnChange(of: selectedPhotoItem) { _, newItem in
             loadSelectedBackgroundPhoto(newItem)
         }
     }
@@ -783,7 +783,7 @@ private struct ReaderThemeBackgroundSections: View {
         )
     }
 
-    private func loadSelectedBackgroundPhoto(_ newItem: PhotosPickerItem?) {
+    private func loadSelectedBackgroundPhoto(_ newItem: LFPhotosPickerItem?) {
         guard let newItem else { return }
         Task {
             if let data = try? await newItem.loadTransferable(type: Data.self),
@@ -804,8 +804,10 @@ private struct ReaderThemeBackgroundSections: View {
 
 @MainActor
 private struct ReaderThemeFontAndSpacingSections: View {
+    @ObservedObject private var observedCustomFontService = CustomFontService.shared
+
     @Binding var pushedRoute: ReaderSettingsRoute?
-    @Bindable private var settings = ReadingSettings.shared
+    @ObservedObject private var settings = ReadingSettings.shared
 
     var body: some View {
         readerSettingsSectionHeader("字体")
@@ -1063,14 +1065,16 @@ private struct ReaderThemeFontAndSpacingSections: View {
 
 @MainActor
 private struct ReaderThemePageElementsAndActionsSections: View {
+    @ObservedObject private var observedCustomFontService = CustomFontService.shared
+
     @Binding var pushedRoute: ReaderSettingsRoute?
     let onRequestLayoutReset: () -> Void
     let onRequestSaveTheme: () -> Void
     let onRequestExportTheme: () -> Void
     let onRequestImportPreset: () -> Void
 
-    @Bindable private var settings = ReadingSettings.shared
-    @Bindable private var themeManager = ThemeManager.shared
+    @ObservedObject private var settings = ReadingSettings.shared
+    @ObservedObject private var themeManager = ThemeManager.shared
 
     var body: some View {
         readerSettingsSectionHeader("页面元素")
@@ -1138,7 +1142,7 @@ private struct ReaderThemePageElementsAndActionsSections: View {
 @MainActor
 private struct ReaderDisplaySettingsTab: View {
     @Binding var pushedRoute: ReaderSettingsRoute?
-    @Bindable private var settings = ReadingSettings.shared
+    @ObservedObject private var settings = ReadingSettings.shared
 
     var body: some View {
         List {
@@ -1199,7 +1203,7 @@ private struct ReaderDisplaySettingsTab: View {
             }
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .lfScrollContentBackground(.hidden)
         .appThemeText(.primary)
     }
 }
@@ -1210,10 +1214,10 @@ private struct ReaderDisplaySettingsTab: View {
 private struct ReaderSpeechSettingsTab: View {
     @Binding var pushedRoute: ReaderSettingsRoute?
 
-    @Bindable private var settings = ReadingSettings.shared
-    @State private var readAloudPreferences = ReadAloudPreferences.shared
-    @State private var readAloudCoordinator = ReadAloudCoordinator.shared
-    @State private var httpTtsSources = HttpTtsSourceRepository.shared
+    @ObservedObject private var settings = ReadingSettings.shared
+    @StateObject private var readAloudPreferences = ReadAloudPreferences.shared
+    @StateObject private var readAloudCoordinator = ReadAloudCoordinator.shared
+    @StateObject private var httpTtsSources = HttpTtsSourceRepository.shared
 
     @AppStorage("ttsPlayerMode") private var ttsPlayerMode = "inline"
     @AppStorage("ttsMixWithOthers") private var ttsMixWithOthers = false
@@ -1261,7 +1265,7 @@ private struct ReaderSpeechSettingsTab: View {
                 Toggle(isOn: $ttsMixWithOthers) {
                     AppThemeSettingsLabel("与其他应用同时播放", systemImage: "speaker.wave.2")
                 }
-                .onChange(of: ttsMixWithOthers) { _, _ in
+                .lfOnChange(of: ttsMixWithOthers) { _, _ in
                     Task {
                         do {
                             try await AppAudioPlaybackCoordinator.shared.reconfigureMixing()
@@ -1282,7 +1286,7 @@ private struct ReaderSpeechSettingsTab: View {
                     HStack(spacing: 4) {
                         if readAloudCoordinator.state.isPlaying {
                             Image(systemName: "waveform")
-                                .symbolEffect(.variableColor.iterative.reversing)
+                                .lfVariableColorSymbolEffect()
                                 .foregroundColor(.accentColor)
                         }
                         Text(readAloudStateLabel)
@@ -1302,7 +1306,7 @@ private struct ReaderSpeechSettingsTab: View {
                         systemImage: readAloudCoordinator.isPaused ? "play.fill" : "pause.fill"
                     )
                 }
-                .sensoryFeedback(.impact(flexibility: .soft), trigger: readAloudCoordinator.isPaused)
+                .lfSensoryFeedback(.impact(flexibility: .soft), trigger: readAloudCoordinator.isPaused)
 
                 settingsCardRow(action: { readAloudCoordinator.stop() }) {
                     readerSettingsDestructiveRowLabel("停止朗读", systemImage: "stop.fill")
@@ -1335,7 +1339,7 @@ private struct ReaderSpeechSettingsTab: View {
             }
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .lfScrollContentBackground(.hidden)
         .appThemeText(.primary)
     }
 
@@ -1367,8 +1371,8 @@ private struct ReaderSpeechSettingsTab: View {
 
 @MainActor
 private struct ReaderHttpTtsPanel: View {
-    @State private var readAloudPreferences = ReadAloudPreferences.shared
-    @State private var readAloudCoordinator = ReadAloudCoordinator.shared
+    @StateObject private var readAloudPreferences = ReadAloudPreferences.shared
+    @StateObject private var readAloudCoordinator = ReadAloudCoordinator.shared
     @State private var httpRateInputText: String = ""
     @State private var httpAheadInputText: String = ""
 
@@ -1389,7 +1393,7 @@ private struct ReaderHttpTtsPanel: View {
                             .onAppear {
                                 httpRateInputText = String(format: "%.1f", readAloudPreferences.httpRate)
                             }
-                            .onChange(of: readAloudPreferences.httpRate) { _, newRate in
+                            .lfOnChange(of: readAloudPreferences.httpRate) { _, newRate in
                                 httpRateInputText = String(format: "%.1f", newRate)
                             }
                             .onSubmit { applyHttpRateInput() }
@@ -1440,7 +1444,7 @@ private struct ReaderHttpTtsPanel: View {
                                 .onAppear {
                                     httpAheadInputText = "\(readAloudPreferences.httpDownloadAhead)"
                                 }
-                                .onChange(of: readAloudPreferences.httpDownloadAhead) { _, n in
+                                .lfOnChange(of: readAloudPreferences.httpDownloadAhead) { _, n in
                                     httpAheadInputText = "\(n)"
                                 }
                                 .onSubmit { applyHttpAheadInput() }
@@ -1572,8 +1576,8 @@ private struct ReaderHttpTtsPanel: View {
 
 @MainActor
 private struct ReaderSystemTtsSections: View {
-    @State private var readAloudPreferences = ReadAloudPreferences.shared
-    @State private var readAloudCoordinator = ReadAloudCoordinator.shared
+    @StateObject private var readAloudPreferences = ReadAloudPreferences.shared
+    @StateObject private var readAloudCoordinator = ReadAloudCoordinator.shared
     @State private var rateInputText: String = ""
     @State private var pitchInputText: String = ""
     @State private var queueAheadInputText: String = ""
@@ -1608,7 +1612,7 @@ private struct ReaderSystemTtsSections: View {
                                 .onAppear {
                                     rateInputText = String(format: "%.1f", rateToMultiplier(readAloudPreferences.systemRate))
                                 }
-                                .onChange(of: readAloudPreferences.systemRate) { _, newRate in
+                                .lfOnChange(of: readAloudPreferences.systemRate) { _, newRate in
                                     rateInputText = String(format: "%.1f", rateToMultiplier(newRate))
                                 }
                                 .onSubmit { applyRateInput() }
@@ -1663,7 +1667,7 @@ private struct ReaderSystemTtsSections: View {
                             .onAppear {
                                 pitchInputText = String(format: "%.1f", readAloudPreferences.systemPitch)
                             }
-                            .onChange(of: readAloudPreferences.systemPitch) { _, newPitch in
+                            .lfOnChange(of: readAloudPreferences.systemPitch) { _, newPitch in
                                 pitchInputText = String(format: "%.1f", newPitch)
                             }
                             .onSubmit { applyPitchInput() }
@@ -1714,7 +1718,7 @@ private struct ReaderSystemTtsSections: View {
                                 .onAppear {
                                     queueAheadInputText = "\(readAloudPreferences.systemQueueAhead)"
                                 }
-                                .onChange(of: readAloudPreferences.systemQueueAhead) { _, newCount in
+                                .lfOnChange(of: readAloudPreferences.systemQueueAhead) { _, newCount in
                                     queueAheadInputText = "\(newCount)"
                                 }
                                 .onSubmit { applyQueueAheadInput() }

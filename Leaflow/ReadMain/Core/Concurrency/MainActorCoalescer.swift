@@ -15,16 +15,16 @@ nonisolated final class MainActorCoalescer<Payload: Sendable>: @unchecked Sendab
         var immediateRequested = false
         var scheduled = false
         var waitTask: Task<Void, Never>?
-        var lastApply: ContinuousClock.Instant?
+        var lastApply: RuntimeClock.Instant?
     }
 
-    private let minInterval: Duration
+    private let minInterval: RuntimeDuration
     private let merge: @Sendable (Payload, Payload) -> Payload
     private let apply: @MainActor (Payload) -> Void
     private let state = LockedState(State())
 
     init(
-        minInterval: Duration = .milliseconds(120),
+        minInterval: RuntimeDuration = .milliseconds(120),
         merge: @escaping @Sendable (Payload, Payload) -> Payload = { _, latest in latest },
         apply: @escaping @MainActor (Payload) -> Void
     ) {
@@ -47,7 +47,7 @@ nonisolated final class MainActorCoalescer<Payload: Sendable>: @unchecked Sendab
 
     /// Submits a payload from any thread or isolation domain.
     func submit(_ payload: Payload, immediate: Bool = false) {
-        let action = state.withValue { s -> (gen: UInt64, taskId: UInt64, delay: Duration, cancelTask: Task<Void, Never>?)? in
+        let action = state.withValue { s -> (gen: UInt64, taskId: UInt64, delay: RuntimeDuration, cancelTask: Task<Void, Never>?)? in
             if let existing = s.pending {
                 s.pending = merge(existing, payload)
             } else {
@@ -65,7 +65,7 @@ nonisolated final class MainActorCoalescer<Payload: Sendable>: @unchecked Sendab
             guard !s.scheduled else { return nil }
             s.scheduled = true
             s.activeTaskId &+= 1
-            let delay: Duration
+            let delay: RuntimeDuration
             if s.immediateRequested || minInterval <= .zero {
                 delay = .zero
             } else if let last = s.lastApply {
@@ -118,10 +118,10 @@ nonisolated final class MainActorCoalescer<Payload: Sendable>: @unchecked Sendab
         }
     }
 
-    private func scheduleFlush(generation: UInt64, taskId: UInt64, delay: Duration) {
+    private func scheduleFlush(generation: UInt64, taskId: UInt64, delay: RuntimeDuration) {
         let task = Task { @MainActor [weak self] in
             if delay > .zero {
-                try? await Task.sleep(for: delay)
+                try? await RuntimeSleep.sleep(for: delay)
                 if Task.isCancelled { return }
             }
             guard let self else { return }
@@ -155,14 +155,14 @@ nonisolated final class MainActorCoalescer<Payload: Sendable>: @unchecked Sendab
         if let payload {
             apply(payload)
         }
-        let nextSchedule = state.withValue { s -> (gen: UInt64, taskId: UInt64, delay: Duration)? in
+        let nextSchedule = state.withValue { s -> (gen: UInt64, taskId: UInt64, delay: RuntimeDuration)? in
             guard s.generation == expectedGeneration && s.activeTaskId == expectedTaskId else { return nil }
             guard s.pending != nil else {
                 s.scheduled = false
                 return nil
             }
             s.activeTaskId &+= 1
-            let delay: Duration = (s.immediateRequested || minInterval <= .zero) ? .zero : minInterval
+            let delay: RuntimeDuration = (s.immediateRequested || minInterval <= .zero) ? .zero : minInterval
             return (s.generation, s.activeTaskId, delay)
         }
         if let nextSchedule {

@@ -24,16 +24,16 @@ struct FullTextSearchView: View {
     }
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 if loadedChapterIndices.isEmpty {
-                    ContentUnavailableView(
+                    LFContentUnavailableView(
                         "暂无缓存内容",
                         systemImage: "doc.text.magnifyingglass",
                         description: Text("请先阅读更多章节以加载内容")
                     )
                 } else if searchText.isEmpty {
-                    ContentUnavailableView(
+                    LFContentUnavailableView(
                         "全文搜索",
                         systemImage: "magnifyingglass",
                         description: Text("在已加载的 \(loadedChapterIndices.count) 个章节中搜索")
@@ -42,7 +42,7 @@ struct FullTextSearchView: View {
                     ProgressView("搜索中...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if searchResults.isEmpty {
-                    ContentUnavailableView.search(text: searchText)
+                    LFContentUnavailableView.search(text: searchText)
                 } else {
                     List(searchResults) { result in
                         Button(action: {
@@ -70,14 +70,14 @@ struct FullTextSearchView: View {
             .navigationTitle("全文搜索")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "搜索内容...")
-            .onChange(of: searchText) { _, newValue in
+            .lfOnChange(of: searchText) { _, newValue in
                 performSearch(keyword: newValue)
             }
             .onDisappear {
                 searchTask?.cancel()
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") {
                         dismiss()
                     }

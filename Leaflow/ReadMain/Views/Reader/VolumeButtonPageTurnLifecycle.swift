@@ -39,7 +39,7 @@ private struct VolumeButtonPageTurnLifecycleModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: eligibilityState) { _, _ in
+            .lfOnChange(of: eligibilityState) { _, _ in
                 syncMonitor()
             }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.silenceSecondaryAudioHintNotification)) { _ in

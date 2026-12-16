@@ -102,7 +102,7 @@ private struct ReaderContentPreviewWebView: UIViewRepresentable {
             pending = (sampleText, contentOverride)
             debounce?.cancel()
             debounce = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await RuntimeSleep.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
                 self?.renderIfReady()
             }

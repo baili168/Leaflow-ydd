@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/ios_build_common.sh"
+
 TOOLCHAIN_ROOT="$HOME/.local/legado-toolchain"
 DL_DIR="$TOOLCHAIN_ROOT/downloads"
 TOOLS_PREFIX="$TOOLCHAIN_ROOT/tools"
@@ -77,7 +80,28 @@ echo ">>> Gradle: $(JAVA_HOME="$TOOLCHAIN_ROOT/jdk21/Contents/Home" "$GRADLE_DIR
 
 # 6. libffi 3.5.2 (clean autotools cross-build for iOS device arm64 + simulator x86_64/arm64)
 LIBFFI_OUT="$TOOLCHAIN_ROOT/libffi-ios"
-if [ ! -f "$LIBFFI_OUT/device/libffi.a" ] || [ ! -f "$LIBFFI_OUT/simulator-x86_64/libffi.a" ] || [ ! -f "$LIBFFI_OUT/simulator-arm64/libffi.a" ]; then
+# Missing stamps (including all pre-iOS-15 builds), script/SDK/compiler changes,
+# or incompatible archive metadata force all slices to be rebuilt.
+FFI_SIGNATURE="$(
+  {
+    echo "$IOS_MIN_VERSION"
+    shasum -a 256 "$SCRIPT_DIR/setup_toolchain.sh" "$SCRIPT_DIR/ios_build_common.sh"
+    xcrun clang --version
+    for sdk in iphoneos iphonesimulator; do
+      xcrun --sdk "$sdk" --show-sdk-path
+      xcrun --sdk "$sdk" --show-sdk-version
+    done
+  } | shasum -a 256 | awk '{print $1}'
+)"
+if [ ! -f "$LIBFFI_OUT/.build-signature" ] || [ "$(cat "$LIBFFI_OUT/.build-signature")" != "$FFI_SIGNATURE" ] ||
+   ! ios_require_target_stamp "$LIBFFI_OUT/device" ||
+   ! ios_require_target_stamp "$LIBFFI_OUT/simulator-x86_64" ||
+   ! ios_require_target_stamp "$LIBFFI_OUT/simulator-arm64" ||
+   ! ios_verify_macho "$LIBFFI_OUT/device/libffi.a" arm64 2 ||
+   ! ios_verify_macho "$LIBFFI_OUT/simulator-x86_64/libffi.a" x86_64 7 ||
+   ! ios_verify_macho "$LIBFFI_OUT/simulator-arm64/libffi.a" arm64 7; then
+  echo ">>> Invalidating libffi cache; rebuilding for iOS $IOS_MIN_VERSION..."
+  rm -f "$LIBFFI_OUT/.build-signature"
   FFI_TGZ="$DL_DIR/libffi-3.5.2.tar.gz"
   fetch "https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz" "$FFI_TGZ"
   rm -rf "$SRC_DIR/libffi-3.5.2"
@@ -110,11 +134,16 @@ if [ ! -f "$LIBFFI_OUT/device/libffi.a" ] || [ ! -f "$LIBFFI_OUT/simulator-x86_6
     cp "$prefix/stage/lib/libffi.a" "$prefix/libffi.a"
     cp "$prefix/stage/include/"*.h "$prefix/include/"
     rm -rf "$prefix/stage"
+    local platform=7
+    if [ "$sdk" = "iphoneos" ]; then platform=2; fi
+    ios_verify_macho "$prefix/libffi.a" "$arch" "$platform"
+    echo "$IOS_MIN_VERSION" > "$prefix/.ios-deployment-target"
   }
 
-  build_libffi_slice "device" "aarch64-apple-darwin" "iphoneos" "arm64" "-mios-version-min=16.0"
-  build_libffi_slice "simulator-x86_64" "x86_64-apple-darwin" "iphonesimulator" "x86_64" "-mios-simulator-version-min=16.0"
-  build_libffi_slice "simulator-arm64" "aarch64-apple-darwin" "iphonesimulator" "arm64" "-mios-simulator-version-min=16.0"
+  build_libffi_slice "device" "aarch64-apple-darwin" "iphoneos" "arm64" "-mios-version-min=$IOS_MIN_VERSION"
+  build_libffi_slice "simulator-x86_64" "x86_64-apple-darwin" "iphonesimulator" "x86_64" "-mios-simulator-version-min=$IOS_MIN_VERSION"
+  build_libffi_slice "simulator-arm64" "aarch64-apple-darwin" "iphonesimulator" "arm64" "-mios-simulator-version-min=$IOS_MIN_VERSION"
+  echo "$FFI_SIGNATURE" > "$LIBFFI_OUT/.build-signature"
 fi
 echo ">>> libffi device:     $(lipo -info "$LIBFFI_OUT/device/libffi.a")"
 echo ">>> libffi sim-x86_64: $(lipo -info "$LIBFFI_OUT/simulator-x86_64/libffi.a")"

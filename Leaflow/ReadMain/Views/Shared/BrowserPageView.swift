@@ -3,6 +3,8 @@ import UIKit
 import WebKit
 
 struct BrowserPageView: View {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     @Environment(\.dismiss) private var dismiss
 
     let site: BrowserSite
@@ -97,7 +99,7 @@ struct BrowserPageView: View {
                         .padding(.bottom, 2)
                 }
             } else {
-                ContentUnavailableView("无法打开站点", systemImage: "exclamationmark.triangle")
+                LFContentUnavailableView("无法打开站点", systemImage: "exclamationmark.triangle")
             }
         }
         .background(Color(uiColor: browserBackgroundColor).ignoresSafeArea())
@@ -557,7 +559,7 @@ private extension View {
                 }
         } else {
             self
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .lfGlassEffect(in: .capsule)
         }
     }
 
@@ -579,7 +581,7 @@ private extension View {
                 }
         } else {
             self
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 25))
+                .lfGlassEffect(in: .rect(cornerRadius: 25))
         }
     }
 }

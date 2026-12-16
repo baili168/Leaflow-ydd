@@ -12,11 +12,13 @@ enum LocalBookEditMode {
 
 /// 本地 TXT 导入 & 编辑界面（书名、作者、封面、目录规则）
 struct LocalBookImportView: View {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     let mode: LocalBookEditMode
     let onDone: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(LocalBookService.self) private var localBookService
+    @EnvironmentObject private var localBookService: LocalBookService
     @Environment(\.colorScheme) private var colorScheme
 
     // 书籍信息
@@ -24,13 +26,13 @@ struct LocalBookImportView: View {
     @State private var author: String = ""
 
     // 封面
-    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var selectedPhoto: LFPhotosPickerItem?
     @State private var coverImage: UIImage?
     @State private var coverChanged = false
     @State private var showBingSearch = false
 
     // 目录规则
-    @State private var ruleManager = ChapterRuleManager.shared
+    @StateObject private var ruleManager = ChapterRuleManager.shared
     @State private var selectedPattern: String? // nil = 按固定长度分章
     @State private var chapterTitles: [String] = []
     @State private var isDetecting = true
@@ -76,7 +78,7 @@ struct LocalBookImportView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Form {
                 coverSection
                 coverEditSection
@@ -98,11 +100,11 @@ struct LocalBookImportView: View {
                     Button(isImportMode ? "导入" : "保存") {
                         performSave()
                     }
-                    .fontWeight(.semibold)
+                    .lfFontWeight(.semibold)
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || (supportsChapterRules && isDetecting) || isSaving)
                 }
             }
-            .onChange(of: selectedPhoto) { _, newItem in
+            .lfOnChange(of: selectedPhoto) { _, newItem in
                 guard let newItem else { return }
                 Task {
                     if let data = try? await newItem.loadTransferable(type: Data.self),
@@ -112,7 +114,7 @@ struct LocalBookImportView: View {
                     }
                 }
             }
-            .onChange(of: selectedPattern) { _, newPattern in
+            .lfOnChange(of: selectedPattern) { _, newPattern in
                 updateChapterPreview(pattern: newPattern)
             }
             .task {
@@ -151,7 +153,7 @@ struct LocalBookImportView: View {
 
     private var coverEditSection: some View {
         Section("封面") {
-            PhotosPicker(selection: $selectedPhoto, matching: .images) {
+            LFPhotosPicker(selection: $selectedPhoto, matching: .images) {
                 Label("从相册选择", systemImage: "photo.on.rectangle")
             }
 
@@ -223,7 +225,7 @@ struct LocalBookImportView: View {
                     Spacer()
                     Text("\(chapterTitles.count)")
                         .appThemeText(.primary)
-                        .fontWeight(.medium)
+                        .lfFontWeight(.medium)
                 }
             }
         } header: {
@@ -582,7 +584,7 @@ struct BingImageSearchView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 // 搜索栏
                 HStack {
@@ -651,8 +653,8 @@ struct BingImageSearchView: View {
                 performSearch()
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .lfPresentationDetents([.medium, .large])
+        .lfPresentationDragIndicator(.visible)
     }
 
     private var placeholder: some View {

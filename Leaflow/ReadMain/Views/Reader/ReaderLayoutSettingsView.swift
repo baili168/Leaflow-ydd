@@ -24,13 +24,15 @@ func restoreDefaultLayoutSettings(_ settings: ReadingSettings) {
 // MARK: - 内嵌布局设置组件（直接嵌入主设置页面）
 
 struct LayoutSettingsSection: View {
-    @Binding var settings: ReadingSettings
+    @ObservedObject private var observedCustomFontService = CustomFontService.shared
+
+    @ObservedObject var settings: ReadingSettings
     @Environment(\.dismiss) private var dismissSettings
 
     @State private var showResetAlert = false
 
     init(settings: Binding<ReadingSettings>) {
-        _settings = settings
+        _settings = ObservedObject(wrappedValue: settings.wrappedValue)
     }
 
     var body: some View {
@@ -137,9 +139,17 @@ struct DisplayItemGrid: View {
                         .font(.readerUI(size: 9))
                         .appThemeText(.secondary)
                     
-                    FlowLayout(spacing: 6) {
-                        ForEach(group.1, id: \.self) { item in
-                            chipButton(item)
+                    if #available(iOS 16.0, *) {
+                        FlowLayout(spacing: 6) {
+                            ForEach(group.1, id: \.self) { item in
+                                chipButton(item)
+                            }
+                        }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), alignment: .leading)], alignment: .leading, spacing: 6) {
+                            ForEach(group.1, id: \.self) { item in
+                                chipButton(item)
+                            }
                         }
                     }
                 }
@@ -169,6 +179,7 @@ struct DisplayItemGrid: View {
 
 // MARK: - Flow Layout（标签自动换行布局）
 
+@available(iOS 16.0, *)
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
     
@@ -293,7 +304,7 @@ private enum WidgetEditPageMode: String, CaseIterable, Identifiable {
 /// 直接覆盖在真实阅读页面上的 widget 编辑层
 /// 底层是真实的 PageViewController，上面是透明交互层
 struct WidgetEditOverlay: View {
-    @Bindable var settings: ReadingSettings
+    @ObservedObject var settings: ReadingSettings
     let onPreviewPageModeChange: (Bool) -> Void
     let onDismiss: () -> Void
 
@@ -379,7 +390,7 @@ struct WidgetEditOverlay: View {
                                     .onAppear {
                                         editToolbarFrame = toolbarGeo.frame(in: .named("widgetEditOverlay"))
                                     }
-                                    .onChange(of: toolbarGeo.frame(in: .named("widgetEditOverlay"))) { _, newFrame in
+                                    .lfOnChange(of: toolbarGeo.frame(in: .named("widgetEditOverlay"))) { _, newFrame in
                                         editToolbarFrame = newFrame
                                     }
                             }
@@ -390,22 +401,22 @@ struct WidgetEditOverlay: View {
             }
         }
         .coordinateSpace(name: "widgetEditOverlay")
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { canvasSize = $0 }
+        .lfOnGeometryChange(for: CGSize.self) { $0.size } action: { canvasSize = $0 }
         .ignoresSafeArea()
         .sheet(isPresented: $showAddPanel) {
             addWidgetPanel
-                .presentationDetents([.medium])
+                .lfPresentationDetents([.medium])
                 .appAppearanceColorScheme()
         }
         .sheet(isPresented: $showEditPanel) {
             if let selectedId = selectedWidgetId,
                let idx = settings.layoutWidgets.firstIndex(where: { $0.id == selectedId }) {
                 editWidgetPanel(index: idx)
-                    .presentationDetents([.medium, .large])
+                    .lfPresentationDetents([.medium, .large])
                     .appAppearanceColorScheme()
             }
         }
-        .onChange(of: editPageMode) { _, _ in
+        .lfOnChange(of: editPageMode) { _, _ in
             selectedWidgetId = nil
             draggingWidgetId = nil
             dragStartOffset = .zero
@@ -521,7 +532,7 @@ struct WidgetEditOverlay: View {
         GeometryReader { geo in
             Color.clear
                 .onAppear { widgetHandleSizes[widgetID] = geo.size }
-                .onChange(of: geo.size) { _, newSize in widgetHandleSizes[widgetID] = newSize }
+                .lfOnChange(of: geo.size) { _, newSize in widgetHandleSizes[widgetID] = newSize }
         }
     }
 
@@ -750,7 +761,7 @@ struct WidgetEditOverlay: View {
     // MARK: - 添加组件面板
 
     private var addWidgetPanel: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("添加后可继续摆放")
@@ -806,7 +817,7 @@ struct WidgetEditOverlay: View {
             .navigationTitle(editPageMode.isFirstPage ? "添加首页组件" : "添加正文组件")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("取消") { showAddPanel = false }
                 }
             }
@@ -817,7 +828,7 @@ struct WidgetEditOverlay: View {
 
     @ViewBuilder
     private func editWidgetPanel(index: Int) -> some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 Section("内容类型") {
                     DisplayItemGrid(selection: $settings.layoutWidgets[index].item)
@@ -880,7 +891,7 @@ struct WidgetEditOverlay: View {
             .navigationTitle("编辑组件")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { showEditPanel = false }
                 }
             }

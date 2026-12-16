@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - 替换净化管理主页面
 
 struct ReplaceRuleView: View {
-    @State private var replaceService = ReplaceRuleService.shared
+    @StateObject private var replaceService = ReplaceRuleService.shared
     
     @State private var showAddSheet = false
     @State private var editingRule: ReplaceRule? = nil

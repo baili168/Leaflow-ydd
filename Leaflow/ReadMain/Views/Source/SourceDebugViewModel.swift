@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 enum DebugStageSource: Int, CaseIterable, Identifiable, Sendable {
     case list = 10
@@ -42,25 +42,24 @@ struct DebugLogEntry: Identifiable, Sendable {
 }
 
 @MainActor
-@Observable
-final class SourceDebugViewModel {
+final class SourceDebugViewModel: ObservableObject {
     let source: BookSource
 
-    var inputKey: String
-    var isRunning = false
-    var lastRunSucceeded: Bool?
-    var totalElapsedMs: Int64 = 0
-    var logs: [DebugLogEntry] = []
-    var stageSources: [DebugStageSource: String] = [:]
+    @Published var inputKey: String
+    @Published var isRunning = false
+    @Published var lastRunSucceeded: Bool?
+    @Published var totalElapsedMs: Int64 = 0
+    @Published var logs: [DebugLogEntry] = []
+    @Published var stageSources: [DebugStageSource: String] = [:]
 
-    var exploreKinds: [LegadoExploreKindDTO] = []
-    var isLoadingExploreKinds = false
-    var exploreKindsError: String?
+    @Published var exploreKinds: [LegadoExploreKindDTO] = []
+    @Published var isLoadingExploreKinds = false
+    @Published var exploreKindsError: String?
 
-    private var debugTask: Task<Void, Never>?
-    private var exploreKindsTask: Task<Void, Never>?
-    private var activeRunId: UUID?
-    private var nextLogId = 0
+    @Published private var debugTask: Task<Void, Never>?
+    @Published private var exploreKindsTask: Task<Void, Never>?
+    @Published private var activeRunId: UUID?
+    @Published private var nextLogId = 0
 
     init(source: BookSource) {
         self.source = source

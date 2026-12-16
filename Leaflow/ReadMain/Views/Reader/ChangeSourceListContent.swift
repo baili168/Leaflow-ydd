@@ -21,7 +21,7 @@ struct ChangeSourceListContent: View {
     }
 
     private var emptyContent: some View {
-        ContentUnavailableView(
+        LFContentUnavailableView(
             "暂无配置",
             systemImage: "text.book.closed",
             description: Text("未找到其他可用配置，可点击刷新重试")

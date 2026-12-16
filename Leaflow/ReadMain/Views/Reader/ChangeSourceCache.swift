@@ -1,10 +1,10 @@
+import Combine
 import Foundation
 
 /// 换源搜索缓存管理器
 /// ★ 只缓存展示列表所需的最小数据，不缓存完整 Book 对象和搜索状态集合
 @MainActor
-@Observable
-final class ChangeSourceCache {
+final class ChangeSourceCache: ObservableObject {
     
     /// 最大缓存条目数（只缓存 1 本书的换源结果，切换书籍时自动淘汰）
     private let maxEntries = 1
@@ -57,9 +57,9 @@ final class ChangeSourceCache {
     }
     
     /// 按书籍ID缓存
-    private var cache: [String: CacheEntry] = [:]
+    @Published private var cache: [String: CacheEntry] = [:]
     /// LRU 访问顺序
-    private var accessOrder: [String] = []
+    @Published private var accessOrder: [String] = []
     
     /// 获取缓存
     func entry(for bookId: String) -> CacheEntry? {

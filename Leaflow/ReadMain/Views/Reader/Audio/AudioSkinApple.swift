@@ -3,7 +3,7 @@ import AVKit
 
 /// Apple Music 风格皮肤 — 封面模糊背景、大方形封面、简洁白色播控、音量条
 struct AudioSkinApple: View {
-    @Bindable var vm: AudioPlayerViewModel
+    @ObservedObject var vm: AudioPlayerViewModel
     @Binding var skinRaw: String
     @Binding var showChapterList: Bool
     @Binding var showChangeSource: Bool
@@ -124,7 +124,7 @@ struct AudioSkinApple: View {
                         currentTime: vm.audioService.currentTime,
                         trackColor: .white.opacity(0.2),
                         bufferColor: .white.opacity(0.3),
-                        fillColor: AnyShapeStyle(.white.opacity(0.85)),
+                        fillColor: Color.white.opacity(0.85),
                         thumbColor: .white,
                         timeColor: .white.opacity(0.45),
                         trackHeight: 6,
@@ -153,7 +153,7 @@ struct AudioSkinApple: View {
                                 .frame(maxWidth: .infinity, minHeight: 56)
                                 .contentShape(Rectangle())
                                 .offset(x: isPlaying ? 0 : 3)
-                                .contentTransition(.symbolEffect(.replace))
+                                .lfSymbolReplaceTransition()
                         }.buttonStyle(.plain)
 
                         Button { Task { await vm.nextChapter() } } label: {

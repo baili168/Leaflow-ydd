@@ -10,8 +10,8 @@ private struct SourceSelectionLifecycleModifier: ViewModifier {
     @Binding var didSendCompleteCallback: Bool
     let book: SearchResultBook
     let indexedSources: [SourceSelectionSheet.IndexedSource]
-    let sourceService: SourceService
-    let bookService: BookService
+    @ObservedObject var sourceService: SourceService
+    @ObservedObject var bookService: BookService
     let onComplete: (Bool) -> Void
 
     func body(content: Content) -> some View {
@@ -19,11 +19,11 @@ private struct SourceSelectionLifecycleModifier: ViewModifier {
             .onAppear {
                 deferReadyRender()
             }
-            .onChange(of: selectedSource) { oldValue, newValue in
+            .lfOnChange(of: selectedSource) { oldValue, newValue in
                 handleSelectedSourceChange(oldValue: oldValue, newValue: newValue)
             }
             // ★ 搜索进行中父视图会不断更新 book（新配置加入），追加新配置的名称映射
-            .onChange(of: book.sources.count) { _, _ in
+            .lfOnChange(of: book.sources.count) { _, _ in
                 appendMissingSourceNames()
             }
             .task {
@@ -38,7 +38,7 @@ private struct SourceSelectionLifecycleModifier: ViewModifier {
         //   如果同步设置 isReady=true，后续 body 求值会立即进入完整内容分支并崩溃。
         //   Task.sleep 确保在整个 UIKit presentation transition 完成后再渲染。
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(50))
+            try? await RuntimeSleep.sleep(for: .milliseconds(50))
             isReady = true
         }
     }
@@ -54,7 +54,7 @@ private struct SourceSelectionLifecycleModifier: ViewModifier {
 
         didSendCompleteCallback = true
         Task { @MainActor [onComplete, bookService, book] in
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await RuntimeSleep.sleep(for: .milliseconds(150))
             let isInBookshelf = bookService.bookshelf.contains { $0.originKey == source.originKey }
             guard isInBookshelf else { return }
 

@@ -25,7 +25,9 @@ struct ReaderSystemChromeState: Equatable {
 }
 
 struct ReaderSystemChromeModifier: ViewModifier {
-    let vm: ReaderViewModel
+    @ObservedObject private var observedReadingSettings = ReadingSettings.shared
+
+    @ObservedObject var vm: ReaderViewModel
     let readerColorScheme: ColorScheme
     @Binding var showMenu: Bool
 
@@ -51,7 +53,7 @@ struct ReaderSystemChromeModifier: ViewModifier {
 }
 
 struct ReaderLifecycleModifier: ViewModifier {
-    let vm: ReaderViewModel
+    @ObservedObject var vm: ReaderViewModel
     let colorScheme: ColorScheme
     @Binding var showSettings: Bool
     @Binding var readerSettingsInitialTabOverride: Int?
@@ -70,7 +72,7 @@ struct ReaderLifecycleModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: showSettings) { _, isShowing in
+            .lfOnChange(of: showSettings) { _, isShowing in
                 if !isShowing {
                     logLifecycle("showSettings.close", "needsReflow=\(vm.settings.needsRepagination ? 1 : 0)")
                     readerSettingsInitialTabOverride = nil
@@ -84,14 +86,14 @@ struct ReaderLifecycleModifier: ViewModifier {
                     }
                 }
             }
-            .onChange(of: vm.settings.needsRepagination) { _, needsRebuild in
+            .lfOnChange(of: vm.settings.needsRepagination) { _, needsRebuild in
                 guard needsRebuild, !showSettings else { return }
                 logLifecycle("settings.needsRepagination", "value=1 showSettings=0")
                 vm.settings.needsRepagination = false
                 logLifecycle("settings.needsRepagination.requestRebuild", "resyncSpeech=1")
                 vm.requestRebuild(resyncSpeech: true)
             }
-            .onChange(of: vm.settings.pageMode) { oldMode, newMode in
+            .lfOnChange(of: vm.settings.pageMode) { oldMode, newMode in
                 logLifecycle("settings.pageMode", "old=\(oldMode.rawValue) new=\(newMode.rawValue)")
                 showMenu = false
                 isSliderChanging = false
@@ -106,7 +108,7 @@ struct ReaderLifecycleModifier: ViewModifier {
                     await vm.rebuildPagedModeAtCurrentChapterStart()
                 }
             }
-            .onChange(of: vm.settings.appearanceVersion) { _, _ in
+            .lfOnChange(of: vm.settings.appearanceVersion) { _, _ in
                 logLifecycle("settings.appearanceVersion", "")
                 let highlightLayoutChanged = vm.settings.consumeContentCustomizationAppearanceChangeIfNeeded()
                 if highlightLayoutChanged && !vm.settings.needsRepagination {
@@ -125,7 +127,7 @@ struct ReaderLifecycleModifier: ViewModifier {
                     bumpColorVersion("settings.appearanceVersion", false)
                 }
             }
-            .onChange(of: vm.settings.contentCustomizationVersion) { _, _ in
+            .lfOnChange(of: vm.settings.contentCustomizationVersion) { _, _ in
                 logLifecycle("settings.contentCustomizationVersion", "")
                 // 滚动模式通过 webViewSettingsSignature 重新下发设置并刷新章节。
                 if vm.settings.pageMode == .verticalScroll {
@@ -192,7 +194,7 @@ struct ReaderLifecycleModifier: ViewModifier {
                 }
                 logLifecycle("app.didBecomeActive.done", "")
             }
-            .onChange(of: colorScheme) { _, newScheme in
+            .lfOnChange(of: colorScheme) { _, newScheme in
                 let newSchemeLabel = colorSchemeLabel(newScheme)
                 let oldSchemeLabel = colorSchemeLabel(lastAppliedColorScheme)
                 guard lastAppliedColorScheme != newScheme else {
@@ -267,8 +269,9 @@ struct ReaderLifecycleModifier: ViewModifier {
 }
 
 struct ReaderPrimarySheetsModifier: ViewModifier {
-    let vm: ReaderViewModel
-    @Binding var showChapterList: Bool
+    @ObservedObject var vm: ReaderViewModel
+    @Binding
+    var showChapterList: Bool
     @Binding var showSettings: Bool
     @Binding var readerSettingsInitialTabOverride: Int?
     @Binding var showBrowserSettings: Bool
@@ -312,10 +315,10 @@ struct ReaderPrimarySheetsModifier: ViewModifier {
                     .appAppearanceColorScheme()
             }
             .sheet(isPresented: $showBrowserSettings) {
-                NavigationStack {
+                LFNavigationStack {
                     ParagraphCommentSettingsView(currentSourceUrl: vm.currentBookSource?.bookSourceUrl)
                         .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
+                            ToolbarItem(placement: .navigationBarTrailing) {
                                 Button("完成") {
                                     showBrowserSettings = false
                                 }
@@ -325,10 +328,10 @@ struct ReaderPrimarySheetsModifier: ViewModifier {
                 .appAppearanceColorScheme()
             }
             .sheet(isPresented: $showHighlightSettings) {
-                NavigationStack {
+                LFNavigationStack {
                     HighlightStudioView()
                         .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
+                            ToolbarItem(placement: .navigationBarTrailing) {
                                 Button("完成") {
                                     showHighlightSettings = false
                                 }
@@ -338,10 +341,10 @@ struct ReaderPrimarySheetsModifier: ViewModifier {
                 .appAppearanceColorScheme()
             }
             .sheet(isPresented: $showChapterTitleSettings) {
-                NavigationStack {
+                LFNavigationStack {
                     ChapterTitleStyleSettingsView(settings: .constant(ReadingSettings.shared))
                         .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
+                            ToolbarItem(placement: .navigationBarTrailing) {
                                 Button("完成") {
                                     showChapterTitleSettings = false
                                 }
@@ -359,7 +362,7 @@ struct ReaderPrimarySheetsModifier: ViewModifier {
                 )
                 .appAppearanceColorScheme()
             }
-            .onChange(of: vm.isAnySpeaking) { _, isSpeaking in
+            .lfOnChange(of: vm.isAnySpeaking) { _, isSpeaking in
                 if !isSpeaking && showTtsPlayer {
                     showTtsPlayer = false
                 }
@@ -378,7 +381,7 @@ struct ReaderPrimarySheetsModifier: ViewModifier {
 }
 
 struct ReaderAuxiliaryPresentationModifier: ViewModifier {
-    let vm: ReaderViewModel
+    @ObservedObject var vm: ReaderViewModel
     let openableUrl: String?
     let dismissReader: () -> Void
     let commentBrowserSheet: (JSBrowserRequest, BookSource) -> AnyView
@@ -479,7 +482,7 @@ struct ReaderAuxiliaryPresentationModifier: ViewModifier {
             }
             .sheet(isPresented: $showReview) {
                 if let source = vm.currentBookSource {
-                    NavigationStack {
+                    LFNavigationStack {
                         BookReviewView(
                             source: source,
                             book: vm.book,
@@ -536,7 +539,7 @@ struct ReaderAuxiliaryPresentationModifier: ViewModifier {
             }
             .sheet(isPresented: $showPayWebView) {
                 if let url = payResultUrl {
-                    NavigationStack {
+                    LFNavigationStack {
                         PlatformWebView(url: url, source: vm.currentBookSource, resolveDynamicHeaders: true)
                             .navigationTitle("购买")
                             .navigationBarTitleDisplayMode(.inline)
@@ -580,7 +583,7 @@ struct ReaderAuxiliaryPresentationModifier: ViewModifier {
                         }
                     }
                 )
-                .presentationDetents([.height(280)])
+                .lfPresentationDetents([.height(280)])
                 .appAppearanceColorScheme()
             }
             .onReceive(NotificationCenter.default.publisher(for: .readerEnterWidgetEditMode)) { _ in

@@ -45,7 +45,7 @@ nonisolated final class McpHttpServer: @unchecked Sendable {
     private var actualPort: UInt16 = 0
 
     var boundPort: UInt16 {
-        lock.withLock { actualPort }
+        lock.withRuntimeLock { actualPort }
     }
 
     init(
@@ -73,7 +73,7 @@ nonisolated final class McpHttpServer: @unchecked Sendable {
             listener = try NWListener(using: params, on: nwPort)
         }
 
-        lock.withLock { self.listener = listener }
+        lock.withRuntimeLock { self.listener = listener }
 
         return try await withCheckedThrowingContinuation { continuation in
             let resumed = LockedState(false)
@@ -81,7 +81,7 @@ nonisolated final class McpHttpServer: @unchecked Sendable {
                 switch state {
                 case .ready:
                     let bound = listener.port?.rawValue ?? self?.requestedPort ?? 0
-                    self?.lock.withLock { self?.actualPort = bound }
+                    self?.lock.withRuntimeLock { self?.actualPort = bound }
                     let shouldResume = resumed.withValue { flag -> Bool in
                         if flag { return false }
                         flag = true
@@ -124,7 +124,7 @@ nonisolated final class McpHttpServer: @unchecked Sendable {
     }
 
     func stop() {
-        let existing: NWListener? = lock.withLock {
+        let existing: NWListener? = lock.withRuntimeLock {
             let l = listener
             listener = nil
             actualPort = 0

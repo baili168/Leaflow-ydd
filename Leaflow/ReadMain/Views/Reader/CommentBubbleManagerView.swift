@@ -12,7 +12,7 @@ struct CommentBubblePreviewView: View {
     var isSelected: Bool = false
 
     @State private var renderedImage: UIImage?
-    @Bindable private var settings = ReadingSettings.shared
+    @ObservedObject private var settings = ReadingSettings.shared
 
     private var previewSize: CGSize {
         let ratio = CommentBubbleAssetFactory.aspectRatio(fromSVG: style.svgData) ?? (4.0 / 3.0)
@@ -93,7 +93,7 @@ struct CommentBubblePreviewView: View {
 struct ParagraphCommentSettingsView: View {
     var currentSourceUrl: String? = nil
 
-    @Bindable private var settings = ReadingSettings.shared
+    @ObservedObject private var settings = ReadingSettings.shared
     @State private var editorItem: BubbleEditorItem?
 
     private struct BubbleEditorItem: Identifiable {
@@ -273,7 +273,7 @@ struct ParagraphCommentSettingsView: View {
             }
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .lfScrollContentBackground(.hidden)
         .background { ColorMixedBackground().ignoresSafeArea() }
         .appThemeText(.primary)
         .navigationTitle("段评与气泡")
@@ -438,7 +438,7 @@ struct CommentBubbleEditorSheet: View {
     @State private var textOffsetXRatio: Double
     @State private var textOffsetYRatio: Double
     @State private var numberFormatPattern: String
-    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var selectedPhotoItem: LFPhotosPickerItem?
     @State private var showingSVGFileImporter = false
     @State private var showingImageFileImporter = false
     @State private var errorMessage: String?
@@ -499,7 +499,7 @@ struct CommentBubbleEditorSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 settingsCardRow(topGap: 14) {
                     HStack {
@@ -550,7 +550,7 @@ struct CommentBubbleEditorSheet: View {
                                 .appThemeText(.secondary)
                             TextEditor(text: $svgCode)
                                 .font(.system(.caption, design: .monospaced))
-                                .scrollContentBackground(.hidden)
+                                .lfScrollContentBackground(.hidden)
                                 .frame(minHeight: 130)
                             Text("在 stroke 或 fill 中使用 __TEXT__ 可自动跟随深浅色正文颜色。")
                                 .font(.caption)
@@ -559,7 +559,7 @@ struct CommentBubbleEditorSheet: View {
                     }
                 } else {
                     settingsCardRow {
-                        PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                        LFPhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                             HStack(spacing: 12) {
                                 Label("从相册选择图片", systemImage: "photo.on.rectangle")
                                 Spacer()
@@ -610,7 +610,7 @@ struct CommentBubbleEditorSheet: View {
                 }
             }
             .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .lfScrollContentBackground(.hidden)
             .background { ColorMixedBackground().ignoresSafeArea() }
             .appThemeText(.primary)
             .navigationTitle(initialStyle == nil ? "新建气泡" : "编辑气泡")
@@ -627,7 +627,7 @@ struct CommentBubbleEditorSheet: View {
                     .disabled(!canSave)
                 }
             }
-            .onChange(of: selectedPhotoItem) { _, item in
+            .lfOnChange(of: selectedPhotoItem) { _, item in
                 guard let item else { return }
                 Task {
                     defer { selectedPhotoItem = nil }

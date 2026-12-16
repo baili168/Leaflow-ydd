@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -42,15 +43,14 @@ struct AppThemeUpdateImpact: Equatable {
 // MARK: - App 主题管理器
 
 @MainActor
-@Observable
-class AppThemeManager {
+class AppThemeManager: ObservableObject {
     static let shared = AppThemeManager()
     nonisolated static let readerThemeBindingsStorageKey = "appTheme_readerBindings_v1"
     nonisolated static let legacyBookshelfGridColumnsKey = "BookshelfGridColumns"
     nonisolated static let bookshelfSettingsMigrationKey = "appTheme_bookshelfSettings_v1_migrated"
 
     /// 主题系统是否启用
-    var isEnabled: Bool = true {
+    @Published var isEnabled: Bool = true {
         didSet { 
             guard !isRestoringThemeSelection else { return }
             persistThemeSelection()
@@ -59,16 +59,16 @@ class AppThemeManager {
     }
     
     /// 当前生效主题的内容版本，只用于让依赖主题内容的视图刷新，不能作为容器视图身份。
-    var themeVersion: Int = 0
+    @Published var themeVersion: Int = 0
     
     /// 所有主题（内置 + 自定义）
-    var themes: [AppTheme] = []
+    @Published var themes: [AppTheme] = []
 
     /// 外观主题 -> 阅读主题绑定关系。作为选择设置单独持久化。
-    var readerThemeBindings: [String: AppThemeReaderBinding] = [:]
+    @Published var readerThemeBindings: [String: AppThemeReaderBinding] = [:]
     
     /// 当前主题 ID（亮色模式 / 未开启单独深色时使用）
-    var currentThemeId: String = AppTheme.builtInThemes[0].id {
+    @Published var currentThemeId: String = AppTheme.builtInThemes[0].id {
         didSet {
             guard !isRestoringThemeSelection else { return }
             persistThemeSelection()
@@ -77,7 +77,7 @@ class AppThemeManager {
     }
     
     /// 是否为深色模式单独设置主题
-    var separateDarkTheme: Bool = false {
+    @Published var separateDarkTheme: Bool = false {
         didSet {
             guard !isRestoringThemeSelection else { return }
             guard oldValue != separateDarkTheme else { return }
@@ -97,7 +97,7 @@ class AppThemeManager {
     }
 
     /// 是否随系统明暗模式自动切换亮色/深色主题
-    var followSystemTheme: Bool = true {
+    @Published var followSystemTheme: Bool = true {
         didSet {
             guard !isRestoringThemeSelection else { return }
             guard oldValue != followSystemTheme else { return }
@@ -108,7 +108,7 @@ class AppThemeManager {
     }
     
     /// 深色模式使用的主题 ID（nil 时跟随 currentThemeId）
-    var darkThemeId: String? {
+    @Published var darkThemeId: String? {
         didSet {
             guard !isRestoringThemeSelection else { return }
             guard oldValue != darkThemeId else { return }
@@ -121,7 +121,7 @@ class AppThemeManager {
     }
 
     /// 关闭跟随系统后，当前手动使用哪一组主题。
-    private var manualThemeIsDark: Bool = false {
+    @Published private var manualThemeIsDark: Bool = false {
         didSet {
             guard !isRestoringThemeSelection else { return }
             guard oldValue != manualThemeIsDark else { return }
@@ -133,7 +133,7 @@ class AppThemeManager {
     }
     
     /// 当前系统是否为深色模式（运行时跟踪）
-    private(set) var isSystemDarkMode: Bool = false
+    @Published private(set) var isSystemDarkMode: Bool = false
     
     /// 当前生效的主题（根据深色模式设置自动切换）
     var currentTheme: AppTheme {
@@ -440,8 +440,8 @@ class AppThemeManager {
     
     // MARK: - 背景图缓存
     
-    @ObservationIgnored private var bgImageCache: [String: UIImage] = [:]
-    @ObservationIgnored private var imageCacheGeneration: UInt = 0
+    private var bgImageCache: [String: UIImage] = [:]
+    private var imageCacheGeneration: UInt = 0
     
     func backgroundImage(for tab: TabPage, colorScheme: ColorScheme) -> UIImage? {
         let bg = background(for: tab)
@@ -1203,8 +1203,8 @@ class AppThemeManager {
     private let darkThemeIdKey = "appTheme_darkThemeId"
     private let manualThemeIsDarkKey = "appTheme_manualThemeIsDark"
     
-    @ObservationIgnored private var saveTask: Task<Void, Never>?
-    @ObservationIgnored private var isRestoringThemeSelection = true
+    private var saveTask: Task<Void, Never>?
+    private var isRestoringThemeSelection = true
     
     private init() {
         themes = AppTheme.builtInThemes
@@ -1340,7 +1340,7 @@ class AppThemeManager {
     private func save() {
         saveTask?.cancel()
         saveTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(0.3))
+            try? await RuntimeSleep.sleep(for: .seconds(0.3))
             guard !Task.isCancelled, let self else { return }
             self.performSave()
         }

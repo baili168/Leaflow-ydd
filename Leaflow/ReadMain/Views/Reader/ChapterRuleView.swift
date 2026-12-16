@@ -5,7 +5,7 @@ import SwiftUI
 /// 全局目录规则管理视图（从 SettingsView 进入）
 /// 展示内置预设规则 + 用户自定义规则，支持增删改自定义规则
 struct ChapterRuleSettingsView: View {
-    @State private var ruleManager = ChapterRuleManager.shared
+    @StateObject private var ruleManager = ChapterRuleManager.shared
     @State private var showAddSheet = false
     @State private var editingRule: ChapterRule? = nil
 
@@ -116,7 +116,7 @@ struct ChapterRuleEditView: View {
     
     let mode: Mode
     
-    @State private var ruleManager = ChapterRuleManager.shared
+    @StateObject private var ruleManager = ChapterRuleManager.shared
     @Environment(\.dismiss) private var dismiss
     
     @State private var name: String = ""
@@ -124,7 +124,7 @@ struct ChapterRuleEditView: View {
     @State private var validationError: String? = nil
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 Section {
                     TextField("规则名称", text: $name)
@@ -133,11 +133,11 @@ struct ChapterRuleEditView: View {
                         Text("正则表达式")
                             .font(.caption)
                             .appThemeText(.secondary)
-                        TextField("输入正则表达式...", text: $pattern, axis: .vertical)
+                        TextEditor(text: $pattern)
                             .font(.system(.body, design: .monospaced))
-                            .lineLimit(1...5)
+                            .frame(minHeight: 44, maxHeight: 120)
                             .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .disableAutocorrection(true)
                     }
                     .padding(.vertical, 4)
                 } header: {
@@ -156,12 +156,12 @@ struct ChapterRuleEditView: View {
             .navigationTitle(isAdding ? "添加规则" : "编辑规则")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("保存") { save() }
-                        .bold()
+                        .font(.body.weight(.bold))
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty ||
                                   pattern.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
@@ -211,14 +211,14 @@ struct ChapterRulePickerView: View {
     @Binding var book: LocalBook
     let onReParsed: (LocalBook) -> Void
     
-    @State private var ruleManager = ChapterRuleManager.shared
-    private var localBookService: LocalBookService { LocalBookService.shared }
+    @StateObject private var ruleManager = ChapterRuleManager.shared
+    @ObservedObject private var localBookService = LocalBookService.shared
     
     @Environment(\.dismiss) private var dismiss
     @State private var isApplying = false
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 // 无规则
                 ruleRow(name: "按固定长度分章", pattern: nil)
@@ -231,7 +231,7 @@ struct ChapterRulePickerView: View {
             .navigationTitle("目录规则")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { dismiss() }
                 }
             }
@@ -245,8 +245,8 @@ struct ChapterRulePickerView: View {
             }
             .allowsHitTesting(!isApplying)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .lfPresentationDetents([.medium, .large])
+        .lfPresentationDragIndicator(.visible)
         .task {
             if let latest = localBookService.localBooks.first(where: { $0.id == book.id }) {
                 book = latest
@@ -266,7 +266,7 @@ struct ChapterRulePickerView: View {
                 if isSelected {
                     Image(systemName: "checkmark")
                         .foregroundColor(.accentColor)
-                        .fontWeight(.semibold)
+                        .font(.body.weight(.semibold))
                 }
             }
         }

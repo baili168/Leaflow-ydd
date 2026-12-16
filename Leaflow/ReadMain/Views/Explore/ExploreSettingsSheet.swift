@@ -6,7 +6,7 @@ struct ExploreSettingsSheet: View {
     /// 可作为首屏配置的候选（发现页可用的配置），由调用方传入
     var launchSourceCandidates: [LaunchSourceCandidate] = []
 
-    @Environment(ReadingSettings.self) private var settings
+    @EnvironmentObject private var settings: ReadingSettings
     @Environment(\.dismiss) private var dismiss
 
     @State private var newKeyword = ""
@@ -33,7 +33,7 @@ struct ExploreSettingsSheet: View {
     }
 
     var body: some View {
-        @Bindable var settings = settings
+        @ObservedObject var settings = settings
         let layoutBinding = Binding<LayoutOption>(
             get: { settings.exploreUsesFeedLayout ? .feed : .list },
             set: { settings.exploreUsesFeedLayout = ($0 == .feed) }
@@ -46,7 +46,7 @@ struct ExploreSettingsSheet: View {
         settings: ReadingSettings,
         layoutBinding: Binding<LayoutOption>
     ) -> some View {
-        NavigationStack {
+        LFNavigationStack {
             settingsList(settings: settings, layoutBinding: layoutBinding)
             .navigationTitle("书签设置")
             .navigationBarTitleDisplayMode(.inline)
@@ -85,8 +85,7 @@ struct ExploreSettingsSheet: View {
     }
 
     private func homeSection(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
-
+        @ObservedObject var settings = settings
         return Section {
             Toggle(isOn: $settings.exploreHomeUsesGrid) {
                 AppThemeSettingsLabel("书签页网格布局", systemImage: "square.grid.2x2")
@@ -158,7 +157,7 @@ struct ExploreSettingsSheet: View {
 
     @ViewBuilder
     private func feedSettingsSections(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
+        @ObservedObject var settings = settings
         if settings.exploreUsesFeedLayout {
             rankingModeSection(settings: settings)
 
@@ -177,8 +176,7 @@ struct ExploreSettingsSheet: View {
     }
 
     private func rankingModeSection(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
-
+        @ObservedObject var settings = settings
         return Section {
             Picker(selection: $settings.exploreSectionRankingMode) {
                 ForEach(ExploreSectionRankingMode.allCases, id: \.self) { mode in
@@ -197,8 +195,7 @@ struct ExploreSettingsSheet: View {
     }
 
     private func feedCountSection(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
-
+        @ObservedObject var settings = settings
         return Section {
             numberPickerRow(
                 "竖排展示数",
@@ -221,8 +218,7 @@ struct ExploreSettingsSheet: View {
     }
 
     private func feedPrefetchSection(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
-
+        @ObservedObject var settings = settings
         return Section {
             numberPickerRow(
                 "预加载数量",
@@ -239,8 +235,7 @@ struct ExploreSettingsSheet: View {
     }
 
     private func cacheSection(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
-
+        @ObservedObject var settings = settings
         return Section {
             Picker(selection: $settings.exploreCacheTTLOption) {
                 ForEach(ExploreCacheTTLOption.allCases, id: \.self) { option in
@@ -259,8 +254,7 @@ struct ExploreSettingsSheet: View {
     }
 
     private func coverConcurrencySection(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
-
+        @ObservedObject var settings = settings
         return Section {
             numberPickerRow(
                 "封面并发数",
@@ -278,7 +272,7 @@ struct ExploreSettingsSheet: View {
 
     @ViewBuilder
     private func keywordSection(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
+        @ObservedObject var settings = settings
         Section {
             ForEach(settings.exploreRankKeywords, id: \.self) { keyword in
                 AppThemeSettingsLabel(keyword, systemImage: "number")
@@ -292,7 +286,7 @@ struct ExploreSettingsSheet: View {
                     .appThemeText(.secondary)
                 TextField("添加关键词", text: $newKeyword)
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                    .disableAutocorrection(true)
                     .onSubmit { addKeyword(settings: settings) }
                 if !trimmedNewKeyword.isEmpty {
                     Button("添加") { addKeyword(settings: settings) }
@@ -318,7 +312,7 @@ struct ExploreSettingsSheet: View {
 
     @ViewBuilder
     private func alternateSection(settings: ReadingSettings) -> some View {
-        @Bindable var settings = settings
+        @ObservedObject var settings = settings
         Section {
             numberPickerRow("竖排数量", systemImage: "list.number",
                             selection: $settings.exploreAlternateRankedCount, range: 1...10)
@@ -383,7 +377,7 @@ private struct ExploreLaunchSourcePicker: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 Section {
                     row(name: "不启用", url: "", isSelected: selectedUrl.isEmpty)
@@ -409,7 +403,7 @@ private struct ExploreLaunchSourcePicker: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .lfPresentationDetents([.medium, .large])
     }
 
     private func row(name: String, url: String, isSelected: Bool) -> some View {

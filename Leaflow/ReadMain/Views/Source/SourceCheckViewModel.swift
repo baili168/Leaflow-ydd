@@ -1,9 +1,8 @@
 import Foundation
-import Observation
+import Combine
 
 @MainActor
-@Observable
-final class SourceCheckViewModel {
+final class SourceCheckViewModel: ObservableObject {
     private static let configStorageKey = "legado_source_check_config_v1"
 
     enum ItemStatus: Sendable {
@@ -68,41 +67,41 @@ final class SourceCheckViewModel {
         case invalidGroup(String)
     }
 
-    var config: LegadoSourceCheckConfig {
+    @Published var config: LegadoSourceCheckConfig {
         didSet { persistConfig() }
     }
 
-    var items: [CheckItem]
-    var filter: ResultFilter = .all {
+    @Published var items: [CheckItem]
+    @Published var filter: ResultFilter = .all {
         didSet {
             guard filter != oldValue else { return }
             refreshFilterProjection()
         }
     }
-    var isRunning = false
-    var isPaused = false
+    @Published var isRunning = false
+    @Published var isPaused = false
 
     /// 增量 O(1) 维护的统计指标与缓存筛选投影，消除 SwiftUI 重绘时的 O(N) 重复扫描
-    private(set) var totalCount: Int = 0
-    private(set) var completedCount: Int = 0
-    private(set) var runningCount: Int = 0
-    private(set) var passedCount: Int = 0
-    private(set) var invalidCount: Int = 0
-    private(set) var invalidGroupCounts: [(name: String, count: Int)] = []
-    private(set) var filteredItems: [CheckItem] = []
-    private(set) var targetInvalidUrlsForCurrentFilter: Set<String> = []
+    @Published private(set) var totalCount: Int = 0
+    @Published private(set) var completedCount: Int = 0
+    @Published private(set) var runningCount: Int = 0
+    @Published private(set) var passedCount: Int = 0
+    @Published private(set) var invalidCount: Int = 0
+    @Published private(set) var invalidGroupCounts: [(name: String, count: Int)] = []
+    @Published private(set) var filteredItems: [CheckItem] = []
+    @Published private(set) var targetInvalidUrlsForCurrentFilter: Set<String> = []
 
-    @ObservationIgnored private var runTask: Task<Void, Never>?
-    @ObservationIgnored private var activeSessionId: String?
-    @ObservationIgnored private var runGeneration: UInt64 = 0
-    @ObservationIgnored private var pendingQuietFlush: [String: LegadoSourceCheckResult] = [:]
-    @ObservationIgnored private var uncommittedSessionResults: [String: LegadoSourceCheckResult] = [:]
-    @ObservationIgnored private var lastQuietFlushDate = Date.distantPast
-    @ObservationIgnored private var indexByUrl: [String: Int] = [:]
-    @ObservationIgnored private var invalidGroupCountMap: [String: Int] = [:]
-    @ObservationIgnored private var invalidUrlSet: Set<String> = []
-    @ObservationIgnored private var invalidUrlsByGroup: [String: Set<String>] = [:]
-    @ObservationIgnored private var batchCoalescer: MainActorCoalescer<CoalescedCheckFrame>?
+    private var runTask: Task<Void, Never>?
+    private var activeSessionId: String?
+    private var runGeneration: UInt64 = 0
+    private var pendingQuietFlush: [String: LegadoSourceCheckResult] = [:]
+    private var uncommittedSessionResults: [String: LegadoSourceCheckResult] = [:]
+    private var lastQuietFlushDate = Date.distantPast
+    private var indexByUrl: [String: Int] = [:]
+    private var invalidGroupCountMap: [String: Int] = [:]
+    private var invalidUrlSet: Set<String> = []
+    private var invalidUrlsByGroup: [String: Set<String>] = [:]
+    private var batchCoalescer: MainActorCoalescer<CoalescedCheckFrame>?
 
     private struct CoalescedCheckFrame: Sendable {
         let generation: UInt64

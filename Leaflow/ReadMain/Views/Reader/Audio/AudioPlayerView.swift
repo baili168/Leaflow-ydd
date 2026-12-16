@@ -4,7 +4,7 @@ import AVKit
 
 /// 听书播放器 — 根据皮肤切换不同的完整 UI
 struct AudioPlayerView: View {
-    @State private var vm: AudioPlayerViewModel
+    @StateObject private var vm: AudioPlayerViewModel
 
     @State private var showChapterList = false
     @State private var showChangeSource = false
@@ -17,7 +17,7 @@ struct AudioPlayerView: View {
     @Environment(\.dismiss) private var dismiss
 
     init(book: Book) {
-        _vm = State(initialValue: AudioPlayerSessionStore.shared.viewModel(for: book))
+        _vm = StateObject(wrappedValue: AudioPlayerSessionStore.shared.viewModel(for: book))
     }
 
     var body: some View {
@@ -147,7 +147,7 @@ struct AudioSpeedMenu: View {
 // MARK: - 定时菜单
 
 struct AudioTimerMenu<Label: View>: View {
-    @Bindable var audioService: AudioBookService
+    @ObservedObject var audioService: AudioBookService
     @ViewBuilder let label: () -> Label
 
     var body: some View {
@@ -220,7 +220,7 @@ struct AudioProgressBar: View {
     let currentTime: TimeInterval
     let trackColor: Color
     let bufferColor: Color
-    let fillColor: AnyShapeStyle
+    let fillColor: Color
     let thumbColor: Color
     let timeColor: Color
     var glowColor: Color? = nil

@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 
 struct ReaderChapterPageRange: Sendable, Equatable {
     var start: Int
@@ -109,22 +109,21 @@ struct ReaderRenderSnapshot: Sendable {
 //   - `commitPages(...)` 是 `pages` / `currentPageIndex` / `chapterPageMeta` 的唯一写入口，
 //     内建"挤出当前章节"防御。
 //
-// Store 本身 `@Observable`，作为 ReaderViewModel 的 `let` 成员，SwiftUI 的依赖追踪
-// 会透穿到 store 的属性上，不影响现有 View 代码（通过 ReaderViewModel 上的代理属性访问）。
+// Store 通过 ObservableObject 发布状态变化。ReaderViewModel 转发此 store 的通知，
+// 因而现有 View 可继续通过 ReaderViewModel 的代理属性读取章节和页面状态。
 @MainActor
-@Observable
-final class ChapterStateStore {
+final class ChapterStateStore: ObservableObject {
 
     // MARK: - Render-layer state (驱动 SwiftUI 渲染)
 
-    @ObservationIgnored private var pendingLogicalPageRebase: (oldIndex: Int, newIndex: Int, layoutId: String)?
+    private var pendingLogicalPageRebase: (oldIndex: Int, newIndex: Int, layoutId: String)?
 
     /// 渲染层的单一快照。`pages/currentPageIndex/chapterPageMeta/currentChapterIndex`
     /// 对外仍保持旧访问点，但提交时应尽量一次替换整个快照，避免 SwiftUI 看到半更新组合。
-    @ObservationIgnored private var storedRenderSnapshot = ReaderRenderSnapshot()
-    private(set) var renderSnapshotRevision: UInt64 = 0
+    private var storedRenderSnapshot = ReaderRenderSnapshot()
+    @Published private(set) var renderSnapshotRevision: UInt64 = 0
 
-    @ObservationIgnored var renderSnapshot: ReaderRenderSnapshot {
+    var renderSnapshot: ReaderRenderSnapshot {
         get {
             _ = renderSnapshotRevision
             return storedRenderSnapshot
@@ -193,16 +192,16 @@ final class ChapterStateStore {
     // MARK: - Chapter-layer state (分章节的加载/分页)
 
     /// 每个章节的加载状态
-    var chapterContents: [Int: ChapterLoadState] = [:]
+    @Published var chapterContents: [Int: ChapterLoadState] = [:]
     /// 每个章节的分页结果（占位页在这里也会占一页）
-    var chapterPages: [Int: [PageData]] = [:]
+    @Published var chapterPages: [Int: [PageData]] = [:]
     /// 已有可用内容（磁盘/内存）的章节索引集合；用于目录云下载图标、搜索等 UI 判断
-    var loadedChapterIndices: Set<Int> = []
+    @Published var loadedChapterIndices: Set<Int> = []
     /// 当前处于失败态的章节索引集合；用于跳过重试、目录标记等
-    @ObservationIgnored var failedChapterIndices: Set<Int> = []
+    var failedChapterIndices: Set<Int> = []
 
     isolated deinit {
-        // Release ignored render state safely on MainActor before Observation registrar teardown.
+        // Release render state safely on MainActor during teardown.
         storedRenderSnapshot = ReaderRenderSnapshot()
     }
 

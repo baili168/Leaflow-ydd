@@ -1,9 +1,8 @@
 import Foundation
-import Observation
+import Combine
 
 @MainActor
-@Observable
-final class HttpTtsPreviewPlayer {
+final class HttpTtsPreviewPlayer: ObservableObject {
     static let shared = HttpTtsPreviewPlayer()
 
     private let synthesizer: HttpTtsSynthesizing
@@ -12,11 +11,11 @@ final class HttpTtsPreviewPlayer {
     private let makeDriver: @MainActor (HttpTts, HttpTtsSynthesizing) -> any ReadAloudDriver
     private let client = AppAudioPlaybackClient.httpTtsPreview(UUID())
 
-    private var driver: (any ReadAloudDriver)?
-    private var audioLease: AppAudioPlaybackLease?
-    private var startTask: Task<Void, Never>?
-    private var generation = 0
-    private(set) var isPlaying = false
+    @Published private var driver: (any ReadAloudDriver)?
+    @Published private var audioLease: AppAudioPlaybackLease?
+    @Published private var startTask: Task<Void, Never>?
+    @Published private var generation = 0
+    @Published private(set) var isPlaying = false
 
     init(
         synthesizer: HttpTtsSynthesizing = HttpTtsSynthesizer(),

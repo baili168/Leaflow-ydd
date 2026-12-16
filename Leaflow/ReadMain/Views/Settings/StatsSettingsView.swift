@@ -1,7 +1,9 @@
 import SwiftUI
 
 struct StatsSettingsView: View {
-    @Environment(ReadingSettings.self) private var settings
+    @ObservedObject private var observedReadingStatisticsService = ReadingStatisticsService.shared
+
+    @EnvironmentObject private var settings: ReadingSettings
     @State private var goalMinutes = ReadingStatisticsService.shared.dailyGoalMinutes
     @State private var yearlyGoalBooks = ReadingStatisticsService.shared.yearlyGoalBooks
     @State private var showClearAlert = false
@@ -18,7 +20,7 @@ struct StatsSettingsView: View {
         List {
             // MARK: - 显示控制
             Section {
-                Toggle(isOn: Bindable(settings).showStatisticsTab) {
+                Toggle(isOn: ObservedObject(wrappedValue: settings).projectedValue.showStatisticsTab) {
                     AppThemeSettingsLabel("显示底栏入口", systemImage: "chart.bar.fill")
                 }
             } header: {

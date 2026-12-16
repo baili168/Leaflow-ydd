@@ -5,7 +5,9 @@ import WebKit
 // MARK: - 章节标题样式设置（独立二级页面）
 
 struct ChapterTitleStyleSettingsView: View {
-    @Binding var settings: ReadingSettings
+    @ObservedObject private var observedCustomFontService = CustomFontService.shared
+
+    @ObservedObject var settings: ReadingSettings
     @Environment(\.colorScheme) private var colorScheme
     @State private var showFileImporter = false
     @State private var showSavePresetAlert = false
@@ -87,7 +89,7 @@ struct ChapterTitleStyleSettingsView: View {
                             Label("深色", systemImage: "moon.fill").tag(TitleAppearance.dark)
                         }
                         .pickerStyle(.segmented)
-                        .onChange(of: editingAppearance) {
+                        .lfOnChange(of: editingAppearance) {
                             ensureCurrentCSSConfigInitialized()
                         }
 
@@ -280,21 +282,22 @@ struct ChapterTitleStyleSettingsView: View {
         .glassSettingsListStyle()
         .navigationTitle("章节标题样式")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("存为我的预设", isPresented: $showSavePresetAlert) {
-            TextField("预设名称", text: $presetNameDraft)
-            Button("保存") { saveCurrentPreset() }
-            Button("取消", role: .cancel) { presetNameDraft = "" }
-        } message: {
-            Text("同时保存浅色和深色模板，后面可以一键套用。")
-        }
-        .alert("重命名预设", isPresented: $showRenamePresetAlert) {
-            TextField("预设名称", text: $presetNameDraft)
-            Button("保存") { renamePreset() }
-            Button("取消", role: .cancel) {
+        .settingsTextInputAlert(
+            "存为我的预设", isPresented: $showSavePresetAlert,
+            text: $presetNameDraft, placeholder: "预设名称", confirmTitle: "保存",
+            message: "同时保存浅色和深色模板，后面可以一键套用。",
+            onConfirm: saveCurrentPreset,
+            onCancel: { presetNameDraft = "" }
+        )
+        .settingsTextInputAlert(
+            "重命名预设", isPresented: $showRenamePresetAlert,
+            text: $presetNameDraft, placeholder: "预设名称", confirmTitle: "保存",
+            onConfirm: renamePreset,
+            onCancel: {
                 presetToRename = nil
                 presetNameDraft = ""
             }
-        }
+        )
         .alert("删除预设", isPresented: $showDeletePresetAlert, presenting: presetToDelete) { preset in
             Button("删除", role: .destructive) {
                 settings.chapterTitleCustomPresets.removeAll { $0.id == preset.id }

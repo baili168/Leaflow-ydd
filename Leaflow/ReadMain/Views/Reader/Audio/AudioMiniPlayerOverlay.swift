@@ -2,7 +2,9 @@ import SwiftUI
 
 /// 悬浮迷你播放器 — 液体玻璃横条，悬浮在页面导航栏上方
 struct AudioMiniPlayerOverlay: View {
-    private let audioService = AudioBookService.shared
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
+    @ObservedObject private var audioService = AudioBookService.shared
     @State private var showFullPlayer = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -151,6 +153,6 @@ struct AudioMiniPlayerOverlay: View {
 private extension View {
     @ViewBuilder
     func miniBarGlass() -> some View {
-        self.glassEffect(.regular.interactive(), in: .capsule)
+        self.lfGlassEffect(in: .capsule)
     }
 }

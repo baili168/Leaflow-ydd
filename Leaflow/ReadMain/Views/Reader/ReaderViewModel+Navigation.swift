@@ -384,7 +384,7 @@ extension ReaderViewModel {
     func scheduleDebouncedSave() {
         debouncedSaveTask?.cancel()
         debouncedSaveTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+            try? await RuntimeSleep.sleep(for: .seconds(3))
             guard !Task.isCancelled, let self else { return }
             self.saveProgress()
         }

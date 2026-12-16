@@ -23,7 +23,7 @@ struct TtsHelpSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(alignment: .leading, spacing: 14) {
                 if !searchKeyword.isEmpty {
                     HStack {
@@ -55,7 +55,7 @@ struct TtsHelpSheet: View {
                                 .stroke(Color.primary.opacity(0.08), lineWidth: 1)
                         }
                     } else {
-                        ContentUnavailableView {
+                        LFContentUnavailableView {
                             Label("帮助文档不可用", systemImage: "doc.text.magnifyingglass")
                         } description: {
                             Text("未能读取内置 TTS 帮助资源，请稍后重试。")
@@ -77,6 +77,6 @@ struct TtsHelpSheet: View {
                 }
             }
         }
-        .presentationDetents([.large])
+        .lfPresentationDetents([.large])
     }
 }

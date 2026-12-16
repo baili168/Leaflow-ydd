@@ -49,13 +49,9 @@ private struct SourceManagePresentationsModifier<SheetContent: View>: ViewModifi
                 allowsMultipleSelection: false,
                 onCompletion: handleFileImport
             )
-            .alert("重命名分组", isPresented: $showRenameAlert) {
-                TextField("新分组名", text: $renameGroupNewName)
-                Button("取消", role: .cancel) { }
-                Button("确定", action: confirmRenameGroup)
-            } message: {
-                Text("将「\(renameGroupOldName)」重命名为：")
-            }
+            .settingsTextInputAlert("重命名分组", isPresented: $showRenameAlert, text: $renameGroupNewName,
+                                    placeholder: "新分组名", confirmTitle: "确定",
+                                    message: "将「\(renameGroupOldName)」重命名为：", onConfirm: confirmRenameGroup)
     }
 }
 
@@ -69,11 +65,11 @@ private struct SourceManageLifecycleModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: searchText) { scheduleRebuildCache() }
-            .onChange(of: filterOption) { scheduleRebuildCache() }
-            .onChange(of: sortOption) { scheduleRebuildCache() }
-            .onChange(of: sortAscending) { scheduleRebuildCache() }
-            .onChange(of: dataVersion) { scheduleRebuildCache() }
+            .lfOnChange(of: searchText) { scheduleRebuildCache() }
+            .lfOnChange(of: filterOption) { scheduleRebuildCache() }
+            .lfOnChange(of: sortOption) { scheduleRebuildCache() }
+            .lfOnChange(of: sortAscending) { scheduleRebuildCache() }
+            .lfOnChange(of: dataVersion) { scheduleRebuildCache() }
             .onReceive(NotificationCenter.default.publisher(for: Notification.Name("sourcesDidChange"))) { _ in
                 dataVersion += 1
             }

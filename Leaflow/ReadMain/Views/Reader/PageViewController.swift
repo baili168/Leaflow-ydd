@@ -49,7 +49,7 @@ class ReaderPageViewController: UIPageViewController {
 struct PageViewController: UIViewControllerRepresentable {
     let pages: [PageData]
     let currentPageIndex: Int
-    let settings: ReadingSettings
+    @ObservedObject var settings: ReadingSettings
     let bookName: String
     let totalChapters: Int  // 总章节数（用于显示进度）
     let onTap: () -> Void

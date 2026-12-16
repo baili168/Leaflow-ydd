@@ -2,18 +2,18 @@ import SwiftUI
 
 struct SourceCheckView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var viewModel: SourceCheckViewModel
+    @StateObject private var viewModel: SourceCheckViewModel
     @State private var isConfigExpanded = false
     @State private var debugSourceSheet: BookSource?
     @State private var showDeleteConfirm = false
     @State private var feedbackMessage: String?
 
     init(sources: [BookSource]) {
-        _viewModel = State(initialValue: SourceCheckViewModel(sources: sources))
+        _viewModel = StateObject(wrappedValue: SourceCheckViewModel(sources: sources))
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 headerControls
                 filterPillsBar
@@ -351,7 +351,7 @@ struct SourceCheckView: View {
     private func showFeedback(_ message: String) {
         feedbackMessage = message
         Task {
-            try? await Task.sleep(for: .seconds(2.5))
+            try? await RuntimeSleep.sleep(for: .seconds(2.5))
             if feedbackMessage == message { feedbackMessage = nil }
         }
     }

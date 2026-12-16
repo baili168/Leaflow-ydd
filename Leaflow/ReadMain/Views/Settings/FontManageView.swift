@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct FontManageView: View {
-    private let fontService = CustomFontService.shared
+    @ObservedObject private var fontService = CustomFontService.shared
     
     @State private var showFileImporter = false
     @State private var importError: String?
@@ -16,7 +16,7 @@ struct FontManageView: View {
         List {
             if fontService.importedFonts.isEmpty {
                 Section {
-                    ContentUnavailableView {
+                    LFContentUnavailableView {
                         AppThemeSettingsLabel("暂无自定义字体", systemImage: "textformat", titleLevel: .secondary)
                     } description: {
                         Text("点击右上角导入 .ttf、.otf、.ttc 格式的字体文件")
@@ -42,7 +42,7 @@ struct FontManageView: View {
         .id(refreshToken)
         .navigationTitle("字体管理")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     showFileImporter = true
                 } label: {

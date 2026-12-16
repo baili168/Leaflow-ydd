@@ -48,8 +48,8 @@ struct ChangeSourceView: View {
     /// 外部注入的缓存（由 ReaderView 持有，跨 sheet 生命周期保持）
     var cache: ChangeSourceCache?
 
-    private var sourceService: SourceService { SourceService.shared }
-    private var settings: ReadingSettings { ReadingSettings.shared }
+    @ObservedObject private var sourceService = SourceService.shared
+    @ObservedObject private var settings = ReadingSettings.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var isSearching = false
@@ -82,22 +82,22 @@ struct ChangeSourceView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Group {
                 List {
                     sourceListContent
                 }
                 .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .lfScrollContentBackground(.hidden)
             }
             .navigationTitle(book.bookname)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .lfToolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     leadingButtons
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     if isSearching {
                         Button {
                             stopCurrentSearch(updateUI: true)
@@ -116,9 +116,9 @@ struct ChangeSourceView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationContentInteraction(.scrolls)
+        .lfPresentationDetents([.medium, .large])
+        .lfPresentationDragIndicator(.visible)
+        .lfPresentationContentInteraction(.scrolls)
         .modifier(GlobalJSToastModifier())
         .task {
             buildSourceNameCache()
@@ -148,7 +148,7 @@ struct ChangeSourceView: View {
         HStack(spacing: 0) {
             refreshButton
         }
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .lfGlassEffect(in: .capsule)
     }
 
     private var refreshButton: some View {

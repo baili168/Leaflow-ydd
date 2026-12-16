@@ -2,7 +2,7 @@ import SwiftUI
 
 struct BookshelfAppearanceSettingsView: View {
     @Binding var editingTheme: AppTheme?
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     var body: some View {
         Group {

@@ -4,7 +4,7 @@ import UIKit
 #endif
 
 struct McpServerSettingsView: View {
-    @State private var manager = McpServerManager.shared
+    @StateObject private var manager = McpServerManager.shared
     @State private var portText: String = "\(McpServerManager.shared.port)"
     @State private var showTools = false
     @State private var showDocs = false
@@ -148,7 +148,7 @@ struct McpServerSettingsView: View {
                     ForEach(BookSourceMcpHandler.toolDescriptors, id: \.name) { tool in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(tool.name)
-                                .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+                                .font(.system(.subheadline, design: .monospaced).weight(.semibold))
                             Text(tool.description)
                                 .font(.caption)
                                 .appThemeText(.secondary)
@@ -206,7 +206,7 @@ struct McpServerSettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
                                     Text(entry.method)
-                                        .font(.system(.subheadline, design: .monospaced, weight: .medium))
+                                        .font(.system(.subheadline, design: .monospaced).weight(.medium))
                                     Spacer()
                                     Text("\(entry.durationMs) ms")
                                         .font(.system(.caption2, design: .monospaced))

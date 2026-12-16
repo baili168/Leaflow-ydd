@@ -6,8 +6,8 @@ struct LocalBookActionSheetView: View {
     let onOpenReader: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(LocalBookService.self) private var localBookService
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var localBookService: LocalBookService
+    @EnvironmentObject private var bookService: BookService
 
     @State private var showEditBook = false
     @State private var showDeleteConfirm = false

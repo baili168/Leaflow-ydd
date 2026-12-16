@@ -56,7 +56,7 @@ struct ExploreBrowserSheetContent: View {
 
     var body: some View {
         if let navigationRequest = request.resolvedNavigationRequest(fallbackSource: source) {
-            NavigationStack {
+            LFNavigationStack {
                 InteractiveBrowserWebView(
                     source: source,
                     navigationRequest: navigationRequest,
@@ -84,7 +84,7 @@ struct ExploreBrowserSheetContent: View {
             }
             .modifier(GlobalJSToastModifier())
         } else {
-            ContentUnavailableView("无法打开浏览器", systemImage: "exclamationmark.triangle", description: Text("书源请求解析失败"))
+            LFContentUnavailableView("无法打开浏览器", systemImage: "exclamationmark.triangle", description: Text("书源请求解析失败"))
         }
     }
 }
@@ -92,7 +92,7 @@ struct ExploreBrowserSheetContent: View {
 /// 发现页公共外壳（导航栏 + 通知监听 + 书籍详情/阅读器/筛选/浏览器/登录/设置弹窗）
 /// 由 ExploreSourceDetailView 与 ExploreSourceFeedView 共用。
 private struct ExplorePageShellModifier: ViewModifier {
-    @Bindable var engine: ExploreFilterEngine
+    @ObservedObject var engine: ExploreFilterEngine
     let categoryGroups: [ExploreCategoryGroup]
     let selectedCategory: ExploreCategory?
     let selectedCategoryTitle: String
@@ -101,8 +101,8 @@ private struct ExplorePageShellModifier: ViewModifier {
     let onRefresh: () -> Void
     let onSelectCategory: (ExploreCategory) -> Void
 
-    @Environment(SourceService.self) private var sourceService
-    @Environment(ReadingSettings.self) private var settings
+    @EnvironmentObject private var sourceService: SourceService
+    @EnvironmentObject private var settings: ReadingSettings
 
     private var canShowFilters: Bool {
         !categoryGroups.isEmpty || !engine.actionControls.isEmpty
@@ -119,7 +119,7 @@ private struct ExplorePageShellModifier: ViewModifier {
         content
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button { engine.showExploreSettings = true } label: {
                         Image(systemName: "gearshape")
                     }
@@ -131,7 +131,7 @@ private struct ExplorePageShellModifier: ViewModifier {
                         .appThemeText(.primary)
                         .lineLimit(1)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 12) {
                         if let loginUrl = engine.source.loginUrl, !loginUrl.isEmpty {
                             Button { engine.loginSource = engine.source } label: {
@@ -178,7 +178,7 @@ private struct ExplorePageShellModifier: ViewModifier {
                 BookDetailView(book: selection.book) { engine.handleReadBookFromDetail($0) }
                     .id(selection.id)
             }
-            .onChange(of: engine.selectedBook) { _, newValue in
+            .lfOnChange(of: engine.selectedBook) { _, newValue in
                 engine.handleSelectedBookChange(newValue)
             }
             .fullScreenCover(isPresented: $engine.showFilterSheet) {
@@ -194,29 +194,26 @@ private struct ExplorePageShellModifier: ViewModifier {
                 )
                 .modifier(GlobalJSToastModifier())
             }
-            .onChange(of: engine.showFilterSheet) { _, isPresented in
+            .lfOnChange(of: engine.showFilterSheet) { _, isPresented in
                 if !isPresented { engine.presentPendingBrowserRequestAfterFilterDismiss() }
             }
-            .alert(engine.pendingTextAction?.title ?? "输入内容", isPresented: pendingTextPresented) {
-                TextField("输入内容", text: $engine.pendingTextActionValue)
-                Button("取消", role: .cancel) { engine.pendingTextAction = nil }
-                Button("确定") { engine.commitPendingTextAction() }
-            } message: {
-                if let msg = engine.pendingTextActionMessage { Text(msg) }
-            }
+            .settingsTextInputAlert(engine.pendingTextAction?.title ?? "输入内容", isPresented: pendingTextPresented,
+                                    text: $engine.pendingTextActionValue, placeholder: "输入内容", confirmTitle: "确定",
+                                    message: engine.pendingTextActionMessage,
+                                    onConfirm: { engine.commitPendingTextAction() }, onCancel: { engine.pendingTextAction = nil })
             .sheet(item: $engine.currentBrowserRequest, onDismiss: { engine.finishExploreBrowserRequestIfNeeded() }) { request in
                 ExploreBrowserSheetContent(source: engine.source, request: request) {
                     engine.currentBrowserRequest = nil
                 }
             }
             .sheet(item: $engine.openedExploreRoute) { route in
-                NavigationStack {
+                LFNavigationStack {
                     ExploreOpenedBookListView(source: engine.source, title: route.displayTitle, exploreUrl: route.url, keyword: nil)
                 }
                 .modifier(GlobalJSToastModifier())
             }
             .sheet(item: $engine.openedSearchRoute) { route in
-                NavigationStack {
+                LFNavigationStack {
                     ExploreOpenedBookListView(source: engine.source, title: route.displayTitle, exploreUrl: "", keyword: route.keyword)
                 }
                 .modifier(GlobalJSToastModifier())
@@ -226,7 +223,7 @@ private struct ExplorePageShellModifier: ViewModifier {
                 ExploreSettingsSheet(
                     launchSourceCandidates: ExploreSettingsSheet.launchCandidates(from: sourceService.bookSources)
                 )
-                .environment(settings)
+                .environmentObject(settings)
             }
     }
 }

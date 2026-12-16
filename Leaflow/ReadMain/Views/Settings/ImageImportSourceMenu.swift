@@ -5,7 +5,7 @@ struct ImageImportSourceMenu: View {
     let importFromPhotos: () -> Void
     let importFromFiles: () -> Void
     @Environment(\.colorScheme) private var colorScheme
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     private var themeAccentColor: Color {
         themeManager.accentColor(for: themeManager.effectiveColorScheme(for: colorScheme))

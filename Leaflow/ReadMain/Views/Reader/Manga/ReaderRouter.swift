@@ -5,7 +5,7 @@ struct ReaderRouter: View {
     let book: Book
     var preparedTextReader: ReaderViewModel? = nil
 
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var bookService: BookService
 
     /// 从书架获取最新书籍数据（bookType 可能在详情页被修改）
     private var latestBook: Book {

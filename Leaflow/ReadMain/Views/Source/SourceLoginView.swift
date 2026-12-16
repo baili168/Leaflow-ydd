@@ -61,6 +61,8 @@ struct LoginUiStyle: Codable, Equatable, Sendable {
 // MARK: - Unified Pure-UI Source Login View (BookSource & HttpTts)
 
 struct SourceLoginView: View {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     private struct InlineToastItem: Equatable {
         let message: String
         let duration: TimeInterval
@@ -105,7 +107,7 @@ struct SourceLoginView: View {
     private var bookSourceOrFallback: BookSource { target.bookSourceForPlatformHost }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Group {
                 if useWebViewLogin { webViewBody } else { formBody }
             }
@@ -211,7 +213,7 @@ struct SourceLoginView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(18)
                         .modifier(LoginGlassCardModifier(cornerRadius: 16, interactive: false))
-                } else {
+                } else if #available(iOS 16.0, *) {
                     LoginFormFlexLayout(horizontalSpacing: 12, verticalSpacing: 12) {
                         ForEach(visibleRows) { item in
                             rowView(item)
@@ -219,6 +221,10 @@ struct SourceLoginView: View {
                                 .layoutValue(key: LoginFormFlexGrowKey.self, value: max(0, CGFloat(item.style?.layoutFlexGrow ?? 0)))
                                 .layoutValue(key: LoginFormWrapBeforeKey.self, value: item.style?.layoutWrapBefore ?? false)
                         }
+                    }
+                } else {
+                    VStack(spacing: 12) {
+                        ForEach(visibleRows) { item in rowView(item) }
                     }
                 }
                 if let errorMessage {
@@ -250,7 +256,7 @@ struct SourceLoginView: View {
             card(alignment: align) {
                 SecureField(label, text: textBinding(for: item))
                     .font(.themed(.subheadline)).textFieldStyle(.plain)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .textInputAutocapitalization(.never).disableAutocorrection(true)
                     .multilineTextAlignment(textAlign).frame(minHeight: 20)
             }
         case "button":
@@ -268,7 +274,7 @@ struct SourceLoginView: View {
                     .padding(.horizontal, 14).padding(.vertical, 12)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+            .lfGlassEffect(in: .rect(cornerRadius: 16))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
                 suppressNextButtonTapFor = item.name
@@ -326,7 +332,7 @@ struct SourceLoginView: View {
             card(alignment: align) {
                 TextField(label, text: textBinding(for: item))
                     .font(.themed(.subheadline)).textFieldStyle(.plain)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .textInputAutocapitalization(.never).disableAutocorrection(true)
                     .multilineTextAlignment(textAlign).frame(minHeight: 20)
             }
         }
@@ -360,7 +366,7 @@ struct SourceLoginView: View {
     @ViewBuilder
     private func browserSheet(for req: JSBrowserRequest) -> some View {
         if let nav = req.resolvedNavigationRequest(fallbackSource: bookSourceOrFallback) {
-            NavigationStack {
+            LFNavigationStack {
                 InteractiveBrowserWebView(
                     source: bookSourceOrFallback,
                     navigationRequest: nav,
@@ -394,7 +400,7 @@ struct SourceLoginView: View {
             .sourceLoginScreenStyle()
             .modifier(GlobalJSToastModifier())
         } else {
-            ContentUnavailableView("无法打开浏览器", systemImage: "exclamationmark.triangle", description: Text("书源请求解析失败"))
+            LFContentUnavailableView("无法打开浏览器", systemImage: "exclamationmark.triangle", description: Text("书源请求解析失败"))
         }
     }
 
@@ -643,6 +649,8 @@ struct SourceLoginView: View {
     }
 
     private struct LoginGlassCardModifier: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
         let cornerRadius: CGFloat
         let interactive: Bool
         @ViewBuilder
@@ -652,7 +660,7 @@ struct SourceLoginView: View {
             } else if AppThemeManager.shared.enableFrostedGlass {
                 content.background(RoundedRectangle(cornerRadius: cornerRadius).fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
             } else {
-                content.glassEffect(interactive ? .regular.interactive() : .clear.interactive(), in: .rect(cornerRadius: cornerRadius))
+                content.lfGlassEffect(clear: !interactive, in: .rect(cornerRadius: cornerRadius))
             }
         }
     }
@@ -660,10 +668,14 @@ struct SourceLoginView: View {
 
 // MARK: - Pure SwiftUI Flex Layout
 
+@available(iOS 16.0, *)
 private nonisolated struct LoginFormFlexBasisKey: LayoutValueKey { static let defaultValue: CGFloat = -1 }
+@available(iOS 16.0, *)
 private nonisolated struct LoginFormFlexGrowKey: LayoutValueKey { static let defaultValue: CGFloat = 0 }
+@available(iOS 16.0, *)
 private nonisolated struct LoginFormWrapBeforeKey: LayoutValueKey { static let defaultValue = false }
 
+@available(iOS 16.0, *)
 private struct LoginFormFlexLayout: Layout {
     let horizontalSpacing: CGFloat
     let verticalSpacing: CGFloat
@@ -747,19 +759,21 @@ private struct LoginFormFlexLayout: Layout {
 }
 
 private struct SourceLoginScreenModifier: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     func body(content: Content) -> some View {
         if AppThemeManager.shared.disableGlassEffect {
             content
                 .background { ColorMixedBackground().ignoresSafeArea() }
-                .presentationBackground { ColorMixedBackground().ignoresSafeArea() }
+                .lfPresentationBackground { ColorMixedBackground().ignoresSafeArea() }
         } else if AppThemeManager.shared.enableFrostedGlass {
             content
                 .background { ColorMixedBackground().ignoresSafeArea() }
-                .presentationBackground(.ultraThinMaterial)
+                .lfPresentationBackground(.ultraThinMaterial)
         } else {
             content
                 .background { ColorMixedBackground().ignoresSafeArea() }
-                .presentationBackground { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: 20)) }
+                .lfPresentationBackground { Color.clear.lfGlassEffect(interactive: false, in: .rect(cornerRadius: 20)) }
         }
     }
 }

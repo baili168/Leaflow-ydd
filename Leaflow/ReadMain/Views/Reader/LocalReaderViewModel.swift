@@ -1,11 +1,12 @@
 import SwiftUI
-import Observation
+import Combine
 
 /// LocalReaderView 的 ViewModel
 /// 将所有业务逻辑（数据加载、分页、导航、朗读）从 View 中抽离
 @MainActor
-@Observable
-class LocalReaderViewModel: ReadAloudSessionOwner {
+class LocalReaderViewModel: ReadAloudSessionOwner, ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
     
     // MARK: - Services (构造器注入，默认使用 shared 单例)
     
@@ -16,11 +17,11 @@ class LocalReaderViewModel: ReadAloudSessionOwner {
     
     // MARK: - Book & Chapter State
     
-    var book: LocalBook
-    @ObservationIgnored private var storedRenderSnapshot = ReaderRenderSnapshot()
-    private(set) var renderSnapshotRevision: UInt64 = 0
+    @Published var book: LocalBook
+    private var storedRenderSnapshot = ReaderRenderSnapshot()
+    @Published private(set) var renderSnapshotRevision: UInt64 = 0
 
-    @ObservationIgnored var renderSnapshot: ReaderRenderSnapshot {
+    var renderSnapshot: ReaderRenderSnapshot {
         get {
             _ = renderSnapshotRevision
             return storedRenderSnapshot
@@ -47,56 +48,56 @@ class LocalReaderViewModel: ReadAloudSessionOwner {
         get { renderSnapshot.chapterPageMeta }
         set { renderSnapshot = renderSnapshot.replacing(chapterPageMeta: newValue) }
     }
-    var chapterContents: [Int: String] = [:]
-    var chapterPages: [Int: [PageData]] = [:]
+    @Published var chapterContents: [Int: String] = [:]
+    @Published var chapterPages: [Int: [PageData]] = [:]
 
     // MARK: - WebView Vertical Scroll State
 
-    var webViewScrollProgress: WebViewScrollProgress?
-    var webViewNavigationVersion = 0
-    var webViewSettingsVersion = 0
-    var webViewRequestedChapterIndex: Int?
+    @Published var webViewScrollProgress: WebViewScrollProgress?
+    @Published var webViewNavigationVersion = 0
+    @Published var webViewSettingsVersion = 0
+    @Published var webViewRequestedChapterIndex: Int?
     
     // MARK: - Loading State
     
-    var isLoading = true
-    var isLoadingChapter = false
-    var loadingIndicatorMessage: String? = nil
-    var loadingIndicatorChapterIndex: Int? = nil
+    @Published var isLoading = true
+    @Published var isLoadingChapter = false
+    @Published var loadingIndicatorMessage: String? = nil
+    @Published var loadingIndicatorChapterIndex: Int? = nil
     /// 渲染层重建已排队或执行中。用于延后颜色/样式-only 刷新，避免先重画旧分页再重分页。
-    var isRenderRebuildPending = false
-    var paginationFailure: String?
-    @ObservationIgnored var paginationNeedsForegroundRetry = false
-    var loadError: String? = nil
+    @Published var isRenderRebuildPending = false
+    @Published var paginationFailure: String?
+    var paginationNeedsForegroundRetry = false
+    @Published var loadError: String? = nil
     
     // MARK: - Task Management
     
-    @ObservationIgnored var boundaryLoadTask: Task<Void, Never>?
+    var boundaryLoadTask: Task<Void, Never>?
 
     /// 后台预加载任务
-    @ObservationIgnored var preloadTask: Task<Void, Never>?
-    @ObservationIgnored var pageBuildGeneration: UInt64 = 0
-    @ObservationIgnored private var rebuildGeneration: UInt64 = 0
+    var preloadTask: Task<Void, Never>?
+    var pageBuildGeneration: UInt64 = 0
+    private var rebuildGeneration: UInt64 = 0
 
     /// 翻页后防抖保存进度的 Task（3 秒无新翻页则自动保存，精确到页）
-    @ObservationIgnored var debouncedSaveTask: Task<Void, Never>?
+    var debouncedSaveTask: Task<Void, Never>?
 
     /// 阅读器原始容器尺寸，用于根据当前设置推导单页/双页下的逻辑分页尺寸。
-    @ObservationIgnored var paginationContainerBounds: CGRect?
+    var paginationContainerBounds: CGRect?
 
     /// 分页使用的逻辑单页尺寸（与 WebView 翻页实际渲染尺寸保持一致）
-    @ObservationIgnored var paginationScreenBounds: CGRect?
+    var paginationScreenBounds: CGRect?
     
     /// 内存警告通知观察者（系统内存压力时触发 trimDistantChapters）
-    @ObservationIgnored nonisolated private let memoryWarningObserver = UncheckedLockedState<(any NSObjectProtocol)?>(nil)
+    nonisolated private let memoryWarningObserver = UncheckedLockedState<(any NSObjectProtocol)?>(nil)
     
     // MARK: - Page Navigation State
     
-    @ObservationIgnored var lastPageIndex = 0
+    var lastPageIndex = 0
     
     // MARK: - Computed
 
-    private(set) var chapters: [LocalChapter] = []
+    @Published private(set) var chapters: [LocalChapter] = []
 
     var currentChapterPageRange: (start: Int, end: Int, count: Int) {
         chapterPageMeta[currentChapterIndex] ?? (0, 0, 1)
@@ -139,9 +140,14 @@ class LocalReaderViewModel: ReadAloudSessionOwner {
                 await self?.trimDistantChapters()
             }
         }
+
+        childObservations = forwardObservableChanges(
+            from: [settings.objectWillChange, localBookService.objectWillChange, readAloudCoordinator.objectWillChange, replaceService.objectWillChange, ReadAloudPreferences.shared.objectWillChange, HttpTtsSourceRepository.shared.objectWillChange],
+            to: objectWillChange
+        )
     }
     
-    private var postJumpBuildTask: Task<Void, Never>?
+    @Published private var postJumpBuildTask: Task<Void, Never>?
 
     isolated deinit {
         if let observer = memoryWarningObserver.value {
@@ -757,7 +763,7 @@ class LocalReaderViewModel: ReadAloudSessionOwner {
     func scheduleDebouncedSave() {
         debouncedSaveTask?.cancel()
         debouncedSaveTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+            try? await RuntimeSleep.sleep(for: .seconds(3))
             guard !Task.isCancelled, let self else { return }
             self.saveProgress()
         }

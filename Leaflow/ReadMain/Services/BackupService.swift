@@ -1362,7 +1362,7 @@ final class BackupService {
             while Date() < deadline {
                 try Task.checkCancellation()
                 if isItemDownloaded(url) { return }
-                try await Task.sleep(for: .milliseconds(500))
+                try await RuntimeSleep.sleep(for: .milliseconds(500))
             }
             if !isItemDownloaded(url) { throw ICloudSyncError.downloadTimeout }
         }
@@ -1379,7 +1379,7 @@ final class BackupService {
                 for url in pending {
                     try? FileManager.default.startDownloadingUbiquitousItem(at: url)
                 }
-                try await Task.sleep(for: .milliseconds(800))
+                try await RuntimeSleep.sleep(for: .milliseconds(800))
             } while Date() < deadline
 
             let remaining = collectUndownloadedItems(under: root)

@@ -13,12 +13,12 @@ final class ReaderPageTurnFrameRate {
     /// 翻页期间希望跑到的帧率区间（ProMotion 屏为 80–120fps，非高刷屏自动退回 60fps）
     static let frameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
 
-    private let cooldown: Duration
+    private let cooldown: RuntimeDuration
     private var link: CADisplayLink?
     private var cooldownTask: Task<Void, Never>?
     private var holds = 0
 
-    init(cooldown: Duration = .zero) {
+    init(cooldown: RuntimeDuration = .zero) {
         self.cooldown = cooldown
     }
 
@@ -49,7 +49,7 @@ final class ReaderPageTurnFrameRate {
         cooldownTask?.cancel()
         let delay = cooldown
         cooldownTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: delay)
+            try? await RuntimeSleep.sleep(for: delay)
             guard !Task.isCancelled, let self, self.holds == 0 else { return }
             self.cooldownTask = nil
             self.invalidateLink()

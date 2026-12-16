@@ -26,8 +26,8 @@ struct EditableSourceView: View {
 // MARK: - 配置编辑视图
 struct SourceEditView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(SourceService.self) private var sourceService
-    @Environment(AppErrorPresenter.self) private var presenter
+    @EnvironmentObject private var sourceService: SourceService
+    @EnvironmentObject private var presenter: AppErrorPresenter
     
     let mode: SourceEditMode
     let dismissOnSave: Bool
@@ -137,7 +137,7 @@ struct SourceEditView: View {
     }
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Form {
                 basicSection
                 loginSection
@@ -163,7 +163,7 @@ struct SourceEditView: View {
                         }
                     }
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     if !isCreate {
                         Menu {
                             Button {
@@ -315,10 +315,10 @@ struct SourceEditView: View {
                     Text("源变量 (sourceVariable)")
                         .font(.themed(.caption))
                         .appThemeText(.secondary)
-                    TextField("源变量可在JS中通过source.getVariable()获取", text: $sourceVariable, axis: .vertical)
+                    LFTextField("源变量可在JS中通过source.getVariable()获取", text: $sourceVariable, axis: .vertical)
                         .font(.system(.body, design: .monospaced))
                         .lineLimit(3)
-                        .autocorrectionDisabled()
+                        .disableAutocorrection(true)
                         .textInputAutocapitalization(.never)
                 }
                 
@@ -1129,7 +1129,7 @@ struct ExpandedCodeEditorView: View {
     private let codeFont = UIFont.monospacedSystemFont(ofSize: 14, weight: .regular)
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
                     Text(key)
@@ -1172,7 +1172,7 @@ struct ExpandedCodeEditorView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) { showSearch.toggle() }
                         if !showSearch { showReplace = false }
@@ -1242,7 +1242,7 @@ struct ExpandedCodeEditorView: View {
             editingText = text
             hasLoadedInitialText = true
         }
-        .onChange(of: searchText) { currentMatchIndex = 0 }
+        .lfOnChange(of: searchText) { currentMatchIndex = 0 }
     }
     
     // MARK: - 替换
@@ -1311,7 +1311,7 @@ struct SearchReplaceBar: View {
                         .appThemeText(.secondary)
                     TextField("搜索", text: $searchText)
                         .font(.system(.callout, design: .monospaced))
-                        .autocorrectionDisabled()
+                        .disableAutocorrection(true)
                         .textInputAutocapitalization(.never)
                         .focused($searchFocused)
                     if !searchText.isEmpty {
@@ -1370,7 +1370,7 @@ struct SearchReplaceBar: View {
                             .appThemeText(.secondary)
                         TextField("替换", text: $replaceText)
                             .font(.system(.callout, design: .monospaced))
-                            .autocorrectionDisabled()
+                            .disableAutocorrection(true)
                             .textInputAutocapitalization(.never)
                     }
                     .padding(.horizontal, 8)

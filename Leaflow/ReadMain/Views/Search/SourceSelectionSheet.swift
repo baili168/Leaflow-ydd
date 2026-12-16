@@ -8,8 +8,8 @@ struct SourceSelectionSheet: View {
     let onComplete: (Bool) -> Void
     let onCancel: () -> Void
 
-    @Environment(SourceService.self) private var sourceService
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var sourceService: SourceService
+    @EnvironmentObject private var bookService: BookService
     @State private var selectedSource: Book?
     /// 保存上一次选中的 source（fullScreenCover(item:) dismiss 时会将 selectedSource 置 nil，
     /// 但 onDismiss 需要知道刚才读的是哪个配置）
@@ -155,7 +155,7 @@ private struct SourceSelectionReadyContent: View {
         selectedSource = sourceWithCover
     }
 
-    /// 自定义标题栏（替代 NavigationStack 的 navigationTitle + toolbar）
+    /// 自定义标题栏（替代 LFNavigationStack 的 navigationTitle + toolbar）
     private var sheetTitleBar: some View {
         HStack {
             // 左侧占位，保持标题居中
@@ -261,7 +261,7 @@ private struct SourceSelectionReaderCoverModifier: ViewModifier {
                 .id(source.id)
                 .onAppear {
                     // ★ 进入阅读后释放搜索结果占用的内存（图片缓存 + URL缓存）
-                    // 搜索结果由 SearchView 的 .onChange(selectedBook) 清理
+                    // 搜索结果由 SearchView 的 .lfOnChange(selectedBook) 清理
                     ImageCacheService.shared.trimMemoryCache()
                 }
         }

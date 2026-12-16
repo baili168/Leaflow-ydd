@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 // MARK: - 导入视图
 struct ImportSourceView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(SourceService.self) private var sourceService
+    @EnvironmentObject private var sourceService: SourceService
     
     let onSuccess: () -> Void
     
@@ -15,7 +15,7 @@ struct ImportSourceView: View {
     @State private var showFileImporter = false
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 // 提示信息
                 HStack {
@@ -59,7 +59,7 @@ struct ImportSourceView: View {
                         ProgressView()
                     } else {
                         Text("导入")
-                            .fontWeight(.semibold)
+                            .lfFontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -71,10 +71,10 @@ struct ImportSourceView: View {
             .navigationTitle("导入配置文件")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 12) {
                         Button {
                             showFileImporter = true

@@ -1,6 +1,53 @@
 import SwiftUI
 import UIKit
 
+enum LFGlassShape {
+    case capsule
+    case circle
+    case rect(cornerRadius: CGFloat)
+}
+
+extension View {
+    /// Keep reader controls visible and interactive before Liquid Glass is available.
+    @ViewBuilder
+    func lfGlassEffect(interactive: Bool = true, clear: Bool = false, tint: Color? = nil, in shape: LFGlassShape = .capsule) -> some View {
+        if #available(iOS 26.0, *) {
+            switch shape {
+            case .capsule:
+                if clear {
+                    self.glassEffect(.clear.tint(tint).interactive(interactive), in: .capsule)
+                } else {
+                    self.glassEffect(.regular.tint(tint).interactive(interactive), in: .capsule)
+                }
+            case .circle:
+                if clear {
+                    self.glassEffect(.clear.tint(tint).interactive(interactive), in: .circle)
+                } else {
+                    self.glassEffect(.regular.tint(tint).interactive(interactive), in: .circle)
+                }
+            case .rect(let cornerRadius):
+                if clear {
+                    self.glassEffect(.clear.tint(tint).interactive(interactive), in: .rect(cornerRadius: cornerRadius))
+                } else {
+                    self.glassEffect(.regular.tint(tint).interactive(interactive), in: .rect(cornerRadius: cornerRadius))
+                }
+            }
+        } else {
+            switch shape {
+            case .capsule:
+                self.background(.ultraThinMaterial, in: Capsule())
+                    .background((tint ?? .clear).opacity(0.2), in: Capsule())
+            case .circle:
+                self.background(.ultraThinMaterial, in: Circle())
+                    .background((tint ?? .clear).opacity(0.2), in: Circle())
+            case .rect(let cornerRadius):
+                self.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
+                    .background((tint ?? .clear).opacity(0.2), in: RoundedRectangle(cornerRadius: cornerRadius))
+            }
+        }
+    }
+}
+
 // MARK: - iOS 26 Glass 辅助
 
 @MainActor
@@ -30,6 +77,8 @@ enum AppThemeSurface {
 
 /// 玻璃圆角卡片修饰器（用于顶部/底部工具栏）
 struct GlassCardModifier: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     var cornerRadius: CGFloat = 22
     enum Level { case regular, clear }
     var level: Level = .regular
@@ -45,9 +94,9 @@ struct GlassCardModifier: ViewModifier {
         } else {
             switch level {
             case .regular:
-                content.glassEffect(.regular.interactive(), in: .rect(cornerRadius: cornerRadius))
+                content.lfGlassEffect(in: .rect(cornerRadius: cornerRadius))
             case .clear:
-                content.glassEffect(.clear.interactive(), in: .rect(cornerRadius: cornerRadius))
+                content.lfGlassEffect(clear: true, in: .rect(cornerRadius: cornerRadius))
             }
         }
     }
@@ -55,6 +104,8 @@ struct GlassCardModifier: ViewModifier {
 
 /// 阅读界面工具栏卡片：默认不跟随外观主题的透明模式/毛玻璃。
 struct ReaderToolbarCardModifier: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     var cornerRadius: CGFloat = 22
     var level: GlassCardModifier.Level = .regular
 
@@ -172,7 +223,7 @@ struct AppThemeContentCardStyleModifier: ViewModifier {
     var cornerRadiusOverride: CGFloat? = nil
 
     @Environment(\.colorScheme) private var colorScheme
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     /// 卡片圆角：显式覆盖 > 主题设置 > 传入默认值
     private var resolvedCornerRadius: CGFloat {
@@ -240,7 +291,7 @@ struct AppThemeContentCardStyleModifier: ViewModifier {
             content
                 .background(RoundedRectangle(cornerRadius: cornerRadius).fill(.ultraThinMaterial).opacity(themeManager.frostedGlassOpacity))
         } else {
-            content.glassEffect(.regular.interactive(), in: .rect(cornerRadius: cornerRadius))
+            content.lfGlassEffect(in: .rect(cornerRadius: cornerRadius))
         }
     }
 
@@ -253,7 +304,7 @@ struct AppThemeContentCardStyleModifier: ViewModifier {
             content
                 .background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(.ultraThinMaterial).opacity(themeManager.frostedGlassOpacity))
         } else {
-            content.glassEffect(.regular.interactive(), in: .rect(cornerRadius: cornerRadius))
+            content.lfGlassEffect(in: .rect(cornerRadius: cornerRadius))
         }
     }
 
@@ -266,14 +317,14 @@ struct AppThemeContentCardStyleModifier: ViewModifier {
             content
                 .background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(.thinMaterial).opacity(themeManager.frostedGlassOpacity))
         } else {
-            content.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
+            content.lfGlassEffect(interactive: false, in: .rect(cornerRadius: cornerRadius))
         }
     }
 }
 
 struct AppThemeContentCardHitShapeModifier: ViewModifier {
     let defaultCornerRadius: CGFloat
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     func body(content: Content) -> some View {
         let _ = themeManager.themeVersion
@@ -329,7 +380,7 @@ func glassButton(icon: String, action: @escaping () -> Void) -> some View {
                 .font(.system(size: 17))
                 .frame(width: 44, height: 36)
         }
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .lfGlassEffect(in: .capsule)
     }
 }
 
@@ -344,7 +395,7 @@ func glassButtonGroup<Content: View>(@ViewBuilder content: () -> Content) -> som
             .background(Capsule().fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
     } else {
         HStack(spacing: 0) { content() }
-            .glassEffect(.regular.interactive(), in: .capsule)
+            .lfGlassEffect(in: .capsule)
     }
 }
 
@@ -362,7 +413,7 @@ extension View {
             self.background(
                 Capsule()
                     .fill(Color.white.opacity(0.001))
-                    .glassEffect(.clear, in: .capsule)
+                    .lfGlassEffect(interactive: false, clear: true, in: .capsule)
             )
         }
     }
@@ -382,7 +433,7 @@ extension View {
                 .contentShape(Circle())
         } else {
             self
-                .glassEffect(.regular.interactive(interactive), in: .circle)
+                .lfGlassEffect(interactive: interactive, in: .circle)
                 .clipShape(Circle())
                 .contentShape(Circle())
         }
@@ -407,7 +458,7 @@ extension View {
             self.background(
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .fill(Color.white.opacity(0.001))
-                    .glassEffect(.clear, in: .rect(cornerRadius: cornerRadius))
+                    .lfGlassEffect(interactive: false, clear: true, in: .rect(cornerRadius: cornerRadius))
             )
         }
     }
@@ -422,7 +473,7 @@ extension View {
             self
                 .background(RoundedRectangle(cornerRadius: 12).fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
         } else {
-            self.glassEffect(.regular.interactive(), in: .rect(cornerRadius: 12))
+            self.lfGlassEffect(in: .rect(cornerRadius: 12))
         }
     }
     
@@ -510,7 +561,7 @@ extension View {
     func settingsCardListStyle() -> some View {
         self
             .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .lfScrollContentBackground(.hidden)
             .background { ColorMixedBackground().ignoresSafeArea() }
             .appThemeText(.primary)
     }
@@ -519,18 +570,18 @@ extension View {
     @ViewBuilder
     func glassSettingsListStyle() -> some View {
         self
-            .scrollContentBackground(.hidden)
+            .lfScrollContentBackground(.hidden)
             .background { ColorMixedBackground().ignoresSafeArea() }
             .appThemeText(.primary)
-            .listRowSpacing(SettingsListMetrics.rowSpacing)
-            .listSectionSpacing(SettingsListMetrics.sectionSpacing)
+            .lfListRowSpacing(SettingsListMetrics.rowSpacing)
+            .lfListSectionSpacing(SettingsListMetrics.sectionSpacing)
     }
 
     /// Section 液态玻璃行背景（跟随外观主题设置）
     @ViewBuilder
     func glassListSection(followsAppearance: Bool = true) -> some View {
         settingsGlassRowBackground(followsAppearance: followsAppearance)
-            .listSectionSpacing(SettingsListMetrics.sectionSpacing)
+            .lfListSectionSpacing(SettingsListMetrics.sectionSpacing)
     }
 
     /// 多行 Section 液态玻璃行背景（每行独立圆角卡片 + 行间距，隐藏分隔线）
@@ -540,8 +591,8 @@ extension View {
     @ViewBuilder
     func glassListMultiRowSection(followsAppearance: Bool = true) -> some View {
         settingsGlassRowBackground(followsAppearance: followsAppearance)
-            .listRowSpacing(SettingsListMetrics.rowSpacing)
-            .listSectionSpacing(SettingsListMetrics.sectionSpacing)
+            .lfListRowSpacing(SettingsListMetrics.rowSpacing)
+            .lfListSectionSpacing(SettingsListMetrics.sectionSpacing)
             .listRowSeparator(.hidden)
     }
 
@@ -563,8 +614,7 @@ extension View {
         } else {
             self.listRowBackground(
                 Color.white.opacity(0.001)
-                    .glassEffect(
-                        .regular.interactive(),
+                    .lfGlassEffect(
                         in: .rect(cornerRadius: SettingsListMetrics.cardCornerRadius)
                     )
             )
@@ -644,12 +694,14 @@ private struct SettingsCardRowBody<Label: View>: View {
 
 /// 半屏操作面板玻璃背景（iOS 26 使用系统默认液态玻璃，避免手动设置 presentationBackground 导致闪烁）
 struct ActionSheetGlassBackground: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     func body(content: Content) -> some View {
         if AppThemeManager.shared.disableGlassEffect {
             content
         } else if AppThemeManager.shared.enableFrostedGlass {
             content
-                .presentationBackground(.ultraThinMaterial)
+                .lfPresentationBackground(.ultraThinMaterial)
         } else {
             // iOS 26 sheet 默认自带液态玻璃背景，无需手动设置
             content
@@ -1090,7 +1142,7 @@ struct ReaderErrorView<Actions: View>: View {
             
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 56))
-                .foregroundStyle(.orange.gradient)
+                .foregroundStyle(LinearGradient(colors: [.orange.opacity(0.7), .orange], startPoint: .top, endPoint: .bottom))
             
             VStack(spacing: 8) {
                 Text("加载失败")
@@ -1155,8 +1207,8 @@ struct ReaderBottomToolbar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
     @ScaledMetric(relativeTo: .caption2) private var toolbarActionLabelHeight: CGFloat = 16
-    @Bindable private var themeManager = AppThemeManager.shared
-    @Bindable private var settings = ReadingSettings.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
+    @ObservedObject private var settings = ReadingSettings.shared
 
     private let toolbarActionLabelSpacing: CGFloat = 3
 
@@ -1251,7 +1303,7 @@ struct ReaderBottomToolbar: View {
     }
 
     private var chapterProgressRow: some View {
-        GlassEffectContainer(spacing: 0) {
+        GlassBatchContainer(spacing: 0) {
             chapterProgressControls(usesGlassButtons: true)
         }
     }
@@ -1932,7 +1984,7 @@ private struct ReaderTopMoreActionIconForeground: ViewModifier {
     let opacity: Double
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     private var themeColorScheme: ColorScheme {
         colorSchemeOverride ?? themeManager.effectiveColorScheme(for: colorScheme)
@@ -1952,7 +2004,7 @@ private struct ReaderTopMoreActionTextForeground: ViewModifier {
     let opacity: Double
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     private var themeColorScheme: ColorScheme {
         colorSchemeOverride ?? themeManager.effectiveColorScheme(for: colorScheme)
@@ -1968,11 +2020,11 @@ private struct ReaderTopMoreActionTextForeground: ViewModifier {
 }
 
 struct ReaderQuickSettingsPanel: View {
-    @State private var settings = ReadingSettings.shared
-    @Bindable private var themeManager = ThemeManager.shared
+    @StateObject private var settings = ReadingSettings.shared
+    @ObservedObject private var themeManager = ThemeManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
-    private let fontService = CustomFontService.shared
+    @ObservedObject private var fontService = CustomFontService.shared
 
     let onDisplay: () -> Void
     let onSpacing: () -> Void
@@ -2241,8 +2293,8 @@ struct ReaderQuickSettingsPanel: View {
 }
 
 struct ReaderSpacingSettingsPanel: View {
-    @State private var settings = ReadingSettings.shared
-    @Bindable private var appThemeManager = AppThemeManager.shared
+    @StateObject private var settings = ReadingSettings.shared
+    @ObservedObject private var appThemeManager = AppThemeManager.shared
 
     let onBack: () -> Void
 
@@ -2387,7 +2439,7 @@ struct ReaderMenuOverlay<TopBar: View, BottomBar: View>: View {
                 .ignoresSafeArea()
                 .onTapGesture {
                     onDismissRequest?()
-                    withAnimation(.smooth(duration: 0.3)) {
+                    withAnimation(.lfSmooth(duration: 0.3)) {
                         showMenu = false
                     }
                 }
@@ -2418,6 +2470,8 @@ struct ReaderMenuOverlay<TopBar: View, BottomBar: View>: View {
 ///
 /// 仅在使用原生 `glassEffect` 时包容器；禁用玻璃或启用毛玻璃时使用普通背景，直接透传内容。
 struct GlassBatchContainer<Content: View>: View {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     /// 容器内相邻玻璃元素的合并间距，应与区块内卡片实际间距一致，避免误合并。
     var spacing: CGFloat = 8
     @ViewBuilder var content: () -> Content
@@ -2427,7 +2481,7 @@ struct GlassBatchContainer<Content: View>: View {
     }
 
     var body: some View {
-        if usesNativeGlass {
+        if #available(iOS 26.0, *), usesNativeGlass {
             GlassEffectContainer(spacing: spacing) {
                 content()
             }

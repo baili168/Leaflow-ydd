@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 enum ReaderSpeechSupport {
     static let verticalScrollUnsupportedMessage = "上下滚动模式暂时不支持朗读"
@@ -13,7 +13,7 @@ enum ReaderSpeechSupport {
 /// TTS 播放器视图所需的 ViewModel 抽象协议
 /// 让 ReaderViewModel 和 LocalReaderViewModel 都能驱动 TtsPlayerView
 @MainActor
-protocol TtsPlayable: ReadAloudSessionOwner, Observable {
+protocol TtsPlayable: ReadAloudSessionOwner, ObservableObject where ObjectWillChangePublisher == ObservableObjectPublisher {
     // MARK: - TTS 状态
     var isAnySpeaking: Bool { get }
     var isSpeechPreparing: Bool { get }

@@ -15,7 +15,7 @@ struct ExportSourceView: View {
     @State private var exportFileURL: URL?
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 // 信息栏
                 HStack {
@@ -34,7 +34,7 @@ struct ExportSourceView: View {
                 // 选项
                 Toggle("格式化输出", isOn: $prettyPrint)
                     .padding()
-                    .onChange(of: prettyPrint) { _, _ in
+                    .lfOnChange(of: prettyPrint) { _, _ in
                         Task { await generateExport() }
                     }
                 
@@ -90,7 +90,7 @@ struct ExportSourceView: View {
             .navigationTitle("导出配置文件")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("关闭") { dismiss() }
                 }
             }

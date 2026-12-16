@@ -1,58 +1,59 @@
 import SwiftUI
-import Observation
+import Combine
 
 // MARK: - 搜索 ViewModel（纯 UI 状态壳，多源并发与 4 级排序 100% 复用上游 Legado `SearchModel.kt`）
 
 @MainActor
-@Observable
-class SearchViewModel {
+class SearchViewModel: ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
 
     // MARK: - UI 状态
-    var searchText: String = ""
-    var searchResults: [SearchResultBook] = []
-    var filteredResults: [SearchResultBook] = []
-    var isSearching: Bool = false
-    var searchedCount: Int = 0
-    var totalCount: Int = 0
-    var searchProgress: String = ""
-    var searchHistory: [String] = []
-    var failedSourceCount: Int = 0
+    @Published var searchText: String = ""
+    @Published var searchResults: [SearchResultBook] = []
+    @Published var filteredResults: [SearchResultBook] = []
+    @Published var isSearching: Bool = false
+    @Published var searchedCount: Int = 0
+    @Published var totalCount: Int = 0
+    @Published var searchProgress: String = ""
+    @Published var searchHistory: [String] = []
+    @Published var failedSourceCount: Int = 0
 
     // 分组与精确搜索
-    var selectedGroups: Set<String> = []
-    var showGroupPicker: Bool = false
-    var exactSearch: Bool = false
-    var cachedGroups: [String] = []
-    var cachedGroupedSources: [String: [BookSource]] = [:]
+    @Published var selectedGroups: Set<String> = []
+    @Published var showGroupPicker: Bool = false
+    @Published var exactSearch: Bool = false
+    @Published var cachedGroups: [String] = []
+    @Published var cachedGroupedSources: [String: [BookSource]] = [:]
 
     // 单源搜索
-    var singleSource: BookSource?
-    var showSourcePicker: Bool = false
+    @Published var singleSource: BookSource?
+    @Published var showSourcePicker: Bool = false
 
     // 结果展示
-    var aggregateResults: Bool = true
+    @Published var aggregateResults: Bool = true
 
     // 本地展示窗口分页（纯内存切片，不触发网络）
-    var displayLimit: Int = 50
+    @Published var displayLimit: Int = 50
     let pageSize = 50
 
     // 远端搜索翻页（100% 驱动上游 SearchModel.searchPage）
-    var hasMorePages: Bool = false
-    var searchPage: Int = 1
-    var isManualStopSearch: Bool = false
+    @Published var hasMorePages: Bool = false
+    @Published var searchPage: Int = 1
+    @Published var isManualStopSearch: Bool = false
 
-    @ObservationIgnored private var lastAutoLoadedPage: Int = 0
-    @ObservationIgnored private var lastSearchKeyword: String = ""
-    @ObservationIgnored private var activeSessionId: String?
-    @ObservationIgnored private var searchTask: Task<Void, Never>?
-    @ObservationIgnored private var searchId: UInt64 = 0
-    @ObservationIgnored private var hasInitialized = false
-    @ObservationIgnored private var lastBuiltSourceCount: Int = 0
-    @ObservationIgnored private var rebuildGroupsTask: Task<Void, Never>?
-    @ObservationIgnored private var booksByKey: [String: SearchResultBook] = [:]
-    @ObservationIgnored private var rankedKeys: [String] = []
-    @ObservationIgnored private var resultsRevision: UInt64 = 0
-    @ObservationIgnored private var searchCoalescer: MainActorCoalescer<CoalescedSearchFrame>?
+    private var lastAutoLoadedPage: Int = 0
+    private var lastSearchKeyword: String = ""
+    private var activeSessionId: String?
+    private var searchTask: Task<Void, Never>?
+    private var searchId: UInt64 = 0
+    private var hasInitialized = false
+    private var lastBuiltSourceCount: Int = 0
+    private var rebuildGroupsTask: Task<Void, Never>?
+    private var booksByKey: [String: SearchResultBook] = [:]
+    private var rankedKeys: [String] = []
+    private var resultsRevision: UInt64 = 0
+    private var searchCoalescer: MainActorCoalescer<CoalescedSearchFrame>?
     private let searchHistoryKey = "SearchHistory"
     private let maxHistoryCount = 15
 
@@ -114,6 +115,11 @@ class SearchViewModel {
             apply: { [weak self] frame in
                 self?.applyCoalescedFrame(frame)
             }
+        )
+
+        childObservations = forwardObservableChanges(
+            from: [sourceService.objectWillChange, bookService.objectWillChange, settings.objectWillChange],
+            to: objectWillChange
         )
     }
 

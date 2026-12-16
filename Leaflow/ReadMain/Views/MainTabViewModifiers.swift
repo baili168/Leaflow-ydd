@@ -2,10 +2,10 @@ import SwiftUI
 
 @MainActor
 private struct MainTabChromeModifier: ViewModifier {
-    let tabSelection: TabSelection
-    let themeManager: AppThemeManager
+    @ObservedObject var tabSelection: TabSelection
+    @ObservedObject var themeManager: AppThemeManager
     let themeColorScheme: ColorScheme
-    let settings: ReadingSettings
+    @ObservedObject var settings: ReadingSettings
     let tabAppearanceSignature: String
 
     @State private var globalLoginSource: BookSource?
@@ -14,7 +14,7 @@ private struct MainTabChromeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(tabSelection)
+            .environmentObject(tabSelection)
             .tint(themeManager.accentColor(for: themeColorScheme))
             .font(themeManager.defaultFont)
             .appThemeText(.primary)
@@ -26,7 +26,7 @@ private struct MainTabChromeModifier: ViewModifier {
                 tabAppearanceSignature: tabAppearanceSignature,
                 syncUIKitAppearance: syncUIKitAppearance
             ))
-            .onChange(of: settings.showStatisticsTab) { _, showStatisticsTab in
+            .lfOnChange(of: settings.showStatisticsTab) { _, showStatisticsTab in
                 handleStatisticsVisibilityChange(showStatisticsTab)
             }
             .onReceive(NotificationCenter.default.publisher(for: JSOpenBridge.notificationName)) { notification in
@@ -34,7 +34,7 @@ private struct MainTabChromeModifier: ViewModifier {
             }
             .sourceLogin(source: $globalLoginSource)
             .sheet(item: $globalBookDetail) { book in
-                NavigationStack {
+                LFNavigationStack {
                     BookDetailView(book: book) { targetBook in
                         globalBookDetail = nil
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
@@ -120,17 +120,17 @@ private struct MainTabMiniPlayerModifier: ViewModifier {
 
 @MainActor
 private struct MainTabThemeLifecycleModifier: ViewModifier {
-    let themeManager: AppThemeManager
+    @ObservedObject var themeManager: AppThemeManager
     let tabAppearanceSignature: String
     let syncUIKitAppearance: () -> Void
 
     func body(content: Content) -> some View {
         content
             .onAppear(perform: syncUIKitAppearance)
-            .onChange(of: tabAppearanceSignature) {
+            .lfOnChange(of: tabAppearanceSignature) {
                 applyUIKitAppearance()
             }
-            .onChange(of: themeManager.preferredColorSchemeOverride) {
+            .lfOnChange(of: themeManager.preferredColorSchemeOverride) {
                 refreshUIKitAppearanceIfNeeded()
             }
     }

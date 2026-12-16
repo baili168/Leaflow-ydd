@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// 在 MainTabView 层通过 `.globalToastOverlay()` 一次挂载即可。
 struct GlobalToastOverlay: View {
-    @Environment(AppErrorPresenter.self) private var presenter
+    @EnvironmentObject private var presenter: AppErrorPresenter
     
     var body: some View {
         ZStack(alignment: .top) {
@@ -24,7 +24,7 @@ struct GlobalToastOverlay: View {
                     .id(item.id) // 让 SwiftUI 区分不同 toast
             }
         }
-        .animation(.spring(duration: 0.35, bounce: 0.2), value: presenter.current)
+        .animation(.lfSpring(duration: 0.35, bounce: 0.2), value: presenter.current)
     }
     
     @ViewBuilder

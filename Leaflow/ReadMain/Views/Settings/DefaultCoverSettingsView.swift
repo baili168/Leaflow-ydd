@@ -3,10 +3,12 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 struct DefaultCoverSettingsView: View {
-    var themeManager: AppThemeManager { AppThemeManager.shared }
+    @ObservedObject private var observedReadingSettings = ReadingSettings.shared
+
+    @ObservedObject var themeManager = AppThemeManager.shared
     @State private var editingTheme: AppTheme?
-    @State private var pickerItems: [PhotosPickerItem] = []
-    @State private var darkPickerItems: [PhotosPickerItem] = []
+    @State private var pickerItems: [LFPhotosPickerItem] = []
+    @State private var darkPickerItems: [LFPhotosPickerItem] = []
     @State private var showingCoverPhotoPicker = false
     @State private var showingCoverFileImporter = false
     @State private var coverFileImportIsDark = false
@@ -22,7 +24,7 @@ struct DefaultCoverSettingsView: View {
             .navigationTitle("默认封面")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { editingTheme = themeManager.currentTheme }
-            .onChange(of: themeManager.currentThemeId) {
+            .lfOnChange(of: themeManager.currentThemeId) {
                 editingTheme = themeManager.currentTheme
             }
             .copiedFileImporter(
@@ -32,7 +34,7 @@ struct DefaultCoverSettingsView: View {
             ) { result in
                 handleCoverFileImport(result, isDark: coverFileImportIsDark)
             }
-            .photosPicker(
+            .lfPhotosPicker(
                 isPresented: $showingCoverPhotoPicker,
                 selection: coverPhotoPickerBinding,
                 matching: .images
@@ -62,7 +64,7 @@ struct DefaultCoverSettingsView: View {
         .settingsCardListStyle()
     }
 
-    private var coverPhotoPickerBinding: Binding<[PhotosPickerItem]> {
+    private var coverPhotoPickerBinding: Binding<[LFPhotosPickerItem]> {
         Binding(
             get: { coverFileImportIsDark ? darkPickerItems : pickerItems },
             set: { items in

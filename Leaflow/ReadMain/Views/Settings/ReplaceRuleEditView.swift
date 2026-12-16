@@ -18,7 +18,7 @@ struct ReplaceRuleEditView: View {
     let mode: Mode
     
     @Environment(\.dismiss) private var dismiss
-    private var replaceService: ReplaceRuleService { ReplaceRuleService.shared }
+    @ObservedObject private var replaceService = ReplaceRuleService.shared
     
     // 表单字段
     @State private var name: String = ""
@@ -41,7 +41,7 @@ struct ReplaceRuleEditView: View {
     @State private var validationError: String? = nil
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 // MARK: - 基本信息
                 Section {
@@ -60,11 +60,11 @@ struct ReplaceRuleEditView: View {
                         Text("匹配内容")
                             .font(.caption)
                             .appThemeText(.secondary)
-                        TextField(isRegex ? "输入正则表达式..." : "输入要匹配的文本...", text: $pattern, axis: .vertical)
+                        LFTextField(isRegex ? "输入正则表达式..." : "输入要匹配的文本...", text: $pattern, axis: .vertical)
                             .font(.system(.body, design: .monospaced))
-                            .lineLimit(1...6)
+                            .lfLineLimit(1...6)
                             .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .disableAutocorrection(true)
                     }
                     .padding(.vertical, 4)
                     
@@ -72,11 +72,11 @@ struct ReplaceRuleEditView: View {
                         Text("替换为")
                             .font(.caption)
                             .appThemeText(.secondary)
-                        TextField("留空表示删除匹配内容", text: $replacement, axis: .vertical)
+                        LFTextField("留空表示删除匹配内容", text: $replacement, axis: .vertical)
                             .font(.system(.body, design: .monospaced))
-                            .lineLimit(1...4)
+                            .lfLineLimit(1...4)
                             .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .disableAutocorrection(true)
                     }
                     .padding(.vertical, 4)
                 } header: {
@@ -95,11 +95,11 @@ struct ReplaceRuleEditView: View {
                         Text("适用书名")
                             .font(.caption)
                             .appThemeText(.secondary)
-                        TextField("留空表示全局生效", text: $scope, axis: .vertical)
+                        LFTextField("留空表示全局生效", text: $scope, axis: .vertical)
                             .font(.system(.body, design: .monospaced))
-                            .lineLimit(1...3)
+                            .lfLineLimit(1...3)
                             .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .disableAutocorrection(true)
                     }
                     .padding(.vertical, 4)
                     
@@ -208,12 +208,12 @@ struct ReplaceRuleEditView: View {
             .navigationTitle(isAdding ? "添加规则" : "编辑规则")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("保存") { save() }
-                        .bold()
+                        .font(.body.weight(.bold))
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty ||
                                   pattern.trimmingCharacters(in: .whitespaces).isEmpty)
                 }

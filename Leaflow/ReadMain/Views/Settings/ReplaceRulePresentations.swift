@@ -1,7 +1,7 @@
 import SwiftUI
 
 private struct ReplaceRulePresentationsModifier: ViewModifier {
-    let replaceService: ReplaceRuleService
+    @ObservedObject var replaceService: ReplaceRuleService
     let groupedRules: [ReplaceRuleGroup]
     @Binding var showAddSheet: Bool
     @Binding var editingRule: ReplaceRule?
@@ -14,7 +14,7 @@ private struct ReplaceRulePresentationsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     toolbarMenu
                 }
             }
@@ -35,23 +35,18 @@ private struct ReplaceRulePresentationsModifier: ViewModifier {
             } message: {
                 Text("将删除所有替换净化规则，此操作不可撤销。")
             }
-            .alert("重命名分组", isPresented: Binding(
+            .settingsTextInputAlert("重命名分组", isPresented: Binding(
                 get: { renameGroupName != nil },
                 set: { if !$0 { renameGroupName = nil } }
-            )) {
-                TextField("新分组名称", text: $renameGroupNewName)
-                Button("取消", role: .cancel) { renameGroupName = nil }
-                Button("确定") {
-                    if let oldName = renameGroupName {
+            ), text: $renameGroupNewName, placeholder: "新分组名称",
+                confirmTitle: "确定", message: renameGroupName.map { "将「\($0)」重命名为：" },
+                onConfirm: { [oldName = renameGroupName] in
+                    if let oldName {
                         replaceService.renameGroup(oldName, to: renameGroupNewName)
                     }
                     renameGroupName = nil
-                }
-            } message: {
-                if let name = renameGroupName {
-                    Text("将「\(name)」重命名为：")
-                }
-            }
+                }, onCancel: { renameGroupName = nil }
+            )
             .alert("删除分组", isPresented: Binding(
                 get: { deleteGroupName != nil },
                 set: { if !$0 { deleteGroupName = nil } }

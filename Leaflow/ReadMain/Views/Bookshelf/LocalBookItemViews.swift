@@ -9,8 +9,8 @@ struct LocalBookGridItem: View {
     var isEditing: Bool = false
     var onTap: (() -> Void)? = nil
     var onOpenReader: (() -> Void)? = nil
-    @Environment(LocalBookService.self) private var localBookService
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var localBookService: LocalBookService
+    @EnvironmentObject private var bookService: BookService
     @State private var showActionSheet = false
 
     var body: some View {
@@ -88,8 +88,8 @@ struct LocalBookGridItem: View {
             LocalBookActionSheetView(book: book) {
                 onOpenReader?()
             }
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.hidden)
+            .lfPresentationDetents([.medium])
+            .lfPresentationDragIndicator(.hidden)
         }
     }
 }
@@ -106,8 +106,8 @@ struct LocalBookCardItem: View {
     var showsTags: Bool = true
     var onTap: (() -> Void)? = nil
     var onOpenReader: (() -> Void)? = nil
-    @Environment(LocalBookService.self) private var localBookService
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var localBookService: LocalBookService
+    @EnvironmentObject private var bookService: BookService
     @State private var showActionSheet = false
     @State private var cachedLatestChapter: String?
 
@@ -134,8 +134,8 @@ struct LocalBookCardItem: View {
                 LocalBookActionSheetView(book: book) {
                     onOpenReader?()
                 }
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.hidden)
+                .lfPresentationDetents([.medium])
+                .lfPresentationDragIndicator(.hidden)
             }
             .task(id: book.id) {
                 cachedLatestChapter = await localBookService.loadChaptersAsync(for: book.id)?.last?.title

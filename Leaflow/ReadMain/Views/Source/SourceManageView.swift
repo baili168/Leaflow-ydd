@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 // MARK: - 配置管理视图
 struct SourceManageView: View {
-    @Environment(SourceService.self) private var sourceService
+    @EnvironmentObject private var sourceService: SourceService
     
     @State private var searchText = ""
     @State private var selectedSources: Set<String> = []
@@ -32,7 +32,7 @@ struct SourceManageView: View {
     @State private var showFileImporter = false
     
     // 全局提示
-    @Environment(AppErrorPresenter.self) private var presenter
+    @EnvironmentObject private var presenter: AppErrorPresenter
 
     // 配置导入状态（用于避免重复导入并展示过程提示）
     @State private var isImportingSources = false
@@ -232,7 +232,7 @@ struct SourceManageView: View {
             ExportSourceView(sources: sourcesToExport ?? getSourcesForExport())
         case .urlImport:
             URLImportView { dataVersion += 1 }
-                .presentationDetents([.medium])
+                .lfPresentationDetents([.medium])
         case .batchTest:
             SourceCheckView(sources: getSourcesForBatchTest())
         case .viewDetail(let source):
@@ -310,7 +310,7 @@ struct SourceManageView: View {
                 Image(systemName: "book.closed.fill")
                     .foregroundColor(.blue)
                 Text("\(totalSourceCount)")
-                    .fontWeight(.medium)
+                    .lfFontWeight(.medium)
             }
             .font(.themed(.caption))
             
@@ -409,7 +409,7 @@ struct SourceManageView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else if cachedSources.isEmpty {
-            ContentUnavailableView {
+            LFContentUnavailableView {
                 Label("没有配置", systemImage: "book.closed")
             } description: {
                 Text(searchText.isEmpty ? "点击右上角 + 导入配置文件" : "没有找到匹配的配置")
@@ -615,7 +615,7 @@ struct SourceManageView: View {
     // MARK: - 工具栏
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .navigationBarLeading) {
             if isSelecting {
                 Button("取消") {
                     withAnimation {
@@ -634,7 +634,7 @@ struct SourceManageView: View {
             }
         }
         
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .navigationBarTrailing) {
             if isSelecting {
                 // 选择模式：显示选中数量
                 Text("\(selectedSources.count)项")
@@ -1050,6 +1050,6 @@ struct SourceManageView: View {
 
 #Preview {
     SourceManageView()
-        .environment(SourceService.shared)
-        .environment(AppErrorPresenter.shared)
+        .environmentObject(SourceService.shared)
+        .environmentObject(AppErrorPresenter.shared)
 }

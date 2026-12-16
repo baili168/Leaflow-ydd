@@ -3,7 +3,7 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 struct CardBackgroundSettingsView: View {
-    var themeManager: AppThemeManager { AppThemeManager.shared }
+    @ObservedObject var themeManager = AppThemeManager.shared
     @Binding var editingTheme: AppTheme?
 
     @State private var selectedTarget: CardBackgroundImageTarget = .light
@@ -11,7 +11,7 @@ struct CardBackgroundSettingsView: View {
     @State private var hasDeferredChanges = false
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
-    @State private var photoItem: PhotosPickerItem?
+    @State private var photoItem: LFPhotosPickerItem?
     @State private var importErrorMessage: String?
     @State private var showingImportError = false
 
@@ -23,12 +23,12 @@ struct CardBackgroundSettingsView: View {
             ) { result in
                 handleImageFileImport(result)
             }
-            .photosPicker(
+            .lfPhotosPicker(
                 isPresented: $showingPhotoPicker,
                 selection: $photoItem,
                 matching: .images
             )
-            .onChange(of: photoItem) {
+            .lfOnChange(of: photoItem) {
                 loadPhoto()
             }
             .alert("导入失败", isPresented: $showingImportError) {
@@ -368,7 +368,7 @@ struct CardBackgroundSettingsView: View {
                 }
             } icon: {
                 Image(systemName: "photo")
-                    .foregroundStyle(.tint)
+                    .foregroundColor(.accentColor)
             }
         }
 

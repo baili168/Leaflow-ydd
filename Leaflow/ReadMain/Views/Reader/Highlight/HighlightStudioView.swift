@@ -21,7 +21,7 @@ struct HighlightStudioView: View {
         var id: Self { self }
     }
 
-    @State private var settings = ReadingSettings.shared
+    @StateObject private var settings = ReadingSettings.shared
     @State private var route: Route?
     @State private var previewErrors: [ReaderContentPreviewError] = []
     @State private var showingImporter = false
@@ -58,7 +58,7 @@ struct HighlightStudioView: View {
         .navigationTitle("高亮样式")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
                     Button {
                         showingImporter = true
@@ -80,7 +80,7 @@ struct HighlightStudioView: View {
                 }
             }
         }
-        .navigationDestination(item: $route) { route in
+        .lfNavigationDestination(item: $route) { route in
             switch route {
             case .styles: HighlightStyleListView()
             case .rules: HighlightRuleListView()
@@ -153,7 +153,7 @@ struct HighlightStudioView: View {
 // MARK: - 二级页：样式列表
 
 struct HighlightStyleListView: View {
-    @State private var settings = ReadingSettings.shared
+    @StateObject private var settings = ReadingSettings.shared
     @State private var editing: EditorTarget?
     @State private var fileError: String?
 
@@ -171,7 +171,7 @@ struct HighlightStyleListView: View {
         .settingsCardListStyle()
         .navigationTitle("样式")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $editing) { target in
+        .lfNavigationDestination(item: $editing) { target in
             HighlightStyleEditorView(styleID: target.id)
         }
         .alert("导出失败", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
@@ -237,7 +237,7 @@ struct HighlightStyleListView: View {
 // MARK: - 二级页：规则列表
 
 struct HighlightRuleListView: View {
-    @State private var settings = ReadingSettings.shared
+    @StateObject private var settings = ReadingSettings.shared
     @State private var editing: EditorTarget?
 
     private var library: HighlightLibrary { settings.highlightLibrary }
@@ -254,7 +254,7 @@ struct HighlightRuleListView: View {
         .settingsCardListStyle()
         .navigationTitle("规则")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $editing) { target in
+        .lfNavigationDestination(item: $editing) { target in
             HighlightRuleEditorView(ruleID: target.id)
         }
     }

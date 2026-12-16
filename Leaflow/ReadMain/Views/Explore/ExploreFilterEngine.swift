@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 
 // MARK: - 发现页共享 UI 宿主（筛选器 + 动作转发 + 弹窗/浏览器/路由协调）
 //
@@ -53,34 +53,33 @@ nonisolated func _splitExploreCategories(_ allCategories: [ExploreCategory]) -> 
 }
 
 @MainActor
-@Observable
-final class ExploreFilterEngine {
+final class ExploreFilterEngine: ObservableObject {
     let source: BookSource
 
     // MARK: - 筛选器与控件展示态（只读镜像 JVM infoMap）
-    var filterSelections: [String: String] = [:]
-    var selectFilters: [ExploreCategory] = []
-    var actionControls: [ExploreCategory] = []
-    var pendingTextAction: ExploreCategory?
-    var pendingTextActionValue = ""
+    @Published var filterSelections: [String: String] = [:]
+    @Published var selectFilters: [ExploreCategory] = []
+    @Published var actionControls: [ExploreCategory] = []
+    @Published var pendingTextAction: ExploreCategory?
+    @Published var pendingTextActionValue = ""
 
     // MARK: - 共享页面弹窗与路由态（列表页与 Feed 页共用，避免双份复制）
-    var readingBook: Book?
-    var selectedBook: ExploreSelectedBook?
-    var showFilterSheet = false
-    var showExploreSettings = false
-    var loginSource: BookSource?
-    var currentBrowserRequest: JSBrowserRequest?
-    var openedExploreRoute: ExploreOpenRoute?
-    var openedSearchRoute: ExploreSearchRoute?
+    @Published var readingBook: Book?
+    @Published var selectedBook: ExploreSelectedBook?
+    @Published var showFilterSheet = false
+    @Published var showExploreSettings = false
+    @Published var loginSource: BookSource?
+    @Published var currentBrowserRequest: JSBrowserRequest?
+    @Published var openedExploreRoute: ExploreOpenRoute?
+    @Published var openedSearchRoute: ExploreSearchRoute?
 
-    @ObservationIgnored private var pendingReadBook: Book?
-    @ObservationIgnored private var lastBrowserRequest: JSBrowserRequest?
-    @ObservationIgnored private var pendingBrowserRequestAfterFilterSheet: JSBrowserRequest?
+    private var pendingReadBook: Book?
+    private var lastBrowserRequest: JSBrowserRequest?
+    private var pendingBrowserRequestAfterFilterSheet: JSBrowserRequest?
 
-    @ObservationIgnored var requestRefresh: ((_ isControlRefresh: Bool) -> Void)?
-    @ObservationIgnored var onInfoMapUpdated: (() -> Void)?
-    @ObservationIgnored var selectListCategory: ((ExploreCategory) -> Void)?
+    var requestRefresh: ((_ isControlRefresh: Bool) -> Void)?
+    var onInfoMapUpdated: (() -> Void)?
+    var selectListCategory: ((ExploreCategory) -> Void)?
 
     init(source: BookSource) {
         self.source = source
@@ -205,8 +204,8 @@ final class ExploreFilterEngine {
         runAction(title: control.title, url: control.url, shouldRefreshKinds: false, logTag: "exploreUrlAction")
     }
 
-    private var actionTask: Task<Void, Never>?
-    private var actionGeneration: UInt64 = 0
+    @Published private var actionTask: Task<Void, Never>?
+    @Published private var actionGeneration: UInt64 = 0
 
     func cancelPendingActions() {
         actionGeneration &+= 1

@@ -16,7 +16,7 @@ struct ReplaceRuleCreationSheet: View {
     }
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Form {
                 Section("原文") {
                     TextField("匹配文本", text: $pattern)

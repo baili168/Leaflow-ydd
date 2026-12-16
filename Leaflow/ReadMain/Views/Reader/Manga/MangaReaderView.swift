@@ -2,7 +2,9 @@ import SwiftUI
 
 /// 漫画阅读器主界面
 struct MangaReaderView: View {
-    @State private var vm: MangaReaderViewModel
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
+    @StateObject private var vm: MangaReaderViewModel
 
     @State private var showMenu = false
     @State private var showChapterList = false
@@ -20,7 +22,7 @@ struct MangaReaderView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     init(book: Book) {
-        _vm = State(initialValue: MangaReaderViewModel(book: book))
+        _vm = StateObject(wrappedValue: MangaReaderViewModel(book: book))
     }
 
     var body: some View {
@@ -502,6 +504,8 @@ struct MangaReaderView: View {
 
 @MainActor
 private struct MangaReaderSystemChromeModifier: ViewModifier {
+    @ObservedObject private var observedReadingSettings = ReadingSettings.shared
+
     @Binding var showMenu: Bool
 
     func body(content: Content) -> some View {
@@ -520,8 +524,9 @@ private struct MangaReaderSystemChromeModifier: ViewModifier {
 
 @MainActor
 private struct MangaReaderLoadLifecycleModifier: ViewModifier {
-    let vm: MangaReaderViewModel
-    @Binding var showMenu: Bool
+    @ObservedObject var vm: MangaReaderViewModel
+    @Binding
+    var showMenu: Bool
     @Binding var sliderValue: Double
     let resetMenuOverlayTransientState: () -> Void
 
@@ -529,10 +534,10 @@ private struct MangaReaderLoadLifecycleModifier: ViewModifier {
         content
             .task { await vm.initialLoad() }
             .onAppear(perform: beginReadingSession)
-            .onChange(of: vm.currentPageIndex) { oldIndex, newIndex in
+            .lfOnChange(of: vm.currentPageIndex) { oldIndex, newIndex in
                 updatePageIndex(oldIndex, newIndex)
             }
-            .onChange(of: showMenu) { wasOpen, isOpen in
+            .lfOnChange(of: showMenu) { wasOpen, isOpen in
                 handleMenuChange(wasOpen, isOpen)
             }
     }
@@ -559,8 +564,9 @@ private struct MangaReaderLoadLifecycleModifier: ViewModifier {
 
 @MainActor
 private struct MangaReaderPresentationsModifier: ViewModifier {
-    let vm: MangaReaderViewModel
-    @Binding var showChapterList: Bool
+    @ObservedObject var vm: MangaReaderViewModel
+    @Binding
+    var showChapterList: Bool
     @Binding var showChangeSource: Bool
     @Binding var showBookDetail: Bool
     @Binding var showAddToBookshelfAlert: Bool
@@ -599,8 +605,7 @@ private struct MangaReaderPresentationsModifier: ViewModifier {
 
 @MainActor
 private struct MangaReaderAppLifecycleModifier: ViewModifier {
-    let vm: MangaReaderViewModel
-
+    @ObservedObject var vm: MangaReaderViewModel
     func body(content: Content) -> some View {
         content
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
@@ -620,8 +625,7 @@ private struct MangaReaderAppLifecycleModifier: ViewModifier {
 
 @MainActor
 private struct MangaChapterListSheet: View {
-    let vm: MangaReaderViewModel
-
+    @ObservedObject var vm: MangaReaderViewModel
     var body: some View {
         ReaderChapterListView(
             chapters: vm.chapters,
@@ -642,8 +646,7 @@ private struct MangaChapterListSheet: View {
 
 @MainActor
 private struct MangaChangeSourceSheet: View {
-    let vm: MangaReaderViewModel
-
+    @ObservedObject var vm: MangaReaderViewModel
     var body: some View {
         ChangeSourceView(book: vm.book, onSourceChanged: applySourceChange, cache: vm.changeSourceCache)
             .appAppearanceColorScheme()
@@ -656,8 +659,9 @@ private struct MangaChangeSourceSheet: View {
 
 @MainActor
 private struct MangaBookDetailSheet: View {
-    let vm: MangaReaderViewModel
-    @Binding var showBookDetail: Bool
+    @ObservedObject var vm: MangaReaderViewModel
+    @Binding
+    var showBookDetail: Bool
 
     var body: some View {
         BookDetailView(

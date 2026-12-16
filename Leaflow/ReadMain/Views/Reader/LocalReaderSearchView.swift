@@ -8,7 +8,7 @@ struct LocalFullTextSearchView: View {
     let chapters: [LocalChapter]
     let loadedChapterIndices: [Int]
     let chapterContentProvider: (Int) -> String?
-    let localBookService: LocalBookService
+    @ObservedObject var localBookService: LocalBookService
     let book: LocalBook
     let onSelect: (Int) -> Void
     
@@ -29,7 +29,7 @@ struct LocalFullTextSearchView: View {
     }
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 if isLoadingAll {
                     VStack(spacing: 12) {
@@ -43,13 +43,13 @@ struct LocalFullTextSearchView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if allContents.isEmpty {
-                    ContentUnavailableView(
+                    LFContentUnavailableView(
                         "暂无内容",
                         systemImage: "doc.text.magnifyingglass",
                         description: Text("无法加载章节内容")
                     )
                 } else if searchText.isEmpty {
-                    ContentUnavailableView(
+                    LFContentUnavailableView(
                         "全本搜索",
                         systemImage: "magnifyingglass",
                         description: Text("已加载全部 \(allContents.count) 个章节，输入关键词搜索")
@@ -58,7 +58,7 @@ struct LocalFullTextSearchView: View {
                     ProgressView("搜索中...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if searchResults.isEmpty {
-                    ContentUnavailableView.search(text: searchText)
+                    LFContentUnavailableView.search(text: searchText)
                 } else {
                     List(searchResults) { result in
                         Button(action: {
@@ -86,14 +86,14 @@ struct LocalFullTextSearchView: View {
             .navigationTitle("全文搜索")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "搜索内容...")
-            .onChange(of: searchText) { _, newValue in
+            .lfOnChange(of: searchText) { _, newValue in
                 performSearch(keyword: newValue)
             }
             .onDisappear {
                 searchTask?.cancel()
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { dismiss() }
                 }
             }

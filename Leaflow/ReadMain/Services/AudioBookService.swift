@@ -1,6 +1,6 @@
 import Foundation
 @preconcurrency import AVFoundation
-import Observation
+import Combine
 import MediaPlayer
 import UIKit
 
@@ -14,21 +14,20 @@ enum SleepTimerMode: Equatable {
 /// 听书播放服务
 /// 基于 AVPlayer 实现远程音频 URL 流式播放，支持后台播放、锁屏控制、倍速、睡眠定时
 @MainActor
-@Observable
-class AudioBookService: NSObject {
+class AudioBookService: NSObject, ObservableObject {
 
     static let shared = AudioBookService()
 
     // MARK: - Playback State
 
-    var isPlaying = false
-    var isPaused = false
-    var currentTime: TimeInterval = 0
-    var duration: TimeInterval = 0
-    var bufferedTime: TimeInterval = 0
+    @Published var isPlaying = false
+    @Published var isPaused = false
+    @Published var currentTime: TimeInterval = 0
+    @Published var duration: TimeInterval = 0
+    @Published var bufferedTime: TimeInterval = 0
 
     /// 播放速度（0.5 ~ 3.0）
-    var playbackSpeed: Float = 1.0 {
+    @Published var playbackSpeed: Float = 1.0 {
         didSet {
             player?.rate = isPlaying && !isPaused ? playbackSpeed : 0
             UserDefaults.standard.set(playbackSpeed, forKey: speedKey)
@@ -37,49 +36,49 @@ class AudioBookService: NSObject {
     }
 
     /// 是否正在加载音频
-    var isLoading = false
+    @Published var isLoading = false
 
     // MARK: - Sleep Timer
 
-    var sleepTimerMode: SleepTimerMode = .off {
+    @Published var sleepTimerMode: SleepTimerMode = .off {
         didSet { configureSleepTimer() }
     }
-    var sleepTimerRemaining: TimeInterval = 0
+    @Published var sleepTimerRemaining: TimeInterval = 0
 
     // MARK: - Callbacks
 
-    var onTrackFinished: (() -> Void)?
-    var onNextChapter: (() -> Void)?
-    var onPreviousChapter: (() -> Void)?
-    var onError: ((String) -> Void)?
+    @Published var onTrackFinished: (() -> Void)?
+    @Published var onNextChapter: (() -> Void)?
+    @Published var onPreviousChapter: (() -> Void)?
+    @Published var onError: ((String) -> Void)?
 
     // MARK: - Private
 
-    private var player: AVPlayer?
-    @ObservationIgnored private var timeObserver: Any?
-    @ObservationIgnored private var itemObserver: NSKeyValueObservation?
-    @ObservationIgnored private var statusObserver: NSKeyValueObservation?
-    @ObservationIgnored private var durationObserver: NSKeyValueObservation?
-    @ObservationIgnored private var sleepTimer: Timer?
-    @ObservationIgnored private var didPlayToEndObserver: NSObjectProtocol?
-    @ObservationIgnored private let audioCoordinator: any AppAudioPlaybackCoordinating
-    @ObservationIgnored private var audioLease: AppAudioPlaybackLease?
-    @ObservationIgnored private let audioClientID = UUID()
-    @ObservationIgnored private var playTask: Task<Void, Never>?
-    @ObservationIgnored private var resumeTask: Task<Void, Never>?
-    @ObservationIgnored private var artworkTask: Task<Void, Never>?
-    @ObservationIgnored private var playbackGeneration = 0
+    @Published private var player: AVPlayer?
+    private var timeObserver: Any?
+    private var itemObserver: NSKeyValueObservation?
+    private var statusObserver: NSKeyValueObservation?
+    private var durationObserver: NSKeyValueObservation?
+    private var sleepTimer: Timer?
+    private var didPlayToEndObserver: NSObjectProtocol?
+    private let audioCoordinator: any AppAudioPlaybackCoordinating
+    private var audioLease: AppAudioPlaybackLease?
+    private let audioClientID = UUID()
+    private var playTask: Task<Void, Never>?
+    private var resumeTask: Task<Void, Never>?
+    private var artworkTask: Task<Void, Never>?
+    private var playbackGeneration = 0
 
     /// 是否因音频中断而暂停（来电、其他 app 播放等）
-    private var wasInterrupted = false
+    @Published private var wasInterrupted = false
 
     // Now Playing (公开供 mini player 使用)
-    private(set) var currentBookName: String = ""
-    private(set) var currentChapterName: String = ""
-    private(set) var currentCoverUrl: String?
+    @Published private(set) var currentBookName: String = ""
+    @Published private(set) var currentChapterName: String = ""
+    @Published private(set) var currentCoverUrl: String?
     /// 当前正在播放的书（用于 mini player 点击恢复全屏）
-    var currentBook: Book?
-    @ObservationIgnored private var cachedArtwork: MPMediaItemArtwork?
+    @Published var currentBook: Book?
+    private var cachedArtwork: MPMediaItemArtwork?
 
     private let speedKey = "AudioBookPlaybackSpeed"
 

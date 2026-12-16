@@ -1,15 +1,14 @@
 import Foundation
-import Observation
+import Combine
 
 @MainActor
-@Observable
-final class HttpTtsSourceRepository {
+final class HttpTtsSourceRepository: ObservableObject {
     static let shared = HttpTtsSourceRepository()
 
     private let database: AppDatabase
     private let runtimeStore: HttpTtsRuntimeStore
     private let audioCache: HttpTtsAudioCache
-    private(set) var sources: [HttpTts]
+    @Published private(set) var sources: [HttpTts]
 
     init(
         database: AppDatabase = .shared,

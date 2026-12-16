@@ -3,10 +3,10 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 struct SplashSettingsView: View {
-    var themeManager: AppThemeManager { AppThemeManager.shared }
+    @ObservedObject var themeManager = AppThemeManager.shared
     @State private var editingTheme: AppTheme?
-    @State private var pickerItems: [PhotosPickerItem] = []
-    @State private var darkPickerItems: [PhotosPickerItem] = []
+    @State private var pickerItems: [LFPhotosPickerItem] = []
+    @State private var darkPickerItems: [LFPhotosPickerItem] = []
     @State private var showingPhotoPicker = false
     @State private var showingFileImporter = false
     @State private var fileImportIsDark = false
@@ -24,7 +24,7 @@ struct SplashSettingsView: View {
             .navigationTitle("启动图")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { editingTheme = themeManager.currentTheme }
-            .onChange(of: themeManager.currentThemeId) {
+            .lfOnChange(of: themeManager.currentThemeId) {
                 editingTheme = themeManager.currentTheme
             }
             .copiedFileImporter(
@@ -34,7 +34,7 @@ struct SplashSettingsView: View {
             ) { result in
                 handleFileImport(result, isDark: fileImportIsDark)
             }
-            .photosPicker(
+            .lfPhotosPicker(
                 isPresented: $showingPhotoPicker,
                 selection: photoPickerBinding,
                 matching: .images
@@ -68,7 +68,7 @@ struct SplashSettingsView: View {
         .settingsCardListStyle()
     }
 
-    private var photoPickerBinding: Binding<[PhotosPickerItem]> {
+    private var photoPickerBinding: Binding<[LFPhotosPickerItem]> {
         Binding(
             get: { fileImportIsDark ? darkPickerItems : pickerItems },
             set: { items in

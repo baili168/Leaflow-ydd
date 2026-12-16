@@ -95,11 +95,13 @@ struct ExploreSearchRoute: Identifiable, Equatable {
 }
 
 struct ExploreSourceDetailView: View {
+    @ObservedObject private var observedReadingSettings = ReadingSettings.shared
+
     let source: BookSource
 
-    @Environment(SourceService.self) private var sourceService
+    @EnvironmentObject private var sourceService: SourceService
 
-    @State private var engine: ExploreFilterEngine
+    @StateObject private var engine: ExploreFilterEngine
     @State private var categoryGroups: [ExploreCategoryGroup] = []
     @State private var selectedCategory: ExploreCategory?
     @State private var books: [Book] = []
@@ -115,7 +117,7 @@ struct ExploreSourceDetailView: View {
 
     init(source: BookSource) {
         self.source = source
-        _engine = State(initialValue: ExploreFilterEngine(source: source))
+        _engine = StateObject(wrappedValue: ExploreFilterEngine(source: source))
     }
 
     var body: some View {
@@ -129,7 +131,7 @@ struct ExploreSourceDetailView: View {
             contentSection
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .lfScrollContentBackground(.hidden)
         .background { ColorMixedBackground(tabPage: .explore).ignoresSafeArea() }
         .refreshable { await refreshExplore() }
         .explorePageShell(
@@ -177,7 +179,7 @@ struct ExploreSourceDetailView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else if categoryGroups.isEmpty && engine.actionControls.isEmpty {
-            ContentUnavailableView {
+            LFContentUnavailableView {
                 Label("无法解析分类", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(parseError ?? "该配置的发现规则可能有误")
@@ -191,7 +193,7 @@ struct ExploreSourceDetailView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else if selectedCategory == nil {
-            ContentUnavailableView(
+            LFContentUnavailableView(
                 engine.actionControls.isEmpty ? "选择分类" : "使用上方操作",
                 systemImage: engine.actionControls.isEmpty ? "square.grid.2x2" : "slider.horizontal.3",
                 description: Text(engine.actionControls.isEmpty ? "请选择上方的分类开始浏览" : "这个书签页包含动态操作，可先使用上方的筛选和按钮")
@@ -208,7 +210,7 @@ struct ExploreSourceDetailView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else if let error = errorMessage, books.isEmpty {
-            ContentUnavailableView {
+            LFContentUnavailableView {
                 Label("加载失败", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(error)
@@ -221,7 +223,7 @@ struct ExploreSourceDetailView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else if books.isEmpty && !isLoading {
-            ContentUnavailableView("暂无内容", systemImage: "book.closed", description: Text("该分类下暂无书籍"))
+            LFContentUnavailableView("暂无内容", systemImage: "book.closed", description: Text("该分类下暂无书籍"))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
         } else {
@@ -521,7 +523,7 @@ struct ExploreOpenedBookListView: View {
     let exploreUrl: String
     let keyword: String?
 
-    @Environment(SourceService.self) private var sourceService
+    @EnvironmentObject private var sourceService: SourceService
     @Environment(\.dismiss) private var dismiss
 
     @State private var books: [Book] = []
@@ -539,7 +541,7 @@ struct ExploreOpenedBookListView: View {
     var body: some View {
         List { content }
             .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .lfScrollContentBackground(.hidden)
             .background { ColorMixedBackground(tabPage: .explore).ignoresSafeArea() }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -567,7 +569,7 @@ struct ExploreOpenedBookListView: View {
             .fullScreenCover(item: $readingBook) { book in
                 ReaderRouter(book: book).id(book.id)
             }
-            .onChange(of: selectedBook) { _, newValue in
+            .lfOnChange(of: selectedBook) { _, newValue in
                 if newValue == nil, let book = pendingReadBook {
                     pendingReadBook = nil
                     pendingReadTask?.cancel()
@@ -592,7 +594,7 @@ struct ExploreOpenedBookListView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else if let errorMessage, books.isEmpty {
-            ContentUnavailableView {
+            LFContentUnavailableView {
                 Label("加载失败", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(errorMessage)
@@ -603,7 +605,7 @@ struct ExploreOpenedBookListView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else if books.isEmpty {
-            ContentUnavailableView(
+            LFContentUnavailableView(
                 "暂无内容",
                 systemImage: "book.closed",
                 description: Text(keyword == nil ? "该分类下暂无书籍" : "没有搜索结果")
@@ -771,16 +773,20 @@ struct ExploreBookCard: View {
 }
 
 struct GlassSheetBackground: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     func body(content: Content) -> some View {
         if AppThemeManager.shared.disableGlassEffect {
-            content.presentationBackground { ColorMixedBackground(tabPage: .explore) }
+            content.lfPresentationBackground { ColorMixedBackground(tabPage: .explore) }
         } else {
-            content.presentationBackground { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: 20)) }
+            content.lfPresentationBackground { Color.clear.lfGlassEffect(interactive: false, in: .rect(cornerRadius: 20)) }
         }
     }
 }
 
 struct ExploreFilterSheetPanelModifier: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
@@ -790,12 +796,14 @@ struct ExploreFilterSheetPanelModifier: ViewModifier {
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
         } else {
-            content.glassEffect(.regular, in: .rect(cornerRadius: 24))
+            content.lfGlassEffect(interactive: false, in: .rect(cornerRadius: 24))
         }
     }
 }
 
 struct ExploreFilterSheetChipModifier: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     let isSelected: Bool
     let lightweight: Bool
 
@@ -806,7 +814,7 @@ struct ExploreFilterSheetChipModifier: ViewModifier {
             content
                 .background { if isSelected { Capsule().fill(Color.accentColor) } }
                 .clipShape(Capsule())
-                .glassEffect(isSelected ? .regular.tint(Color.accentColor) : .regular, in: .capsule)
+                .lfGlassEffect(interactive: false, tint: isSelected ? Color.accentColor : nil, in: .capsule)
         }
     }
 }

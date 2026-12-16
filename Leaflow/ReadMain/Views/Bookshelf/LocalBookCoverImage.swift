@@ -2,6 +2,8 @@ import SwiftUI
 
 /// 本地书籍封面图组件（按需异步加载，无封面时显示默认封面）
 struct LocalBookCoverImage: View {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     let bookId: String
     let title: String
     let author: String?
@@ -53,6 +55,8 @@ struct LocalBookCoverImage: View {
 
 /// 阅读器顶部菜单封面按钮（圆形，异步加载）
 struct LocalBookCoverMenuLabel: View {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     let bookId: String
 
     @State private var image: UIImage?

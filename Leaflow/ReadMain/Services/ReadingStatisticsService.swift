@@ -1,21 +1,20 @@
 import Foundation
-import Observation
+import Combine
 
 // MARK: - 阅读统计服务
 
 /// 持久化阅读统计数据（基于 `AppDatabase.reading_records` 原子增量 upsert，零全文件覆盖竞态）
 @MainActor
-@Observable
-class ReadingStatisticsService {
+class ReadingStatisticsService: ObservableObject {
     static let shared = ReadingStatisticsService()
 
     private let database: AppDatabase
 
     /// 所有阅读记录（按 bookFingerprint + date 唯一）
-    var records: [ReadingRecord] = []
+    @Published var records: [ReadingRecord] = []
 
     private let readySignal = AsyncReadySignal()
-    private(set) var isReady = false
+    @Published private(set) var isReady = false
 
     func waitUntilReady() async {
         if isReady { return }

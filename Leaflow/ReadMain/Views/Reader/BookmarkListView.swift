@@ -11,10 +11,10 @@ struct BookmarkListView: View {
     @State private var bookmarks: [Bookmark] = []
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Group {
                 if bookmarks.isEmpty {
-                    ContentUnavailableView(
+                    LFContentUnavailableView(
                         "暂无书签",
                         systemImage: "bookmark",
                         description: Text("在阅读时点击右上角菜单「添加书签」来收藏当前位置")
@@ -37,7 +37,7 @@ struct BookmarkListView: View {
             .navigationTitle("书签")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .semibold))
@@ -45,14 +45,14 @@ struct BookmarkListView: View {
                     }
                 }
                 if !bookmarks.isEmpty {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .navigationBarLeading) {
                         EditButton()
                     }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .lfPresentationDetents([.medium, .large])
+        .lfPresentationDragIndicator(.visible)
         .onAppear { loadBookmarks() }
     }
 

@@ -5,7 +5,7 @@ import AVKit
 struct AudioSkinClassic: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable var vm: AudioPlayerViewModel
+    @ObservedObject var vm: AudioPlayerViewModel
     @Binding var skinRaw: String
     @Binding var showChapterList: Bool
     @Binding var showChangeSource: Bool
@@ -16,7 +16,7 @@ struct AudioSkinClassic: View {
 
     private var isPlaying: Bool { vm.audioService.isPlaying && !vm.audioService.isPaused }
     private var skin: AudioPlayerSkin { AudioPlayerSkin(rawValue: skinRaw) ?? .classic }
-    private var themeManager: AppThemeManager { AppThemeManager.shared }
+    @ObservedObject private var themeManager = AppThemeManager.shared
     private var themeColorScheme: ColorScheme {
         colorSchemeOverride ?? themeManager.effectiveColorScheme(for: colorScheme)
     }
@@ -95,7 +95,7 @@ struct AudioSkinClassic: View {
                         currentTime: vm.audioService.currentTime,
                         trackColor: primaryTextColor.opacity(0.1),
                         bufferColor: primaryTextColor.opacity(0.15),
-                        fillColor: AnyShapeStyle(accent),
+                        fillColor: accent,
                         thumbColor: primaryTextColor,
                         timeColor: secondaryTextColor,
                         onSeek: { vm.audioService.seek(to: $0) }
@@ -186,7 +186,7 @@ struct AudioSkinClassic: View {
                     .font(.system(size: iconSize, weight: .bold))
                     .foregroundStyle(fg)
                     .offset(x: isPlaying ? 0 : 2)
-                    .contentTransition(.symbolEffect(.replace))
+                    .lfSymbolReplaceTransition()
             }
         }.buttonStyle(.plain).frame(maxWidth: .infinity)
     }

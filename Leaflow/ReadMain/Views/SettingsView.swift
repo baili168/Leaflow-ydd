@@ -17,29 +17,34 @@ private enum SettingsRoute: Hashable {
 }
 
 struct SettingsView: View {
-    @Environment(ReadingSettings.self) private var settings
-    @Environment(SourceService.self) private var sourceService
-    private var externalNavigationPath: Binding<NavigationPath>?
-    @State private var localNavigationPath = NavigationPath()
+    @EnvironmentObject private var settings: ReadingSettings
+    @EnvironmentObject private var sourceService: SourceService
+    @ObservedObject private var httpTtsSources = HttpTtsSourceRepository.shared
+    @ObservedObject private var mcpServer = McpServerManager.shared
+    @ObservedObject private var replaceRules = ReplaceRuleService.shared
+    @ObservedObject private var chapterRules = ChapterRuleManager.shared
+    @ObservedObject private var fontService = CustomFontService.shared
+    private var externalNavigationPath: Binding<LFNavigationPath>?
+    @State private var localNavigationPath = LFNavigationPath()
 
-    init(navigationPath: Binding<NavigationPath>? = nil) {
+    init(navigationPath: Binding<LFNavigationPath>? = nil) {
         self.externalNavigationPath = navigationPath
     }
 
-    private var activeNavigationPath: Binding<NavigationPath> {
+    private var activeNavigationPath: Binding<LFNavigationPath> {
         externalNavigationPath ?? $localNavigationPath
     }
     
     var body: some View {
-        NavigationStack(path: activeNavigationPath) {
+        LFNavigationStack(path: activeNavigationPath) {
             Group {
                 settingsList
                     .navigationTitle("设置")
             }
-            .navigationDestination(for: SettingsRoute.self) { route in
+            .lfNavigationDestination(for: SettingsRoute.self) { route in
                 settingsDestination(for: route)
             }
-            .toolbarBackground(.visible, for: .tabBar)
+            .lfToolbarBackground(.visible, for: .tabBar)
         }
     }
 
@@ -55,15 +60,15 @@ struct SettingsView: View {
 
             settingsCardRow(topGap: 2, action: { pushSettingsRoute(.ttsSources) }) {
                 settingsRowLabel("朗读", systemImage: "waveform.circle") {
-                    Text("\(HttpTtsSourceRepository.shared.sources.count) 个")
+                    Text("\(httpTtsSources.sources.count) 个")
                         .appThemeText(.secondary)
                 }
             }
 
             settingsCardRow(action: { pushSettingsRoute(.mcpServer) }) {
                 settingsRowLabel("MCP 服务", systemImage: "server.rack") {
-                    if McpServerManager.shared.isRunning {
-                        Text(":\(McpServerManager.shared.listeningPort)")
+                    if mcpServer.isRunning {
+                        Text(":\(mcpServer.listeningPort)")
                             .appThemeText(.secondary)
                     } else {
                         Text("已关闭")
@@ -74,14 +79,14 @@ struct SettingsView: View {
 
             settingsCardRow(action: { pushSettingsRoute(.replaceRules) }) {
                 settingsRowLabel("替换净化", systemImage: "text.badge.checkmark") {
-                    Text("\(ReplaceRuleService.shared.rules.count) 条")
+                    Text("\(replaceRules.rules.count) 条")
                         .appThemeText(.secondary)
                 }
             }
 
             settingsCardRow(action: { pushSettingsRoute(.chapterRules) }) {
                 settingsRowLabel("目录规则", systemImage: "list.number") {
-                    Text("\(ChapterRuleManager.shared.allRules.count) 条")
+                    Text("\(chapterRules.allRules.count) 条")
                         .appThemeText(.secondary)
                 }
             }
@@ -96,7 +101,7 @@ struct SettingsView: View {
 
             settingsCardRow(action: { pushSettingsRoute(.fontManage) }) {
                 settingsRowLabel("字体管理", systemImage: "textformat") {
-                    Text("\(CustomFontService.shared.importedFonts.count) 个")
+                    Text("\(fontService.importedFonts.count) 个")
                         .appThemeText(.secondary)
                 }
             }
@@ -132,7 +137,7 @@ struct SettingsView: View {
             }
         }
         .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .lfScrollContentBackground(.hidden)
         .background { ColorMixedBackground().ignoresSafeArea() }
         .appThemeText(.primary)
     }
@@ -199,12 +204,12 @@ struct SettingsView: View {
 
 #Preview {
     SettingsView()
-        .environment(ReadingSettings.shared)
-        .environment(ChapterCacheService.shared)
+        .environmentObject(ReadingSettings.shared)
+        .environmentObject(ChapterCacheService.shared)
 }
 
 struct OtherSettingsView: View {
-    @Environment(ReadingSettings.self) private var settings
+    @EnvironmentObject private var settings: ReadingSettings
     
     var body: some View {
         List {
@@ -281,10 +286,10 @@ struct OtherSettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("自定义 User-Agent")
-                    TextField("留空使用默认 UA", text: Bindable(settings).customUserAgent, axis: .vertical)
+                    LFTextField("留空使用默认 UA", text: ObservedObject(wrappedValue: settings).projectedValue.customUserAgent, axis: .vertical)
                         .font(.system(.footnote, design: .monospaced))
-                        .lineLimit(2...4)
-                        .autocorrectionDisabled()
+                        .lfLineLimit(2...4)
+                        .disableAutocorrection(true)
                         .textInputAutocapitalization(.never)
                 }
             } header: {

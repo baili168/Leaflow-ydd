@@ -1,8 +1,10 @@
 import SwiftUI
-import Observation
+import Combine
 
 struct LocalPDFReaderView: View {
-    @State private var vm: LocalPDFReaderViewModel
+    @ObservedObject private var observedReadingSettings = ReadingSettings.shared
+
+    @StateObject private var vm: LocalPDFReaderViewModel
     @State private var showMenu = false
     @State private var showChapterList = false
     @State private var sliderValue: Double = 0
@@ -14,7 +16,7 @@ struct LocalPDFReaderView: View {
     @Environment(\.dismiss) private var dismiss
 
     init(book: LocalBook) {
-        _vm = State(initialValue: LocalPDFReaderViewModel(book: book))
+        _vm = StateObject(wrappedValue: LocalPDFReaderViewModel(book: book))
     }
 
     var body: some View {
@@ -54,11 +56,11 @@ struct LocalPDFReaderView: View {
                 bookName: vm.book.title
             )
         }
-        .onChange(of: vm.currentPageIndex) { _, newIndex in
+        .lfOnChange(of: vm.currentPageIndex) { _, newIndex in
             sliderValue = Double(newIndex)
             vm.preloadPages(around: newIndex)
         }
-        .onChange(of: showMenu) { _, isOpen in
+        .lfOnChange(of: showMenu) { _, isOpen in
             if !isOpen {
                 resetMenuOverlayTransientState()
             }
@@ -369,15 +371,16 @@ struct LocalPDFReaderView: View {
 
 
 @MainActor
-@Observable
-final class LocalPDFReaderViewModel {
-    var book: LocalBook
-    var pages: [MangaPage] = []
-    var directoryChapters: [LocalChapter] = []
-    var currentPageIndex: Int = 0
-    var isLoading = true
-    var loadError: String?
-    var readingMode: MangaReadingMode {
+final class LocalPDFReaderViewModel: ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
+    @Published var book: LocalBook
+    @Published var pages: [MangaPage] = []
+    @Published var directoryChapters: [LocalChapter] = []
+    @Published var currentPageIndex: Int = 0
+    @Published var isLoading = true
+    @Published var loadError: String?
+    @Published var readingMode: MangaReadingMode {
         didSet { ReadingSettings.shared.mangaReadingMode = readingMode }
     }
 
@@ -403,6 +406,11 @@ final class LocalPDFReaderViewModel {
         self.localBookService = localBookService
         self.imageCache = imageCache
         self.readingMode = ReadingSettings.shared.mangaReadingMode
+
+        childObservations = forwardObservableChanges(
+            from: [localBookService.objectWillChange, ReadingSettings.shared.objectWillChange],
+            to: objectWillChange
+        )
     }
 
     func loadBook() async {
@@ -448,7 +456,7 @@ final class LocalPDFReaderViewModel {
         isLoading = false
     }
 
-    private var preloadTask: Task<Void, Never>?
+    @Published private var preloadTask: Task<Void, Never>?
 
     func jumpToPage(_ index: Int) {
         guard !pages.isEmpty else { return }

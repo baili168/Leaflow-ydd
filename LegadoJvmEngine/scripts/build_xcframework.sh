@@ -3,9 +3,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ENGINE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+source "$ENGINE_DIR/../OpenJdkMobile/scripts/ios_build_common.sh"
 TOOLCHAIN_ROOT="$HOME/.local/legado-toolchain"
 OPENJDK_BUILD_ROOT="$TOOLCHAIN_ROOT/src/openjdk-mobile/build"
-HOST_JDK28="$OPENJDK_BUILD_ROOT/macosx-x86_64-server-release/jdk/bin"
+HOST_JDK28="${LEAFLOW_HOST_BIN:-$OPENJDK_BUILD_ROOT/macosx-x86_64-server-release/jdk/bin}"
 SIM_BUILD="$OPENJDK_BUILD_ROOT/iossim-x86_64-zero-release"
 DEV_BUILD="$OPENJDK_BUILD_ROOT/ios-aarch64-zero-release"
 LIBFFI_ROOT="$TOOLCHAIN_ROOT/libffi-ios"
@@ -14,6 +15,17 @@ BUILD_TMP="$ENGINE_DIR/build/xcframework-stage"
 DIST_DIR="$ENGINE_DIR/dist"
 OUT_XCFRAMEWORK="$DIST_DIR/LegadoCoreEngine.xcframework"
 JAR_PATH="$ENGINE_DIR/build/libs/legado-core-all.jar"
+
+native_builds=("$DEV_BUILD" "$LIBFFI_ROOT/device")
+if [[ ${DEVICE_ONLY:-0} == 1 ]]; then
+  # Use the device classes and resources for both the base and overlay.
+  SIM_BUILD="$DEV_BUILD"
+else
+  native_builds+=("$SIM_BUILD" "$LIBFFI_ROOT/simulator-x86_64")
+fi
+for native_build in "${native_builds[@]}"; do
+  ios_require_target_stamp "$native_build"
+done
 
 echo ">>> [1/4] Building legado-core-all.jar via Gradle..."
 JAVA_HOME="$TOOLCHAIN_ROOT/jdk21/Contents/Home" \
@@ -49,7 +61,7 @@ build_jimage() {
   local OUT_CACHE="$ENGINE_DIR/build/jimage-cache-$ARCH_KEY"
 
   # Rebuild whenever module list, OpenJDK archive, conf, cacerts, or tzdb.dat changes
-  local SIG_PARTS=("${MODS[@]}")
+  local SIG_PARTS=("ios-$IOS_MIN_VERSION" "${MODS[@]}")
   local SIG_SOURCE="${ARCH_OVERRIDE_BUILD:-$SIM_BUILD}/images/static-libs/lib/zero/libjvm.a"
   for asset in \
     "$SIG_SOURCE" \
@@ -135,7 +147,9 @@ build_jimage() {
   ls -lh "$OUT_CACHE/lib/modules"
 }
 
-build_jimage "x86_64" "ios-x86_64" ""
+if [[ ${DEVICE_ONLY:-0} != 1 ]]; then
+  build_jimage "x86_64" "ios-x86_64" ""
+fi
 build_jimage "arm64" "ios-aarch64" "$DEV_BUILD"
 
 build_slice() {
@@ -153,6 +167,9 @@ build_slice() {
   local CLANGXX
   CLANGXX="$(xcrun --sdk "$SDK_NAME" --find clang++)"
   local STATIC_LIBS="$MOBILE_BUILD/images/static-libs/lib"
+  local ARCH="${TARGET_TRIPLE%%-*}"
+  local PLATFORM=7
+  if [ "$SDK_NAME" = "iphoneos" ]; then PLATFORM=2; fi
 
   local FW_DIR="$BUILD_TMP/$SLICE_NAME/LegadoCoreEngine.framework"
   rm -rf "$FW_DIR"
@@ -176,10 +193,11 @@ build_slice() {
       echo "ERROR: Missing required OpenJDK static library for $SLICE_NAME: $lib" >&2
       exit 1
     fi
+    ios_verify_macho "$lib" "$ARCH" "$PLATFORM"
     FORCE_LIBS+=("-Wl,-force_load,$lib")
   done
 
-  "$CLANGXX" -std=c++17 -O2 -fobjc-arc -fobjc-arc-exceptions -dynamiclib \
+  "$CLANGXX" -std=c++17 -O2 -fobjc-arc -fobjc-arc-exceptions -dynamiclib -Werror=unguarded-availability \
     -target "$TARGET_TRIPLE" \
     -isysroot "$SDK_PATH" \
     -install_name "@rpath/LegadoCoreEngine.framework/LegadoCoreEngine" \
@@ -191,6 +209,7 @@ build_slice() {
     -framework Foundation -framework CoreFoundation -framework Security \
     -lz -liconv -lc++ \
     -o "$FW_DIR/LegadoCoreEngine"
+  ios_verify_macho "$FW_DIR/LegadoCoreEngine" "$ARCH" "$PLATFORM"
 
   # Public header & modulemap
   cp "$ENGINE_DIR/objc/LegadoEngine.h" "$FW_DIR/Headers/LegadoEngine.h"
@@ -225,7 +244,7 @@ EOF
   <key>CFBundleVersion</key>
   <string>2</string>
   <key>MinimumOSVersion</key>
-  <string>16.0</string>
+  <string>$IOS_MIN_VERSION</string>
   <key>CFBundleSupportedPlatforms</key>
   <array>
     <string>$PLATFORM_NAME</string>
@@ -256,17 +275,21 @@ EOF
 rm -rf "$BUILD_TMP" "$OUT_XCFRAMEWORK"
 mkdir -p "$BUILD_TMP" "$DIST_DIR"
 
-build_slice "ios-simulator" "iphonesimulator" "x86_64-apple-ios16.0-simulator" \
-  "$SIM_BUILD" "$LIBFFI_ROOT/simulator-x86_64/libffi.a" "iPhoneSimulator" \
-  "$ENGINE_DIR/build/jimage-cache-x86_64"
+sim_args=()
+if [[ ${DEVICE_ONLY:-0} != 1 ]]; then
+  build_slice "ios-simulator" "iphonesimulator" "x86_64-apple-ios$IOS_MIN_VERSION-simulator" \
+    "$SIM_BUILD" "$LIBFFI_ROOT/simulator-x86_64/libffi.a" "iPhoneSimulator" \
+    "$ENGINE_DIR/build/jimage-cache-x86_64"
+  sim_args=(-framework "$BUILD_TMP/ios-simulator/LegadoCoreEngine.framework")
+fi
 
-build_slice "ios-device" "iphoneos" "arm64-apple-ios16.0" \
+build_slice "ios-device" "iphoneos" "arm64-apple-ios$IOS_MIN_VERSION" \
   "$DEV_BUILD" "$LIBFFI_ROOT/device/libffi.a" "iPhoneOS" \
   "$ENGINE_DIR/build/jimage-cache-arm64"
 
 echo ">>> [4/4] Packaging LegadoCoreEngine.xcframework..."
 xcodebuild -create-xcframework \
-  -framework "$BUILD_TMP/ios-simulator/LegadoCoreEngine.framework" \
+  ${sim_args[@]+"${sim_args[@]}"} \
   -framework "$BUILD_TMP/ios-device/LegadoCoreEngine.framework" \
   -output "$OUT_XCFRAMEWORK"
 

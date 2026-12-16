@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 // MARK: - WebDAV 配置
 
@@ -60,15 +60,14 @@ enum BackupDestination: Hashable, Sendable {
 
 /// 管理可用的备份目的地（内置 iCloud + 用户添加的 WebDAV），以及当前激活项
 @MainActor
-@Observable
-final class BackupDestinationStore {
+final class BackupDestinationStore: ObservableObject {
     static let shared = BackupDestinationStore()
 
     private static let activeKey = "BackupActiveDestination"
     private let database = AppDatabase.shared
 
-    private(set) var webDAVConfigs: [WebDAVConfig]
-    private(set) var active: BackupDestination
+    @Published private(set) var webDAVConfigs: [WebDAVConfig]
+    @Published private(set) var active: BackupDestination
 
     private init() {
         // 载入 WebDAV 配置（来自 AppDatabase.app_blobs，告别 UserDefaults 大对象）

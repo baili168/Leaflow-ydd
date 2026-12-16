@@ -44,8 +44,15 @@ struct CodeEditor: UIViewRepresentable {
         view.smartQuotesType = .no
         view.smartDashesType = .no
         view.smartInsertDeleteType = .no
-        view.inlinePredictionType = .no
-        view.isScrollEnabled = false
+        if #available(iOS 17.0, *) {
+            view.inlinePredictionType = .no
+        }
+        if #available(iOS 16.0, *) {
+            view.isScrollEnabled = false
+        } else {
+            // Legacy UIViewRepresentable cannot use the proposed-size callback.
+            view.isScrollEnabled = true
+        }
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -64,6 +71,7 @@ struct CodeEditor: UIViewRepresentable {
         }
     }
 
+    @available(iOS 16.0, *)
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         let width = proposal.width ?? 300
         let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
@@ -105,7 +113,12 @@ struct CodeEditorField: View {
                     .appThemeText(.tertiary)
                     .allowsHitTesting(false)
             }
-            CodeEditor(text: $text, placeholder: placeholder, minHeight: minHeight, singleLine: singleLine, proxy: proxy)
+            if #available(iOS 16.0, *) {
+                CodeEditor(text: $text, placeholder: placeholder, minHeight: minHeight, singleLine: singleLine, proxy: proxy)
+            } else {
+                CodeEditor(text: $text, placeholder: placeholder, minHeight: minHeight, singleLine: singleLine, proxy: proxy)
+                    .frame(height: singleLine ? 24 : minHeight)
+            }
         }
     }
 }
@@ -178,7 +191,7 @@ struct HighlightEditorScaffold<Content: View>: View {
             }
             // 与预览区共用同一张背景，避免两段背景拼接出接缝
             .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .lfScrollContentBackground(.hidden)
         }
         .background { ColorMixedBackground().ignoresSafeArea() }
         .appThemeText(.primary)
@@ -265,6 +278,8 @@ extension View {
 
 /// 需要原生准备资源（字体、图片）的 CSS 片段，以及常用选择器。
 struct HighlightCSSSnippetMenu: View {
+    @ObservedObject private var observedCustomFontService = CustomFontService.shared
+
     enum Scope {
         case style(rules: [HighlightRule])
         case body
@@ -273,7 +288,7 @@ struct HighlightCSSSnippetMenu: View {
     let scope: Scope
     let proxy: CodeEditorProxy
     @State private var showingPhotoPicker = false
-    @State private var photoItem: PhotosPickerItem?
+    @State private var photoItem: LFPhotosPickerItem?
     @State private var showingFileImporter = false
     @State private var importError: String?
 
@@ -333,8 +348,8 @@ struct HighlightCSSSnippetMenu: View {
             Label("插入片段", systemImage: "plus.square.on.square")
                 .font(.subheadline)
         }
-        .photosPicker(isPresented: $showingPhotoPicker, selection: $photoItem, matching: .images)
-        .onChange(of: photoItem) { _, item in
+        .lfPhotosPicker(isPresented: $showingPhotoPicker, selection: $photoItem, matching: .images)
+        .lfOnChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
                 do {

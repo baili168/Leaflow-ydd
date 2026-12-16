@@ -38,7 +38,7 @@ struct WebDAVEditView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Form {
                 connectionSection
                 testSection
@@ -60,16 +60,16 @@ struct WebDAVEditView: View {
     private var connectionSection: some View {
         Section {
             TextField("名称（选填）", text: $name)
-                .autocorrectionDisabled()
+                .disableAutocorrection(true)
 
             TextField("服务器地址 https://...", text: $url)
                 .font(.system(.body, design: .monospaced))
-                .autocorrectionDisabled()
+                .disableAutocorrection(true)
                 .textInputAutocapitalization(.never)
                 .keyboardType(.URL)
 
             TextField("用户名", text: $username)
-                .autocorrectionDisabled()
+                .disableAutocorrection(true)
                 .textInputAutocapitalization(.never)
 
             HStack {
@@ -86,11 +86,11 @@ struct WebDAVEditView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .autocorrectionDisabled()
+            .disableAutocorrection(true)
             .textInputAutocapitalization(.never)
 
             TextField("备份目录", text: $directory)
-                .autocorrectionDisabled()
+                .disableAutocorrection(true)
                 .textInputAutocapitalization(.never)
         } header: {
             Text("连接信息")

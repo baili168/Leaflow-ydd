@@ -3,7 +3,7 @@ import UIKit
 
 private struct CommentBrowserSheetPresentationModifier: ViewModifier {
     let halfSheetFraction: CGFloat
-    @State private var selectedDetent: PresentationDetent
+    @State private var selectedDetent: LFPresentationDetent
 
     init(
         halfSheetFraction: CGFloat,
@@ -17,21 +17,23 @@ private struct CommentBrowserSheetPresentationModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .presentationDetents([.fraction(halfSheetFraction), .large], selection: $selectedDetent)
-            .presentationDragIndicator(.visible)
-            .presentationContentInteraction(.scrolls)
-            .presentationCornerRadius(20)
+            .lfPresentationDetents([.fraction(halfSheetFraction), .large], selection: $selectedDetent)
+            .lfPresentationDragIndicator(.visible)
+            .lfPresentationContentInteraction(.scrolls)
+            .lfPresentationCornerRadius(20)
     }
 }
 
 struct ReaderView: View {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     private enum CommentBrowserLayout {
         static let minimumHeightFraction: CGFloat = 0.45
         static let defaultHeightFraction: CGFloat = 0.65
         static let maximumHeightFraction: CGFloat = 0.92
     }
 
-    @State private var vm: ReaderViewModel
+    @StateObject private var vm: ReaderViewModel
     
     // MARK: - UI-only State (Sheet visibility, slider, animations)
     
@@ -59,7 +61,7 @@ struct ReaderView: View {
     @State private var showBookDetail = false
     @State private var showBookmarkList = false
     @State private var showTtsPlayer = false
-    @State private var ttsSleepTimer = TtsSleepTimer.shared
+    @StateObject private var ttsSleepTimer = TtsSleepTimer.shared
     @State private var showPayConfirm = false
     @State private var payResultUrl: URL?
     @State private var showPayWebView = false
@@ -90,7 +92,7 @@ struct ReaderView: View {
     }
     
     init(book: Book, preparedViewModel: ReaderViewModel? = nil) {
-        _vm = State(initialValue: preparedViewModel ?? ReaderViewModel(book: book))
+        _vm = StateObject(wrappedValue: preparedViewModel ?? ReaderViewModel(book: book))
     }
 
     private static func browserRequestLogSnippet(_ text: String, maxLength: Int = 100, fromEnd: Bool = false) -> String {
@@ -196,7 +198,7 @@ struct ReaderView: View {
         } message: {
             Text("点击朗读按钮可暂停，长按朗读按钮可停止。")
         }
-        .onChange(of: ttsSleepTimer.shouldStop) { _, shouldStop in
+        .lfOnChange(of: ttsSleepTimer.shouldStop) { _, shouldStop in
             if shouldStop {
                 ttsSleepTimer.shouldStop = false
                 vm.stopSpeech()
@@ -748,7 +750,7 @@ struct ReaderView: View {
     private func readerCommentBrowserSheet(request: JSBrowserRequest, source: BookSource) -> AnyView {
         guard let navigationRequest = request.resolvedNavigationRequest(fallbackSource: source) else {
             return AnyView(
-                ContentUnavailableView(
+                LFContentUnavailableView(
                     "无法打开段评",
                     systemImage: "exclamationmark.triangle",
                     description: Text("书源请求解析失败")
@@ -803,7 +805,7 @@ struct ReaderView: View {
                     halfSheetFraction: halfSheetFraction,
                     defaultPresentation: vm.settings.paragraphCommentBrowserDefaultPresentation
                 ))
-                .presentationBackground(Color(uiColor: browserBackgroundColor))
+                .lfPresentationBackground(Color(uiColor: browserBackgroundColor))
         )
     }
 
@@ -859,7 +861,7 @@ struct ReaderView: View {
                                 }
                             },
                             onSpacing: {
-                                withAnimation(.smooth(duration: 0.22)) {
+                                withAnimation(.lfSmooth(duration: 0.22)) {
                                     activeQuickSettingsPanel = .spacing
                                 }
                             },
@@ -894,7 +896,7 @@ struct ReaderView: View {
 
                     case .spacing:
                         ReaderSpacingSettingsPanel {
-                            withAnimation(.smooth(duration: 0.22)) {
+                            withAnimation(.lfSmooth(duration: 0.22)) {
                                 activeQuickSettingsPanel = .quick
                             }
                         }
@@ -915,7 +917,7 @@ struct ReaderView: View {
                             },
                             onStop: {
                                 vm.stopSpeech()
-                                withAnimation(.smooth(duration: 0.22)) {
+                                withAnimation(.lfSmooth(duration: 0.22)) {
                                     activeQuickSettingsPanel = nil
                                 }
                             }
@@ -935,7 +937,7 @@ struct ReaderView: View {
                     .id("readerBottomToolbar")
             }
         }
-        .animation(.smooth(duration: 0.22), value: activeQuickSettingsPanel)
+        .animation(.lfSmooth(duration: 0.22), value: activeQuickSettingsPanel)
     }
 
     private func performQuickSettingsPanelAction(_ action: @escaping () -> Void) {
@@ -1034,7 +1036,7 @@ struct ReaderView: View {
     }
 
     private func toggleQuickSettingsPanel() {
-        withAnimation(.smooth(duration: 0.22)) {
+        withAnimation(.lfSmooth(duration: 0.22)) {
             if activeQuickSettingsPanel == nil {
                 activeQuickSettingsPanel = (vm.isAnySpeaking || vm.isAnyPaused) ? .tts : .quick
             } else {
@@ -1063,9 +1065,9 @@ extension View {
             )
         } else {
             if interactive {
-                self.glassEffect(.regular.interactive(), in: .capsule)
+                self.lfGlassEffect(in: .capsule)
             } else {
-                self.glassEffect(.regular, in: .capsule)
+                self.lfGlassEffect(interactive: false, in: .capsule)
             }
         }
     }

@@ -38,7 +38,7 @@ struct AboutSettingsView: View {
 }
 
 #Preview {
-    NavigationStack {
+    LFNavigationStack {
         AboutSettingsView()
     }
 }

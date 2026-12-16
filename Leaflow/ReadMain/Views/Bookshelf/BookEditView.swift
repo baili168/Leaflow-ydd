@@ -11,12 +11,12 @@ struct BookEditView: View {
     @State private var bookname: String = ""
     @State private var author: String = ""
     @State private var coverUrl: String = ""
-    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var selectedPhoto: LFPhotosPickerItem?
     @State private var localCoverImage: UIImage?
     @State private var showChangeCover = false
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Form {
                 // 封面预览
                 Section {
@@ -32,10 +32,10 @@ struct BookEditView: View {
                 Section("封面") {
                     TextField("封面图片 URL", text: $coverUrl)
                         .autocapitalization(.none)
-                        .autocorrectionDisabled()
+                        .disableAutocorrection(true)
                         .keyboardType(.URL)
                     
-                    PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                    LFPhotosPicker(selection: $selectedPhoto, matching: .images) {
                         Label("从相册选择封面", systemImage: "photo.on.rectangle")
                     }
                     
@@ -80,11 +80,11 @@ struct BookEditView: View {
                     Button("保存") {
                         saveBook()
                     }
-                    .fontWeight(.semibold)
+                    .lfFontWeight(.semibold)
                     .disabled(bookname.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .onChange(of: selectedPhoto) { _, newItem in
+            .lfOnChange(of: selectedPhoto) { _, newItem in
                 guard let newItem else { return }
                 Task {
                     if let data = try? await newItem.loadTransferable(type: Data.self),

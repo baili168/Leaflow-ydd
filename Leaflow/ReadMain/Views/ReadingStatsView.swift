@@ -4,7 +4,7 @@ import Charts
 // MARK: - 阅读统计主页面（连续滚动式布局，灵感来自 Apple Fitness / Bookly / StoryGraph）
 
 struct ReadingStatsView: View {
-    @Environment(ReadingStatisticsService.self) private var statsService
+    @EnvironmentObject private var statsService: ReadingStatisticsService
 
     @State private var animateRing = false
     @State private var calendarDate = Date()
@@ -15,12 +15,12 @@ struct ReadingStatsView: View {
     private let streakColor = Color.red
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Group {
                 statsScrollContent
                     .navigationTitle("阅读统计")
                     .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarItem(placement: .navigationBarTrailing) {
                             NavigationLink {
                                 StatsSettingsView()
                             } label: {
@@ -32,7 +32,7 @@ struct ReadingStatsView: View {
                     }
             }
             .background { ColorMixedBackground(tabPage: .stats).ignoresSafeArea() }
-            .toolbarBackground(.visible, for: .tabBar)
+            .lfToolbarBackground(.visible, for: .tabBar)
             .onAppear { withAnimation(.easeOut(duration: 0.8).delay(0.15)) { animateRing = true } }
         }
     }
@@ -100,7 +100,7 @@ struct ReadingStatsView: View {
                 VStack(spacing: 2) {
                     Text(fmtLarge(todayTotal))
                         .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
-                        .contentTransition(.numericText())
+                        .lfNumericContentTransition()
                     if goalMin > 0 {
                         Text("目标 \(goalMin) 分钟")
                             .font(.themed(.caption2))
@@ -121,11 +121,11 @@ struct ReadingStatsView: View {
                         let readRatio = CGFloat(todayRead) / CGFloat(max(todayTotal, 1))
                         HStack(spacing: 1.5) {
                             if todayRead > 0 {
-                                Capsule().fill(readColor.gradient)
+                                Capsule().fill(LinearGradient(colors: [readColor, readColor.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                                     .frame(width: max(geo.size.width * readRatio, 4))
                             }
                             if todayListen > 0 {
-                                Capsule().fill(listenColor.gradient)
+                                Capsule().fill(LinearGradient(colors: [listenColor, listenColor.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                                     .frame(width: max(geo.size.width * (1 - readRatio), 4))
                             }
                         }
@@ -478,7 +478,8 @@ struct ReadingStatsView: View {
                 }
             }
 
-            Chart(data) { stat in
+            if #available(iOS 16.0, *) {
+                Chart(data) { stat in
                 let readMin = Double(stat.totalSeconds) / 60.0
                 let listenMin = Double(stat.totalListeningSeconds) / 60.0
                 if readMin > 0 {
@@ -504,7 +505,25 @@ struct ReadingStatsView: View {
                 }
             }
             .chartYScale(domain: 0 ... max(maxMin * 1.15, 1))
-            .frame(height: 130)
+                .frame(height: 130)
+            } else {
+                HStack(alignment: .bottom, spacing: 3) {
+                    ForEach(data) { stat in
+                        let readMin = Double(stat.totalSeconds) / 60
+                        let listenMin = Double(stat.totalListeningSeconds) / 60
+                        VStack(spacing: 0) {
+                            Rectangle().fill(listenColor)
+                                .frame(height: CGFloat(listenMin / max(maxMin, 1)) * 120)
+                            Rectangle().fill(readColor)
+                                .frame(height: CGFloat(readMin / max(maxMin, 1)) * 120)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(stat.date)，阅读\(Int(readMin))分钟，听书\(Int(listenMin))分钟")
+                    }
+                }
+                .frame(height: 130, alignment: .bottom)
+            }
 
             HStack(spacing: 16) {
                 summaryNum(fmt(totalSec), label: "总时长")
@@ -609,10 +628,10 @@ struct ReadingStatsView: View {
                                         Capsule().fill(Color.primary.opacity(0.05))
                                         HStack(spacing: 0) {
                                             if stat.totalSeconds > 0 {
-                                                Capsule().fill(readColor.gradient).frame(width: max(readW, 2))
+                                                Capsule().fill(LinearGradient(colors: [readColor, readColor.opacity(0.7)], startPoint: .top, endPoint: .bottom)).frame(width: max(readW, 2))
                                             }
                                             if stat.totalListeningSeconds > 0 {
-                                                Capsule().fill(listenColor.gradient).frame(width: max(listenW, 2))
+                                                Capsule().fill(LinearGradient(colors: [listenColor, listenColor.opacity(0.7)], startPoint: .top, endPoint: .bottom)).frame(width: max(listenW, 2))
                                             }
                                         }
                                     }
@@ -690,7 +709,7 @@ struct ReadingStatsView: View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(iconColor.gradient)
+                .foregroundStyle(LinearGradient(colors: [iconColor, iconColor.opacity(0.7)], startPoint: .top, endPoint: .bottom))
             Text(title).font(.themed(.headline))
         }
     }
@@ -807,4 +826,4 @@ extension View {
     }
 }
 
-#Preview { ReadingStatsView().environment(ReadingStatisticsService.shared) }
+#Preview { ReadingStatsView().environmentObject(ReadingStatisticsService.shared) }

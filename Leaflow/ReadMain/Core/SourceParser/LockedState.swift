@@ -1,24 +1,24 @@
-import os
+import Foundation
 
 /// Narrow synchronization box for shared mutable state that still needs a synchronous API.
 nonisolated final class LockedState<Value: Sendable>: Sendable {
-    private let storage: OSAllocatedUnfairLock<Value>
+    private let storage: UncheckedLockedState<Value>
 
     init(_ value: Value) {
-        storage = OSAllocatedUnfairLock(initialState: value)
+        storage = UncheckedLockedState(value)
     }
 
     var value: Value {
         get {
-            storage.withLockUnchecked { $0 }
+            storage.value
         }
         set {
-            storage.withLockUnchecked { $0 = newValue }
+            storage.value = newValue
         }
     }
 
     func withValue<Result>(_ body: (inout Value) throws -> Result) rethrows -> Result {
-        try storage.withLockUnchecked { storage in
+        try storage.withValue { storage in
             try body(&storage)
         }
     }
@@ -29,23 +29,24 @@ nonisolated final class LockedState<Value: Sendable>: Sendable {
 /// SAFETY: all access to `storage` is serialized by the private lock; callers never receive
 /// a mutable reference outside `withValue`.
 nonisolated final class UncheckedLockedState<Value>: @unchecked Sendable {
-    private let storage: OSAllocatedUnfairLock<Value>
+    private let lock = NSLock()
+    private var storage: Value
 
     init(_ value: Value) {
-        storage = OSAllocatedUnfairLock(uncheckedState: value)
+        storage = value
     }
 
     var value: Value {
         get {
-            storage.withLockUnchecked { $0 }
+            lock.withRuntimeLock { storage }
         }
         set {
-            storage.withLockUnchecked { $0 = newValue }
+            lock.withRuntimeLock { storage = newValue }
         }
     }
 
     func withValue<Result>(_ body: (inout Value) throws -> Result) rethrows -> Result {
-        try storage.withLockUnchecked { storage in
+        try lock.withRuntimeLock {
             try body(&storage)
         }
     }

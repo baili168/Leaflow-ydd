@@ -1,31 +1,30 @@
 import Foundation
-import Observation
+import Combine
 
 /// 章节缓存服务 — 由 `Caches/ChapterCache/ChapterCache.sqlite`（WAL）统一驱动。
 /// 彻底消灭数千小文件风暴、启动全盘目录遍历与双 Key `updateBookMapping` 补丁。
 @MainActor
-@Observable
-class ChapterCacheService {
+class ChapterCacheService: ObservableObject {
     static let shared = ChapterCacheService()
 
     let database: ChapterCacheDatabase
 
     /// 内存索引 - 已加载章节的索引集合（按 `book.chapterCacheKey` 分组）
-    private(set) var loadedChapters: [String: Set<Int>] = [:]
+    @Published private(set) var loadedChapters: [String: Set<Int>] = [:]
 
     /// 内存缓存：`cacheKey -> (count, lastChapterName)`
-    private var chapterSummaryCache: [String: (count: Int, lastChapterName: String?)] = [:]
+    @Published private var chapterSummaryCache: [String: (count: Int, lastChapterName: String?)] = [:]
 
     /// 记录已被本地清理/变更过的 bookKey，防止启动期异步快照回写复活已删除的缓存。
-    private var locallyClearedAllEpoch: UInt64 = 0
-    private var completedClearAllEpoch: UInt64 = 0
-    private var locallyMutatedKeys: Set<String> = []
+    @Published private var locallyClearedAllEpoch: UInt64 = 0
+    @Published private var completedClearAllEpoch: UInt64 = 0
+    @Published private var locallyMutatedKeys: Set<String> = []
     /// 记录已入队但尚未在 SQLite 提交完成的单书清理代际，防止 `isChapterCached` / `hasChapterListCache` 穿透 `readDB` 复活已清条目。
-    private var pendingClearedKeys: [String: UInt64] = [:]
-    private var clearKeySeq: UInt64 = 0
+    @Published private var pendingClearedKeys: [String: UInt64] = [:]
+    @Published private var clearKeySeq: UInt64 = 0
 
-    private var startupLoadTask: Task<Void, Never>?
-    private var legacyMigrationTask: Task<Void, Never>?
+    @Published private var startupLoadTask: Task<Void, Never>?
+    @Published private var legacyMigrationTask: Task<Void, Never>?
 
     init(database: ChapterCacheDatabase = .shared) {
         self.database = database

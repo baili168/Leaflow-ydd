@@ -178,9 +178,15 @@ final class WebPageCurlCommentGlassOverlay {
         interfaceStyle: UIUserInterfaceStyle,
         isInteractive: Bool
     ) -> (effectView: UIVisualEffectView, contentView: UIView) {
-        let glass = UIGlassEffect()
-        glass.isInteractive = isInteractive
-        let effectView = UIVisualEffectView(effect: glass)
+        let effect: UIVisualEffect
+        if #available(iOS 26.0, *) {
+            let glass = UIGlassEffect()
+            glass.isInteractive = isInteractive
+            effect = glass
+        } else {
+            effect = UIBlurEffect(style: .systemUltraThinMaterial)
+        }
+        let effectView = UIVisualEffectView(effect: effect)
         effectView.overrideUserInterfaceStyle = interfaceStyle
         effectView.frame = frame
         effectView.layer.cornerRadius = cornerRadius

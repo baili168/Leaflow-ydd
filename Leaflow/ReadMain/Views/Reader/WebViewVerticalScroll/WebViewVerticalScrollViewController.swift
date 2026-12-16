@@ -903,7 +903,7 @@ final class WebViewVerticalScrollViewController: UIViewController, WKNavigationD
         }
 
         let image: UIImage?
-        if let variableValue {
+        if #available(iOS 16.0, *), let variableValue {
             image = UIImage(systemName: symbolName, variableValue: variableValue, configuration: config)
         } else {
             image = UIImage(systemName: symbolName, withConfiguration: config)

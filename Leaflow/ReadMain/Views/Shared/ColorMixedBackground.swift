@@ -8,7 +8,7 @@ struct ColorMixedBackground: View {
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
     var tabPage: TabPage?
     
-    private var themeManager: AppThemeManager { AppThemeManager.shared }
+    @ObservedObject private var themeManager = AppThemeManager.shared
     private var themeColorScheme: ColorScheme {
         colorSchemeOverride ?? themeManager.effectiveColorScheme(for: colorScheme)
     }

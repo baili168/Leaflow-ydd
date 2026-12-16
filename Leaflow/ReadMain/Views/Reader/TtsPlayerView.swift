@@ -1,14 +1,15 @@
+import Combine
 import SwiftUI
 import AVFoundation
 import MediaPlayer
 
 /// TTS 全屏播放器视图 — 根据皮肤切换不同的完整 UI（与听书 AudioPlayerView 共用 AudioPlayerSkin 枚举）
 struct TtsPlayerView<VM: TtsPlayable>: View {
-    @Bindable var vm: VM
+    @ObservedObject var vm: VM
     @Binding var isPresented: Bool
     @Binding var showChapterList: Bool
     @Binding var showSettings: Bool
-    @State private var sleepTimer = TtsSleepTimer.shared
+    @StateObject private var sleepTimer = TtsSleepTimer.shared
 
     @AppStorage("ttsPlayerSkin") private var skinRaw = AudioPlayerSkin.classic.rawValue
     private var skin: AudioPlayerSkin { AudioPlayerSkin(rawValue: skinRaw) ?? .classic }
@@ -36,7 +37,7 @@ struct TtsPlayerView<VM: TtsPlayable>: View {
             }
         }
         .navigationBarHidden(true)
-        .onChange(of: sleepTimer.shouldStop) { _, shouldStop in
+        .lfOnChange(of: sleepTimer.shouldStop) { _, shouldStop in
             if shouldStop {
                 sleepTimer.shouldStop = false
                 vm.stopSpeech()
@@ -46,17 +47,15 @@ struct TtsPlayerView<VM: TtsPlayable>: View {
 }
 
 // MARK: - TTS 睡眠定时器
-
-@Observable
 @MainActor
-final class TtsSleepTimer {
+final class TtsSleepTimer: ObservableObject {
     static let shared = TtsSleepTimer()
 
-    var mode: SleepTimerMode = .off { didSet { configure() } }
-    var remaining: TimeInterval = 0
-    var shouldStop = false
+    @Published var mode: SleepTimerMode = .off { didSet { configure() } }
+    @Published var remaining: TimeInterval = 0
+    @Published var shouldStop = false
 
-    private var timer: Timer?
+    @Published private var timer: Timer?
 
     /// 步进调整的上限与每次增减的分钟数
     static let maxMinutes = 180
@@ -144,7 +143,7 @@ final class TtsSleepTimer {
 
 /// TTS 定时菜单（复用 SleepTimerMode 枚举）
 struct TtsSleepTimerMenu<Label: View>: View {
-    @Bindable var sleepTimer: TtsSleepTimer
+    @ObservedObject var sleepTimer: TtsSleepTimer
     @ViewBuilder let label: () -> Label
 
     var body: some View {
@@ -183,7 +182,7 @@ struct TtsProgressBar: View {
     let progress: Double
     let progressText: String
     let trackColor: Color
-    let fillColor: AnyShapeStyle
+    let fillColor: Color
     let thumbColor: Color
     let textColor: Color
     var trackHeight: CGFloat = 4
@@ -313,12 +312,12 @@ func ttsNextChapter(vm: some TtsPlayable) {
 struct TtsSkinClassic<VM: TtsPlayable>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appThemeColorSchemeOverride) private var colorSchemeOverride
-    @Bindable private var themeManager = AppThemeManager.shared
-    @Bindable var vm: VM
+    @ObservedObject private var themeManager = AppThemeManager.shared
+    @ObservedObject var vm: VM
     @Binding var skinRaw: String
     @Binding var showChapterList: Bool
     @Binding var showSettings: Bool
-    var sleepTimer: TtsSleepTimer
+    @ObservedObject var sleepTimer: TtsSleepTimer
     var onDismiss: () -> Void
     var onClose: () -> Void
 
@@ -409,7 +408,7 @@ struct TtsSkinClassic<VM: TtsPlayable>: View {
                 progress: progress.ratio,
                 progressText: progress.text,
                 trackColor: primaryTextColor.opacity(0.1),
-                fillColor: AnyShapeStyle(accent),
+                fillColor: accent,
                 thumbColor: primaryTextColor,
                 textColor: secondaryTextColor
             ).padding(.top, 24)
@@ -431,7 +430,7 @@ struct TtsSkinClassic<VM: TtsPlayable>: View {
                                 .font(.system(size: 28, weight: .bold))
                                 .foregroundStyle(Color(UIColor.systemBackground))
                                 .offset(x: isPlaying ? 0 : 2)
-                                .contentTransition(.symbolEffect(.replace))
+                                .lfSymbolReplaceTransition()
                         }
                     }
                 }
@@ -516,11 +515,11 @@ struct TtsSkinClassic<VM: TtsPlayable>: View {
 // MARK: - Apple 皮肤（深色模糊背景，匹配 AudioSkinApple 布局）
 
 struct TtsSkinApple<VM: TtsPlayable>: View {
-    @Bindable var vm: VM
+    @ObservedObject var vm: VM
     @Binding var skinRaw: String
     @Binding var showChapterList: Bool
     @Binding var showSettings: Bool
-    var sleepTimer: TtsSleepTimer
+    @ObservedObject var sleepTimer: TtsSleepTimer
     var onDismiss: () -> Void
     var onClose: () -> Void
 
@@ -604,7 +603,7 @@ struct TtsSkinApple<VM: TtsPlayable>: View {
                 progress: progress.ratio,
                 progressText: progress.text,
                 trackColor: .white.opacity(0.2),
-                fillColor: AnyShapeStyle(.white.opacity(0.85)),
+                fillColor: Color.white.opacity(0.85),
                 thumbColor: .white,
                 textColor: .white.opacity(0.45),
                 trackHeight: 6,
@@ -636,7 +635,7 @@ struct TtsSkinApple<VM: TtsPlayable>: View {
                                 .font(.system(size: 44, weight: .bold))
                                 .foregroundStyle(.white)
                                 .offset(x: isPlaying ? 0 : 3)
-                                .contentTransition(.symbolEffect(.replace))
+                                .lfSymbolReplaceTransition()
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 56)
@@ -814,8 +813,8 @@ struct TtsVolumeSlider: View {
 /// 朗读时的快捷设置面板：定时、切换语音/引擎、倍速、播控等。
 /// 视觉风格对齐 `ReaderQuickSettingsPanel`（外层液态玻璃卡片 + 内层次级面板）。
 struct ReaderTtsQuickSettingsPanel<VM: TtsPlayable>: View {
-    @Bindable var vm: VM
-    @State private var sleepTimer = TtsSleepTimer.shared
+    @ObservedObject var vm: VM
+    @StateObject private var sleepTimer = TtsSleepTimer.shared
     @Environment(\.colorScheme) private var colorScheme
 
     let onOpenPlayer: () -> Void
@@ -829,7 +828,7 @@ struct ReaderTtsQuickSettingsPanel<VM: TtsPlayable>: View {
         HStack(spacing: 10) {
             Image(systemName: isPlaying ? "waveform" : "waveform.slash")
                 .font(.system(size: 15, weight: .semibold))
-                .symbolEffect(.variableColor.iterative.reversing, isActive: isPlaying)
+                .lfVariableColorSymbolEffect(isActive: isPlaying)
                 .appThemeAccent()
                 .frame(width: 20)
 
@@ -885,7 +884,7 @@ struct ReaderTtsQuickSettingsPanel<VM: TtsPlayable>: View {
                             .font(.system(size: 20, weight: .bold))
                             .foregroundStyle(.white)
                             .offset(x: isPlaying ? 0 : 1.5)
-                            .contentTransition(.symbolEffect(.replace))
+                            .lfSymbolReplaceTransition()
                     }
                 }
             }
@@ -943,7 +942,7 @@ struct ReaderTtsQuickSettingsPanel<VM: TtsPlayable>: View {
         HStack(spacing: 10) {
             Image(systemName: sleepTimer.mode == .off ? "moon" : "moon.fill")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(sleepTimer.mode == .off ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
+                .foregroundStyle(sleepTimer.mode == .off ? Color.secondary : Color.accentColor)
                 .frame(width: 18)
 
             // 步进减

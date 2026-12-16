@@ -1,17 +1,16 @@
 import Foundation
-import Observation
+import Combine
 
 /// 书签管理服务（由 `AppDatabase.bookmarks` 提供原子 SQLite 事务存储，零并发覆盖风险）。
 @MainActor
-@Observable
-class BookmarkService {
+class BookmarkService: ObservableObject {
     static let shared = BookmarkService()
 
     private let database: AppDatabase
     private let readySignal = AsyncReadySignal()
-    private(set) var isReady = false
+    @Published private(set) var isReady = false
     /// 轻量按 `bookKey` 分组的内存缓存，增删即时同步。
-    private var cache: [String: [Bookmark]] = [:]
+    @Published private var cache: [String: [Bookmark]] = [:]
 
     func waitUntilReady() async {
         if isReady { return }

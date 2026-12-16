@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 样式编辑：外观（CSS / JS）+ 绑定哪些规则。
 struct HighlightStyleEditorView: View {
-    @State private var settings = ReadingSettings.shared
+    @StateObject private var settings = ReadingSettings.shared
     @State private var draft: HighlightStyle
     @State private var errors: [ReaderContentPreviewError] = []
     @State private var confirmDelete = false
@@ -155,7 +155,7 @@ struct HighlightStyleEditorView: View {
             HStack(spacing: 10) {
                 Image(systemName: isBound ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isBound ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(isBound ? Color.accentColor : Color(uiColor: .tertiaryLabel))
                 Text(rule.name)
                     .appThemeText(rule.enabled ? .primary : .secondary)
                 Spacer(minLength: 8)

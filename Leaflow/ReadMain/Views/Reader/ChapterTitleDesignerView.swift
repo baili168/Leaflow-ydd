@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
@@ -10,10 +11,10 @@ struct ChapterTitleDesignerView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
-    @State private var bridge = ChapterTitleDesignerBridge()
+    @StateObject private var bridge = ChapterTitleDesignerBridge()
     @State private var showImageImporter = false
     @State private var showPhotoPicker = false
-    @State private var photoPickerItem: PhotosPickerItem?
+    @State private var photoPickerItem: LFPhotosPickerItem?
     @State private var errorMessage: String?
     @State private var isApplying = false
 
@@ -44,7 +45,7 @@ struct ChapterTitleDesignerView: View {
             ) { result in
                 handleImageImport(result)
             }
-            .photosPicker(isPresented: $showPhotoPicker, selection: $photoPickerItem, matching: .images)
+            .lfPhotosPicker(isPresented: $showPhotoPicker, selection: $photoPickerItem, matching: .images)
             .alert("设计器错误", isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
@@ -85,10 +86,10 @@ struct ChapterTitleDesignerView: View {
                     }
                 )
             }
-            .onChange(of: colorScheme) {
+            .lfOnChange(of: colorScheme) {
                 bridge.sendTheme(colorScheme)
             }
-            .onChange(of: photoPickerItem) { _, newItem in
+            .lfOnChange(of: photoPickerItem) { _, newItem in
                 handlePhotoImport(newItem)
             }
     }
@@ -114,7 +115,7 @@ struct ChapterTitleDesignerView: View {
         }
     }
 
-    private func handlePhotoImport(_ item: PhotosPickerItem?) {
+    private func handlePhotoImport(_ item: LFPhotosPickerItem?) {
         guard let item else { return }
         Task {
             defer { photoPickerItem = nil }
@@ -140,7 +141,7 @@ struct ChapterTitleDesignerView: View {
         bridge.insertAsset(asset)
     }
 
-    private func preferredPhotoContentType(for item: PhotosPickerItem) -> UTType? {
+    private func preferredPhotoContentType(for item: LFPhotosPickerItem) -> UTType? {
         item.supportedContentTypes.first(where: { $0.conforms(to: .image) })
     }
 
@@ -151,8 +152,7 @@ struct ChapterTitleDesignerView: View {
 }
 
 struct ChapterTitleDesignerWebView: UIViewRepresentable {
-    let bridge: ChapterTitleDesignerBridge
-
+    @ObservedObject var bridge: ChapterTitleDesignerBridge
     private final class WeakDesignerMessageHandler: NSObject, WKScriptMessageHandler {
         private weak var target: (any WKScriptMessageHandler)?
         init(target: any WKScriptMessageHandler) { self.target = target }
@@ -194,8 +194,7 @@ struct ChapterTitleDesignerWebView: UIViewRepresentable {
 }
 
 @MainActor
-@Observable
-final class ChapterTitleDesignerBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+final class ChapterTitleDesignerBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, ObservableObject {
     enum MessageName: String, CaseIterable {
         case requestImportImageFromPhotos
         case requestImportImageFromFiles
@@ -205,15 +204,15 @@ final class ChapterTitleDesignerBridge: NSObject, WKScriptMessageHandler, WKNavi
     }
 
     private weak var webView: WKWebView?
-    private var initialConfig = ChapterTitleConfig.default
-    private var pendingInit = false
-    private var hasLoaded = false
-    private var sessionImportedAssetIds = Set<String>()
-    private var lastDraftPayload: ChapterTitleDesignerSavePayload?
-    private var onRequestImportImageFromPhotos: (() -> Void)?
-    private var onRequestImportImageFromFiles: (() -> Void)?
-    private var onApply: ((ChapterTitleDesignerSavePayload) -> Void)?
-    private var onError: ((String) -> Void)?
+    @Published private var initialConfig = ChapterTitleConfig.default
+    @Published private var pendingInit = false
+    @Published private var hasLoaded = false
+    @Published private var sessionImportedAssetIds = Set<String>()
+    @Published private var lastDraftPayload: ChapterTitleDesignerSavePayload?
+    @Published private var onRequestImportImageFromPhotos: (() -> Void)?
+    @Published private var onRequestImportImageFromFiles: (() -> Void)?
+    @Published private var onApply: ((ChapterTitleDesignerSavePayload) -> Void)?
+    @Published private var onError: ((String) -> Void)?
 
     func configure(
         initialConfig: ChapterTitleConfig,

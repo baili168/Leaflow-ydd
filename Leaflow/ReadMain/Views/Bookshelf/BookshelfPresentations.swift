@@ -30,11 +30,12 @@ struct BookshelfReaderPresentation: Identifiable {
 private struct BookshelfPresentationsModifier: ViewModifier {
     @State private var readerPresentation: BookshelfReaderPresentation?
     @State private var continueImportQueue = false
-    @Bindable var vm: BookshelfViewModel
-    let bookService: BookService
-    let localBookService: LocalBookService
-    let tabSelection: TabSelection
-    @Binding var showingImport: Bool
+    @ObservedObject var vm: BookshelfViewModel
+    @ObservedObject var bookService: BookService
+    @ObservedObject var localBookService: LocalBookService
+    @ObservedObject var tabSelection: TabSelection
+    @Binding
+    var showingImport: Bool
     @Binding var isEditing: Bool
     @Binding var selectedBooks: Set<String>
     @Binding var readingItem: BookshelfItem?
@@ -91,11 +92,9 @@ private struct BookshelfPresentationsModifier: ViewModifier {
                     Text("\(result.total)本书中有\(result.failed)本更新失败，已保留缓存章节")
                 }
             }
-            .alert("新建分组", isPresented: $showAddGroup) {
-                TextField("分组名称", text: $newGroupName)
-                Button("取消", role: .cancel) { newGroupName = "" }
-                Button("创建", action: createGroup)
-            }
+            .settingsTextInputAlert("新建分组", isPresented: $showAddGroup, text: $newGroupName,
+                                    placeholder: "分组名称", confirmTitle: "创建",
+                                    onConfirm: createGroup, onCancel: { newGroupName = "" })
             .sheet(isPresented: $showGroupPicker) {
                 GroupPickerView(bookIds: selectedNetworkBookIds, localBookIds: selectedLocalBookIds) {
                     showGroupPicker = false
@@ -131,7 +130,7 @@ private struct BookshelfPresentationsModifier: ViewModifier {
             } message: {
                 Text("是否逐本调整书籍信息？选择「直接导入」将使用默认信息批量导入。")
             }
-            .onChange(of: localBookService.pendingExternalImportFile?.id) {
+            .lfOnChange(of: localBookService.pendingExternalImportFile?.id) {
                 handlePendingExternalImport()
             }
             .task(id: readingItem?.id) {
@@ -209,7 +208,7 @@ private struct BookshelfPresentationsModifier: ViewModifier {
 }
 
 private struct BookshelfImportProgressOverlay: View {
-    @Bindable var vm: BookshelfViewModel
+    @ObservedObject var vm: BookshelfViewModel
 
     var body: some View {
         ZStack {

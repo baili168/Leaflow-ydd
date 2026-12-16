@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import UIKit
 
 /// 网盘备份/恢复的运行控制器（单例）。
@@ -8,8 +8,7 @@ import UIKit
 /// 而不是写在某个 View 的 @State 上。这样用户返回上级页面、销毁 BackupView，
 /// 正在进行的上传/下载也不会中断；再次进入页面能继续看到实时进度。
 @MainActor
-@Observable
-final class CloudSyncController {
+final class CloudSyncController: ObservableObject {
     static let shared = CloudSyncController()
     private init() {}
 
@@ -20,25 +19,25 @@ final class CloudSyncController {
         case restoring
     }
 
-    private(set) var phase: Phase = .idle
-    private(set) var statusText: String?
-    private(set) var errorText: String?
-    private(set) var lastBackup: Date?
+    @Published private(set) var phase: Phase = .idle
+    @Published private(set) var statusText: String?
+    @Published private(set) var errorText: String?
+    @Published private(set) var lastBackup: Date?
 
     /// 恢复成功后的提示文案（供页面展示），nil 表示无
-    private(set) var restoreResultMessage: String?
+    @Published private(set) var restoreResultMessage: String?
 
     /// 预览到的待确认 manifest（恢复前展示给用户确认）
-    var pendingRestoreManifest: BackupManifest?
+    @Published var pendingRestoreManifest: BackupManifest?
     /// 触发恢复确认弹窗
-    var showRestoreConfirm = false
+    @Published var showRestoreConfirm = false
 
     /// 运行中的任务句柄，持有以脱离 View 生命周期
-    private var runningTask: Task<Void, Never>?
+    @Published private var runningTask: Task<Void, Never>?
     /// 同步可取消引用，供 UIKit `BackgroundTaskLease` 过期回调同步取消（零异步延迟）
     private let activeTaskCancelRef = LockedState<Task<Void, Never>?>(nil)
-    private var refreshTask: Task<Void, Never>?
-    private var refreshGeneration: UInt64 = 0
+    @Published private var refreshTask: Task<Void, Never>?
+    @Published private var refreshGeneration: UInt64 = 0
 
     var isBackingUp: Bool { phase == .backingUp }
     var isRestoring: Bool { phase == .previewing || phase == .restoring }

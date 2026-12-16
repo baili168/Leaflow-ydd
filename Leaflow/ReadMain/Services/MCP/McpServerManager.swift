@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -16,8 +16,7 @@ struct McpRequestLogEntry: Identifiable, Sendable {
 /// App-wide singleton managing the embedded BookSource MCP HTTP server.
 /// Runs independently of any foreground View and persists enabled/port settings across launches.
 @MainActor
-@Observable
-final class McpServerManager {
+final class McpServerManager: ObservableObject {
     static let shared = McpServerManager()
 
     private enum DefaultsKey {
@@ -28,25 +27,25 @@ final class McpServerManager {
     static let defaultPort: Int = 1122
     private static let maxLogCount = 50
 
-    var isEnabled: Bool {
+    @Published var isEnabled: Bool {
         didSet { UserDefaults.standard.set(isEnabled, forKey: DefaultsKey.enabled) }
     }
 
-    var port: Int {
+    @Published var port: Int {
         didSet { UserDefaults.standard.set(port, forKey: DefaultsKey.port) }
     }
 
-    private(set) var isRunning = false
-    private(set) var listeningPort: UInt16 = 0
-    private(set) var lanAddresses: [String] = []
-    private(set) var lastError: String?
-    private(set) var recentLogs: [McpRequestLogEntry] = []
+    @Published private(set) var isRunning = false
+    @Published private(set) var listeningPort: UInt16 = 0
+    @Published private(set) var lanAddresses: [String] = []
+    @Published private(set) var lastError: String?
+    @Published private(set) var recentLogs: [McpRequestLogEntry] = []
 
-    @ObservationIgnored private var server: McpHttpServer?
-    @ObservationIgnored private var startTask: Task<Void, Never>?
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    private var server: McpHttpServer?
+    private var startTask: Task<Void, Never>?
+    private var observers: [NSObjectProtocol] = []
     #if canImport(UIKit)
-    @ObservationIgnored private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+    private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
     #endif
 
     var endpoints: [String] {

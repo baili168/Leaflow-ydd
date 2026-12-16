@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// 自动备份频率
 enum AutoBackupFrequency: String, CaseIterable, Identifiable, Sendable {
@@ -103,8 +103,7 @@ enum SyncCategory: String, CaseIterable, Identifiable, Sendable {
 
 /// 备份与 iCloud 同步的勾选偏好（备份与恢复共用同一套开关）
 @MainActor
-@Observable
-final class BackupSyncPreferences {
+final class BackupSyncPreferences: ObservableObject {
     static let shared = BackupSyncPreferences()
 
     private static let storageKey = "BackupSyncEnabledCategories"
@@ -112,11 +111,11 @@ final class BackupSyncPreferences {
     private static let autoBackupFrequencyKey = "BackupAutoBackupFrequency"
     private static let lastAutoBackupDateKey = "BackupLastAutoBackupDate"
 
-    private(set) var enabled: Set<SyncCategory>
-    var autoBackupFrequency: AutoBackupFrequency {
+    @Published private(set) var enabled: Set<SyncCategory>
+    @Published var autoBackupFrequency: AutoBackupFrequency {
         didSet { UserDefaults.standard.set(autoBackupFrequency.rawValue, forKey: Self.autoBackupFrequencyKey) }
     }
-    private(set) var lastAutoBackupDate: Date?
+    @Published private(set) var lastAutoBackupDate: Date?
 
     private init() {
         let initialEnabled: Set<SyncCategory>

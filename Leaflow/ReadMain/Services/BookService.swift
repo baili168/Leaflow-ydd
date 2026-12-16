@@ -1,20 +1,21 @@
 import Foundation
-import Observation
+import Combine
 
 @MainActor
-@Observable
-class BookService {
+class BookService: ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
     static let shared = BookService()
 
     let database: AppDatabase
 
-    var bookshelf: [Book] = []
-    var groups: [BookGroup] = []
-    var isLoading = false
-    var errorMessage: String?
+    @Published var bookshelf: [Book] = []
+    @Published var groups: [BookGroup] = []
+    @Published var isLoading = false
+    @Published var errorMessage: String?
 
     private let readySignal = AsyncReadySignal()
-    private(set) var isReady = false
+    @Published private(set) var isReady = false
 
     func waitUntilReady() async {
         if isReady { return }
@@ -27,12 +28,12 @@ class BookService {
         return appError
     }
 
-    private(set) var readTimesVersion: Int = 0
-    private(set) var pinnedBooksVersion: Int = 0
-    private(set) var pinnedExploreSources: Set<String> = []
-    private(set) var pinnedExploreVersion: Int = 0
+    @Published private(set) var readTimesVersion: Int = 0
+    @Published private(set) var pinnedBooksVersion: Int = 0
+    @Published private(set) var pinnedExploreSources: Set<String> = []
+    @Published private(set) var pinnedExploreVersion: Int = 0
     /// In-memory tracking of books that already ran `getBookInfo` this session.
-    private var completedBookInfoKeys: Set<String> = []
+    @Published private var completedBookInfoKeys: Set<String> = []
 
     func hasCompletedBookInfo(for book: Book) -> Bool {
         completedBookInfoKeys.contains(book.chapterCacheKey)
@@ -62,6 +63,11 @@ class BookService {
             await readySignal.signal()
             Logger.info("BookService 就绪, 书架: \(bookshelf.count) 本", module: .bookService)
         }
+
+        childObservations = forwardObservableChanges(
+            from: [chapterCache.objectWillChange, sourceService.objectWillChange],
+            to: objectWillChange
+        )
     }
 
     // MARK: - SQLite 书架存储 & JVM appDb.bookDao 同步

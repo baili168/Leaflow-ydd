@@ -15,8 +15,8 @@ struct ChangeCoverView: View {
     @State private var activeRunID = UUID()
     @State private var seenCoverUrls: Set<String> = []
 
-    private var sourceService: SourceService { SourceService.shared }
-    private var settings: ReadingSettings { ReadingSettings.shared }
+    @ObservedObject private var sourceService = SourceService.shared
+    @ObservedObject private var settings = ReadingSettings.shared
 
     struct CoverOption: Identifiable, Equatable {
         let id: String
@@ -31,7 +31,7 @@ struct ChangeCoverView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
                     if isSearching || !coverResults.isEmpty {
@@ -39,7 +39,7 @@ struct ChangeCoverView: View {
                     }
 
                     if coverResults.isEmpty && !isSearching {
-                        ContentUnavailableView(
+                        LFContentUnavailableView(
                             "暂无封面",
                             systemImage: "photo",
                             description: Text("未找到可用封面，可点击刷新重试")
@@ -54,7 +54,7 @@ struct ChangeCoverView: View {
             .navigationTitle("换封面")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         seenCoverUrls.removeAll()
                         coverResults.removeAll()
@@ -69,7 +69,7 @@ struct ChangeCoverView: View {
                     }
                     .disabled(isSearching)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     if isSearching {
                         Button {
                             stopCurrentSearch()
@@ -88,8 +88,8 @@ struct ChangeCoverView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .lfPresentationDetents([.medium, .large])
+        .lfPresentationDragIndicator(.visible)
         .modifier(GlobalJSToastModifier())
         .task {
             await searchCovers()

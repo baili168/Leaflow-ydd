@@ -1,0 +1,2 @@
+# Native build scripts run on macOS/GitHub runners even when edited on Windows.
+*.sh text eol=lf

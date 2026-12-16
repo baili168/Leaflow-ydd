@@ -30,7 +30,7 @@ struct BookTagBadge: View {
     let text: String
 
     @Environment(\.colorScheme) private var colorScheme
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     var body: some View {
         Text(text)
@@ -109,16 +109,24 @@ struct BookMetadataTagWrap: View {
 
     var body: some View {
         GlassBatchContainer(spacing: 5) {
-            BookTagFlowLayout(horizontalSpacing: 5, verticalSpacing: 6) {
-                ForEach(metadata.tags.indices, id: \.self) { index in
-                    BookTagBadge(text: metadata.tags[index])
-                        .lineLimit(1)
+            if #available(iOS 16.0, *) {
+                BookTagFlowLayout(horizontalSpacing: 5, verticalSpacing: 6) {
+                    ForEach(metadata.tags.indices, id: \.self) { index in
+                        BookTagBadge(text: metadata.tags[index]).lineLimit(1)
+                    }
+                }
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), alignment: .leading)], alignment: .leading, spacing: 6) {
+                    ForEach(metadata.tags.indices, id: \.self) { index in
+                        BookTagBadge(text: metadata.tags[index]).lineLimit(1)
+                    }
                 }
             }
         }
     }
 }
 
+@available(iOS 16.0, *)
 private struct BookTagFlowLayout: Layout {
     let horizontalSpacing: CGFloat
     let verticalSpacing: CGFloat
@@ -219,7 +227,7 @@ struct BookProgressBar: View {
 
 private struct BookshelfProgressBadgeBackgroundModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     func body(content: Content) -> some View {
         let effectiveScheme = themeManager.effectiveColorScheme(for: colorScheme)
@@ -233,7 +241,7 @@ private struct BookshelfProgressBadgeBackgroundModifier: ViewModifier {
 }
 
 private struct BookshelfListCoverCornerModifier: ViewModifier {
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
 
     func body(content: Content) -> some View {
         let _ = themeManager.themeVersion
@@ -244,6 +252,8 @@ private struct BookshelfListCoverCornerModifier: ViewModifier {
 
 /// 进度条玻璃效果修饰器
 private struct ProgressBarGlassModifier: ViewModifier {
+    @ObservedObject private var observedAppThemeManager = AppThemeManager.shared
+
     func body(content: Content) -> some View {
         if AppThemeManager.shared.progressBarsFollowAppearance,
            AppThemeManager.shared.disableGlassEffect {
@@ -254,7 +264,7 @@ private struct ProgressBarGlassModifier: ViewModifier {
                 .background(Capsule().fill(.ultraThinMaterial).opacity(AppThemeManager.shared.frostedGlassOpacity))
         } else {
             content
-                .glassEffect(.regular, in: .capsule)
+                .lfGlassEffect(interactive: false, in: .capsule)
         }
     }
 }
@@ -340,13 +350,13 @@ private struct NetworkBookActionsModifier: ViewModifier {
                         schedulePendingReaderOpenIfPossible()
                     }
                 )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.hidden)
+                .lfPresentationDetents([.medium, .large])
+                .lfPresentationDragIndicator(.hidden)
             }
-            .onChange(of: showActionSheet) { _, _ in
+            .lfOnChange(of: showActionSheet) { _, _ in
                 schedulePendingReaderOpenIfPossible()
             }
-            .onChange(of: pendingReaderBook?.id) { _, _ in
+            .lfOnChange(of: pendingReaderBook?.id) { _, _ in
                 schedulePendingReaderOpenIfPossible()
             }
     }
@@ -355,7 +365,7 @@ private struct NetworkBookActionsModifier: ViewModifier {
         guard !showActionSheet, let pendingBook = pendingReaderBook else { return }
         pendingReaderBook = nil
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(80))
+            try? await RuntimeSleep.sleep(for: .milliseconds(80))
             onOpenReader(pendingBook)
         }
     }
@@ -380,8 +390,8 @@ struct BookGridItem: View {
 
     /// 异步加载后的缓存（仅在预加载未命中时使用）
     @State private var asyncChapterCount: Int?
-    @Environment(ChapterCacheService.self) private var chapterCache
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var chapterCache: ChapterCacheService
+    @EnvironmentObject private var bookService: BookService
 
     /// 优先同步缓存，回退到异步加载结果
     private var cachedChapterCount: Int {
@@ -490,8 +500,8 @@ struct BookCardItem: View {
     /// 异步加载后的缓存（仅在预加载未命中时使用）
     @State private var asyncChapterCount: Int?
     @State private var asyncLatestChapter: String?
-    @Environment(ChapterCacheService.self) private var chapterCache
-    @Environment(BookService.self) private var bookService
+    @EnvironmentObject private var chapterCache: ChapterCacheService
+    @EnvironmentObject private var bookService: BookService
 
     /// 优先同步缓存，回退到异步加载结果
     private var cachedChapterCount: Int {
@@ -679,13 +689,13 @@ struct GroupPickerView: View {
     let bookIds: [String]
     var localBookIds: [String] = []
     let onDone: () -> Void
-    @Environment(BookService.self) private var bookService
-    @Environment(LocalBookService.self) private var localBookService
+    @EnvironmentObject private var bookService: BookService
+    @EnvironmentObject private var localBookService: LocalBookService
     @State private var newGroupName = ""
     @State private var showNewGroup = false
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 Button {
                     applyGroup(nil)
@@ -715,19 +725,16 @@ struct GroupPickerView: View {
                     }
                 }
             }
-            .alert("新建分组", isPresented: $showNewGroup) {
-                TextField("分组名称", text: $newGroupName)
-                Button("取消", role: .cancel) { newGroupName = "" }
-                Button("创建") {
+            .settingsTextInputAlert("新建分组", isPresented: $showNewGroup, text: $newGroupName,
+                                    placeholder: "分组名称", confirmTitle: "创建", onConfirm: {
                     let name = newGroupName.trimmingCharacters(in: .whitespaces)
                     guard !name.isEmpty else { return }
                     _ = bookService.addGroup(name: name)
                     applyGroup(name)
                     newGroupName = ""
-                }
-            }
+                }, onCancel: { newGroupName = "" })
         }
-        .presentationDetents([.medium])
+        .lfPresentationDetents([.medium])
     }
 
     private func applyGroup(_ groupName: String?) {

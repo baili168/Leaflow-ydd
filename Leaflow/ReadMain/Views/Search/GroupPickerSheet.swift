@@ -7,7 +7,7 @@ struct GroupPickerSheet: View {
     @Binding var selectedGroups: Set<String>
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 Section {
                     Button {
@@ -57,13 +57,13 @@ struct GroupPickerSheet: View {
             .navigationTitle("选择分组")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { dismiss() }
-                        .fontWeight(.medium)
+                        .lfFontWeight(.medium)
                 }
             }
             .glassSettingsListStyle()
         }
-        .presentationDetents([.medium, .large])
+        .lfPresentationDetents([.medium, .large])
     }
 }

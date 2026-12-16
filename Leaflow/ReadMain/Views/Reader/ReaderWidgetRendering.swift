@@ -402,8 +402,8 @@ extension ReaderWidgetRendering where Self: UIViewController {
                 .withBaselineOffset(fromBottom: baseImage.baselineOffsetFromBottom ?? 0)
                 .withRenderingMode(.alwaysOriginal)
         }
-                let image: UIImage?
-        if let variableValue {
+        let image: UIImage?
+        if #available(iOS 16.0, *), let variableValue {
             image = UIImage(systemName: symbolName, variableValue: variableValue, configuration: config)
         } else {
             image = UIImage(systemName: symbolName, withConfiguration: config)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 备份网盘配置页（二级页）：选择激活的备份目的地，管理 WebDAV 配置
 struct CloudDriveSettingsView: View {
-    @State private var store = BackupDestinationStore.shared
+    @StateObject private var store = BackupDestinationStore.shared
     @State private var sheetItem: SheetItem?
     @State private var configToDelete: WebDAVConfig?
     @State private var showDeleteConfirm = false
@@ -139,8 +139,8 @@ struct CloudDriveSettingsView: View {
                 Spacer()
                 if isActive {
                     Image(systemName: "checkmark")
-                        .foregroundStyle(.tint)
-                        .fontWeight(.semibold)
+                        .foregroundColor(.accentColor)
+                        .font(.body.weight(.semibold))
                 }
             }
         }

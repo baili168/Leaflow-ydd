@@ -1100,7 +1100,7 @@ private final class InlineSVGImageRenderer: NSObject {
         }
 
         let timeout = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            do { try await RuntimeSleep.sleep(for: .seconds(10)) } catch { return }
             self?.finish(jobID, image: nil)
         }
         webView.navigationDelegate = delegate

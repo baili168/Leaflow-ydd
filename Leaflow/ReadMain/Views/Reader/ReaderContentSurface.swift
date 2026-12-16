@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ReaderContentSurface<MenuOverlay: View, WidgetOverlay: View>: View {
     @Environment(\.displayScale) private var displayScale
-    let vm: ReaderViewModel
+    @ObservedObject var vm: ReaderViewModel
     let colorVersion: Int
     let readerColorScheme: ColorScheme
     let gestureDismissController: ReaderPresentationDismissController
@@ -65,12 +65,12 @@ struct ReaderContentSurface<MenuOverlay: View, WidgetOverlay: View>: View {
                     vm.requestRebuild()
                 }
             }
-            .onChange(of: geometry.size) { _, newSize in
+            .lfOnChange(of: geometry.size) { _, newSize in
                 if vm.updatePaginationBoundsIfNeeded(size: newSize) {
                     vm.requestRebuild()
                 }
             }
-            .onChange(of: showMenu) { _, isOpen in
+            .lfOnChange(of: showMenu) { _, isOpen in
                 if isOpen {
                     isSliderChanging = false
                     chapterSliderDraftValue = nil
@@ -183,7 +183,7 @@ struct ReaderContentSurface<MenuOverlay: View, WidgetOverlay: View>: View {
                 )
                 vm.activateCurrentVisiblePages(visibleIndices, reason: "surface.onAppear")
             }
-            .onChange(of: vm.currentPageIndex) { oldIndex, newIndex in
+            .lfOnChange(of: vm.currentPageIndex) { oldIndex, newIndex in
                 guard oldIndex != newIndex else { return }
                 let didChangeLogicalPage = vm.onPageIndexChanged(from: oldIndex, to: newIndex)
                 guard didChangeLogicalPage else { return }
@@ -210,7 +210,7 @@ struct ReaderContentSurface<MenuOverlay: View, WidgetOverlay: View>: View {
 }
 
 private struct ReaderContentBackground: View {
-    let settings: ReadingSettings
+    @ObservedObject var settings: ReadingSettings
     let size: CGSize
 
     var body: some View {
@@ -230,7 +230,7 @@ private struct ReaderContentBackground: View {
 }
 
 private struct ReaderLoadingView: View {
-    let settings: ReadingSettings
+    @ObservedObject var settings: ReadingSettings
     var showsIndicator = true
     let onTap: () -> Void
 

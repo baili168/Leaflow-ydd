@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import UIKit
 
 extension Notification.Name {
@@ -8,15 +8,14 @@ extension Notification.Name {
 
 /// 书源管理与 SQLite 持久化服务（解析 100% 委托给 JVM `LegadoWebBookClient`）
 @MainActor
-@Observable
-class SourceService {
+class SourceService: ObservableObject {
 
     static let shared = SourceService()
 
     let database: AppDatabase
 
     /// 内存有序书源列表；每次变更同步重建 `sourceIndex`，保证 `getSource(byUrl:)` 真 O(1) 强一致。
-    var bookSources: [BookSource] = [] {
+    @Published var bookSources: [BookSource] = [] {
         didSet {
             guard !(oldValue.isEmpty && bookSources.isEmpty) else { return }
             rebuildIndexSynchronously()
@@ -25,10 +24,10 @@ class SourceService {
         }
     }
 
-    private var sourceIndex: [String: BookSource] = [:]
+    @Published private var sourceIndex: [String: BookSource] = [:]
 
-    var isLoading = false
-    var errorMessage: String?
+    @Published var isLoading = false
+    @Published var errorMessage: String?
 
     @discardableResult
     func reportError(_ appError: AppError) -> AppError {
@@ -46,11 +45,11 @@ class SourceService {
         return appError
     }
 
-    var hasLoadedOnce = false
-    @ObservationIgnored var isLoadingSources = false
+    @Published var hasLoadedOnce = false
+    var isLoadingSources = false
 
-    private var threadCountObserver: NSObjectProtocol?
-    private var lastObservedThreadCount: Int = 0
+    @Published private var threadCountObserver: NSObjectProtocol?
+    @Published private var lastObservedThreadCount: Int = 0
 
     init(database: AppDatabase = .shared) {
         self.database = database

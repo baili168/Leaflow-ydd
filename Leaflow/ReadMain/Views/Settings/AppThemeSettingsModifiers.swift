@@ -1,7 +1,7 @@
 import SwiftUI
 
 private struct AppThemeSettingsLifecycleModifier: ViewModifier {
-    let themeManager: AppThemeManager
+    @ObservedObject var themeManager: AppThemeManager
     let editingDarkMode: Bool
     let syncEditingModeWithActiveTheme: () -> Void
     let syncEditingTheme: () -> Void
@@ -12,16 +12,16 @@ private struct AppThemeSettingsLifecycleModifier: ViewModifier {
                 syncEditingModeWithActiveTheme()
                 syncEditingTheme()
             }
-            .onChange(of: themeManager.currentThemeId) {
+            .lfOnChange(of: themeManager.currentThemeId) {
                 if !editingDarkMode { syncEditingTheme() }
             }
-            .onChange(of: themeManager.darkThemeId) {
+            .lfOnChange(of: themeManager.darkThemeId) {
                 if editingDarkMode { syncEditingTheme() }
             }
-            .onChange(of: editingDarkMode) {
+            .lfOnChange(of: editingDarkMode) {
                 syncEditingTheme()
             }
-            .onChange(of: themeManager.activeThemeModeIsDark) {
+            .lfOnChange(of: themeManager.activeThemeModeIsDark) {
                 if themeManager.followSystemTheme {
                     syncEditingModeWithActiveTheme()
                     syncEditingTheme()
@@ -46,22 +46,22 @@ private struct AppThemeSettingsPresentationsModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("保存主题", isPresented: $showingSaveDialog) {
-                TextField("主题名称", text: $newThemeName)
-                Button("保存", action: saveNewTheme)
-                Button("取消", role: .cancel) { }
-            }
+            .settingsTextInputAlert(
+                "保存主题", isPresented: $showingSaveDialog,
+                text: $newThemeName, placeholder: "主题名称",
+                confirmTitle: "保存", onConfirm: saveNewTheme
+            )
             .alert("删除主题", isPresented: $showingDeleteConfirm) {
                 Button("删除", role: .destructive, action: confirmDeleteTheme)
                 Button("取消", role: .cancel) { themeToDelete = nil }
             } message: {
                 Text("确定要删除「\(themeToDelete?.name ?? "")」吗？")
             }
-            .alert("重命名主题", isPresented: $showingRenameDialog) {
-                TextField("新名称", text: $renameText)
-                Button("确定", action: renameTheme)
-                Button("取消", role: .cancel) { themeToRename = nil }
-            }
+            .settingsTextInputAlert(
+                "重命名主题", isPresented: $showingRenameDialog,
+                text: $renameText, placeholder: "新名称", confirmTitle: "确定",
+                onConfirm: renameTheme, onCancel: { themeToRename = nil }
+            )
             .alert("操作失败", isPresented: $showingImportError) {
                 Button("确定", role: .cancel) { }
             } message: {

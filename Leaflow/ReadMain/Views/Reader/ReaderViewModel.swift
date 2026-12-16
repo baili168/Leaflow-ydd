@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 import AVFoundation
 
 func shouldConsumeInitialReaderRepaginationRequest(
@@ -67,11 +67,12 @@ private enum LoadingIndicatorOwner: Equatable {
 /// - `ReaderViewModel+Navigation.swift` — 章节导航与换源
 /// - `ReaderViewModel+Speech.swift`     — 语音朗读控制
 @MainActor
-@Observable
-class ReaderViewModel {
+class ReaderViewModel: ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
     
     // MARK: - Services (构造器注入，默认使用 shared 单例)
-    // 使用具体类型而非协议，因为 @Observable 追踪仅对具体类型生效。
+    // 使用具体类型以订阅服务的 ObservableObject 变更通知。
     // 测试时通过子类覆写注入 Mock（见 ServiceProtocols.swift 说明）。
     
     let bookService: BookService
@@ -83,10 +84,10 @@ class ReaderViewModel {
     
     // MARK: - Book & Chapter State
     
-    var book: Book
-    var chapterReaderAccessURLs: [Int: String] = [:]
-    @ObservationIgnored private var cachedDisplayTitles: [Int: (rulesVersion: Int, title: String)] = [:]
-    var chapters: [Chapter] = [] {
+    @Published var book: Book
+    @Published var chapterReaderAccessURLs: [Int: String] = [:]
+    private var cachedDisplayTitles: [Int: (rulesVersion: Int, title: String)] = [:]
+    @Published var chapters: [Chapter] = [] {
         didSet {
             chapterReaderAccessURLs.removeAll()
             cachedDisplayTitles.removeAll()
@@ -129,7 +130,7 @@ class ReaderViewModel {
     // 所有与「章节加载 / 分页 / 当前页 / 渲染输出」相关的状态都归属于 store。
     // ReaderViewModel 通过计算属性代理 (下方) 向外保持旧 API 不变，
     // 但代码应尽量通过 store 的原子方法写入，以保证状态一致性。
-    @ObservationIgnored let chapterStore: ChapterStateStore
+    let chapterStore: ChapterStateStore
 
     // MARK: - Proxy properties (向后兼容旧访问点)
     var currentChapterIndex: Int {
@@ -167,85 +168,85 @@ class ReaderViewModel {
 
     // MARK: - WebView Vertical Scroll State
 
-    var webViewScrollProgress: WebViewScrollProgress?
-    var webViewNavigationVersion = 0
-    var webViewSettingsVersion = 0
-    var webViewRequestedChapterIndex: Int?
+    @Published var webViewScrollProgress: WebViewScrollProgress?
+    @Published var webViewNavigationVersion = 0
+    @Published var webViewSettingsVersion = 0
+    @Published var webViewRequestedChapterIndex: Int?
     
     // MARK: - Loading State
     
-    var loadingIndicatorMessage: String? = nil
-    var isBlockingOperationInProgress = false
-    var isRestoringCachedBook = false
-    @ObservationIgnored var indicatorGeneration: Int = 0
-    @ObservationIgnored private var loadingIndicatorOwner: LoadingIndicatorOwner? = nil
-    @ObservationIgnored var isPreloading = false
+    @Published var loadingIndicatorMessage: String? = nil
+    @Published var isBlockingOperationInProgress = false
+    @Published var isRestoringCachedBook = false
+    var indicatorGeneration: Int = 0
+    private var loadingIndicatorOwner: LoadingIndicatorOwner? = nil
+    var isPreloading = false
     /// 初始加载或重分页期间为 true，用于合并重分页请求
-    @ObservationIgnored var isBuildingPages = false
-    @ObservationIgnored var pageBuildGeneration: UInt64 = 0
+    var isBuildingPages = false
+    var pageBuildGeneration: UInt64 = 0
     /// 渲染层重建已排队或执行中。用于延后颜色/样式-only 刷新，避免先重画旧分页再重分页。
-    var isRenderRebuildPending = false
+    @Published var isRenderRebuildPending = false
     /// 渲染层完成提交后递增，用于让新分页提交时同步刷新颜色和背景。
-    var renderCommitVersion = 0
-    var paginationFailure: String?
-    @ObservationIgnored var paginationNeedsForegroundRetry = false
-    var loadError: String? = nil
+    @Published var renderCommitVersion = 0
+    @Published var paginationFailure: String?
+    var paginationNeedsForegroundRetry = false
+    @Published var loadError: String? = nil
     
     // MARK: - Page Navigation State (内部追踪，不驱动 UI 渲染)
     
-    @ObservationIgnored var suppressedAutoLoadTargetPageIndex: Int?
-    @ObservationIgnored var isPreloadEnabled = true
+    var suppressedAutoLoadTargetPageIndex: Int?
+    var isPreloadEnabled = true
     /// 预加载被禁用的时间戳，用于定时自动恢复
-    @ObservationIgnored var preloadDisabledAt: Date?
-    @ObservationIgnored var lastPageIndex = 0
-    @ObservationIgnored var lastPageMoveWasBackward = false
-    @ObservationIgnored var lastPageMoveWasForward = false
+    var preloadDisabledAt: Date?
+    var lastPageIndex = 0
+    var lastPageMoveWasBackward = false
+    var lastPageMoveWasForward = false
     /// 回翻到占位页后加载完成时，应跳到该章节的最后一页（而非首页）
-    @ObservationIgnored var pendingJumpToLastPageChapter: Int? = nil
+    var pendingJumpToLastPageChapter: Int? = nil
     
     // MARK: - Task Management (内部引用，不驱动 UI 渲染)
     
-    @ObservationIgnored var boundaryLoadTask: Task<Void, Never>?
-    @ObservationIgnored var preloadTask: Task<Void, Never>?
-    @ObservationIgnored var preloadTaskToken = UUID()
-    @ObservationIgnored var backgroundLoadTasks: [Int: Task<Void, Never>] = [:]
-    @ObservationIgnored var sourceChangeTask: Task<Void, Never>?
-    @ObservationIgnored var initialLoadTask: Task<Void, Never>?
-    @ObservationIgnored private var hasPreparedInitialContent = false
-    @ObservationIgnored var preparedOpeningPage: WebPageCurlViewController.OpeningPage?
-    @ObservationIgnored var bookInfoTask: Task<Void, Never>?
+    var boundaryLoadTask: Task<Void, Never>?
+    var preloadTask: Task<Void, Never>?
+    var preloadTaskToken = UUID()
+    var backgroundLoadTasks: [Int: Task<Void, Never>] = [:]
+    var sourceChangeTask: Task<Void, Never>?
+    var initialLoadTask: Task<Void, Never>?
+    private var hasPreparedInitialContent = false
+    var preparedOpeningPage: WebPageCurlViewController.OpeningPage?
+    var bookInfoTask: Task<Void, Never>?
     /// 每个章节当前正在执行的 loadChapterContent Task，用于同章节去重，
     /// 避免 refresh/preload/boundary/bgLoad 并发清空 chapterPages 形成瞬时空洞。
-    @ObservationIgnored var inFlightChapterLoads: [Int: Task<Void, Never>] = [:]
+    var inFlightChapterLoads: [Int: Task<Void, Never>] = [:]
     
     // MARK: - Misc State
     
-    var isBookInBookshelf = false
-    var changeSourceCache = ChangeSourceCache()
+    @Published var isBookInBookshelf = false
+    @Published var changeSourceCache = ChangeSourceCache()
     
     /// 上次应用替换规则时的版本号，用于检测规则是否变更
-    @ObservationIgnored var lastAppliedRulesVersion: Int = -1
+    var lastAppliedRulesVersion: Int = -1
     
     /// 替换净化开关切换时的 Task，避免多次切换并发冲突
-    @ObservationIgnored var toggleReplaceRuleTask: Task<Void, Never>?
+    var toggleReplaceRuleTask: Task<Void, Never>?
 
     /// 防抖合并多次重建请求的 Task
-    @ObservationIgnored var pendingRebuildTask: Task<Void, Never>?
-    @ObservationIgnored var pendingRebuildResyncSpeech = false
-    @ObservationIgnored var pendingFullRebuildRequested = false
-    @ObservationIgnored var pendingRebuildDrainAfterBuild = false
+    var pendingRebuildTask: Task<Void, Never>?
+    var pendingRebuildResyncSpeech = false
+    var pendingFullRebuildRequested = false
+    var pendingRebuildDrainAfterBuild = false
 
     /// 翻页后防抖保存进度的 Task（3 秒无新翻页则自动保存，精确到页）
-    @ObservationIgnored var debouncedSaveTask: Task<Void, Never>?
+    var debouncedSaveTask: Task<Void, Never>?
 
     /// 阅读器原始容器尺寸，用于根据当前设置推导单页/双页下的逻辑分页尺寸。
-    @ObservationIgnored var paginationContainerBounds: CGRect?
+    var paginationContainerBounds: CGRect?
 
     /// 分页使用的逻辑单页尺寸（与 WebView 翻页实际渲染尺寸保持一致）
-    @ObservationIgnored var paginationScreenBounds: CGRect?
+    var paginationScreenBounds: CGRect?
     
     /// 内存警告通知观察者（系统内存压力时触发 trimDistantChapters）
-    @ObservationIgnored nonisolated private let memoryWarningObserver = UncheckedLockedState<(any NSObjectProtocol)?>(nil)
+    nonisolated private let memoryWarningObserver = UncheckedLockedState<(any NSObjectProtocol)?>(nil)
     
     // MARK: - Computed Properties
     
@@ -423,6 +424,11 @@ class ReaderViewModel {
                 await self?.trimDistantChapters()
             }
         }
+
+        childObservations = forwardObservableChanges(
+            from: [bookService.objectWillChange, sourceService.objectWillChange, settings.objectWillChange, replaceService.objectWillChange, chapterCache.objectWillChange, readAloudCoordinator.objectWillChange, chapterStore.objectWillChange, changeSourceCache.objectWillChange, ReadAloudPreferences.shared.objectWillChange, HttpTtsSourceRepository.shared.objectWillChange],
+            to: objectWillChange
+        )
     }
     
     deinit {

@@ -25,7 +25,7 @@ struct SingleSourcePickerSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 ForEach(groupedSources, id: \.group) { group, items in
                     Section(group) {
@@ -52,12 +52,12 @@ struct SingleSourcePickerSheet: View {
             .navigationTitle("选择配置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("取消") { dismiss() }
                 }
             }
             .glassSettingsListStyle()
         }
-        .presentationDetents([.medium, .large])
+        .lfPresentationDetents([.medium, .large])
     }
 }

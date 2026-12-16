@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import Foundation
 import UIKit
@@ -291,29 +292,28 @@ struct ReaderTheme: Codable, Identifiable, Equatable {
 // MARK: - 主题管理器
 
 @MainActor
-@Observable
-class ThemeManager {
+class ThemeManager: ObservableObject {
     static let shared = ThemeManager()
     
     /// 所有可用主题（内置 + 自定义）
-    var themes: [ReaderTheme] = []
+    @Published var themes: [ReaderTheme] = []
     
     /// 当前选中的主题 ID
-    var currentThemeId: String = "default"
+    @Published var currentThemeId: String = "default"
     
     /// 深色模式自动切换配对：light theme id -> dark theme id
-    var darkModePairId: String? = nil
+    @Published var darkModePairId: String? = nil
     
     /// 浅色模式主题 ID（用于自动切换时记住用户的浅色选择）
-    var lightModeThemeId: String = "default"
+    @Published var lightModeThemeId: String = "default"
     
     /// 是否开启深色模式自动切换
-    var autoDarkMode: Bool = false
+    @Published var autoDarkMode: Bool = false
 
     /// 主题应用过程中，设置页的 onChange 不应把程序化同步误判为用户修改。
-    var isApplyingTheme: Bool = false
+    @Published var isApplyingTheme: Bool = false
 
-    @ObservationIgnored private var themeApplyResetTask: Task<Void, Never>?
+    private var themeApplyResetTask: Task<Void, Never>?
     
     private let defaults = UserDefaults.standard
     private let customThemesKey = "customReaderThemes"

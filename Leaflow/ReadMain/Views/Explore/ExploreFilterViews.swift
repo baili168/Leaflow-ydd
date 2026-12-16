@@ -8,7 +8,7 @@ import SwiftUI
 
 /// 紧凑筛选栏：select 筛选器 + 动作控件，横向滚动
 struct ExploreFilterBar: View {
-    @Bindable var engine: ExploreFilterEngine
+    @ObservedObject var engine: ExploreFilterEngine
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -58,7 +58,7 @@ struct ExploreFilterBar: View {
 
 /// 动作控件按钮（button/toggle/text），紧凑与展开两种形态
 struct ExploreActionControlButton: View {
-    @Bindable var engine: ExploreFilterEngine
+    @ObservedObject var engine: ExploreFilterEngine
     let control: ExploreCategory
     let compact: Bool
     let lightweight: Bool
@@ -96,7 +96,7 @@ struct ExploreActionControlButton: View {
 
 /// 全屏分类筛选弹窗
 struct ExploreCategoryFilterSheet: View {
-    @Bindable var engine: ExploreFilterEngine
+    @ObservedObject var engine: ExploreFilterEngine
     let categoryGroups: [ExploreCategoryGroup]
     let selectedCategory: ExploreCategory?
     let onSelectCategory: (ExploreCategory) -> Void
@@ -209,9 +209,9 @@ struct ExploreCategoryFilterSheet: View {
             .padding(.bottom, 32)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .scrollIndicators(.hidden)
-        .onChange(of: searchText) { _, _ in updateDisplayedGroups() }
-        .onChange(of: categoryGroups) { _, _ in updateDisplayedGroups() }
+        .lfScrollIndicators(.hidden)
+        .lfOnChange(of: searchText) { _, _ in updateDisplayedGroups() }
+        .lfOnChange(of: categoryGroups) { _, _ in updateDisplayedGroups() }
         .onAppear { updateDisplayedGroups() }
     }
 

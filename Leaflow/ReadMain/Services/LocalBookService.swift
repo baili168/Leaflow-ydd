@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import UIKit
 
 struct TemporaryBrowserReaderChapter: Sendable {
@@ -10,18 +10,17 @@ struct TemporaryBrowserReaderChapter: Sendable {
 /// 纯原生 Swift 本地书籍服务（TXT / EPUB / PDF），与 JVM 书源引擎完全解耦。
 /// 元数据持久化于 `AppDatabase.local_books`，解析目录与 EPUB 正文缓存于 `ChapterCacheDatabase`（零 `_meta/*.json` 碎文件）。
 @MainActor
-@Observable
-class LocalBookService {
+class LocalBookService: ObservableObject {
     static let shared = LocalBookService()
 
     let database: AppDatabase
     let cacheDatabase: ChapterCacheDatabase
 
-    var localBooks: [LocalBook] = []
-    var isLoading = false
-    private var activeImportCount = 0
-    var pendingExternalImportFile: CopiedImportFile?
-    private(set) var pinnedBooksVersion: Int = 0
+    @Published var localBooks: [LocalBook] = []
+    @Published var isLoading = false
+    @Published private var activeImportCount = 0
+    @Published var pendingExternalImportFile: CopiedImportFile?
+    @Published private(set) var pinnedBooksVersion: Int = 0
 
     private let fileManager = FileManager.default
     private let booksDirectory: URL

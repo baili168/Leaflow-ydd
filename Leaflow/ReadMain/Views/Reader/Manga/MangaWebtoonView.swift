@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 条漫模式 SwiftUI 包装 — 跨章节无缝连续滚动
 struct MangaWebtoonView: UIViewControllerRepresentable {
-    let vm: MangaReaderViewModel
+    @ObservedObject var vm: MangaReaderViewModel
     let onCenterTap: () -> Void
 
     func makeCoordinator() -> Coordinator {

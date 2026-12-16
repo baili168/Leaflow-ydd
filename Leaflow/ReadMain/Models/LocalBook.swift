@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 // MARK: - 本地书籍模型
@@ -195,8 +196,7 @@ nonisolated struct ChapterRule: Identifiable, Codable, Hashable, Sendable {
 
 /// 全局目录规则管理器
 @MainActor
-@Observable
-class ChapterRuleManager {
+class ChapterRuleManager: ObservableObject {
     static let shared = ChapterRuleManager()
 
     /// 预设规则（内置，不可删除）
@@ -219,7 +219,7 @@ class ChapterRuleManager {
     ]
 
     /// 用户自定义规则
-    var customRules: [ChapterRule] = []
+    @Published var customRules: [ChapterRule] = []
 
     /// 所有规则（预设 + 自定义）
     var allRules: [ChapterRule] {

@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 struct ReplaceRuleImportExportView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var replaceService = ReplaceRuleService.shared
+    @StateObject private var replaceService = ReplaceRuleService.shared
     
     @State private var selectedTab: ImportExportTab = .import_
     
@@ -15,7 +15,7 @@ struct ReplaceRuleImportExportView: View {
     }
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 Picker("操作", selection: $selectedTab) {
                     ForEach(ImportExportTab.allCases, id: \.self) { tab in
@@ -34,7 +34,7 @@ struct ReplaceRuleImportExportView: View {
             .navigationTitle("导入/导出规则")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") { dismiss() }
                 }
             }
@@ -91,9 +91,9 @@ struct ReplaceRuleImportExportView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     
-                    ShareLink(
+                    LFShareLink(
                         item: replaceService.exportRules(),
-                        preview: SharePreview("替换净化规则", image: Image(systemName: "text.badge.checkmark"))
+                        preview: LFSharePreview("替换净化规则", image: Image(systemName: "text.badge.checkmark"))
                     ) {
                         Label("分享", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
@@ -112,7 +112,7 @@ struct ReplaceRuleImportExportView: View {
 
 private struct ReplaceRuleImportView: View {
     let dismiss: DismissAction
-    @State private var replaceService = ReplaceRuleService.shared
+    @StateObject private var replaceService = ReplaceRuleService.shared
     
     // 各方式独立状态
     @State private var urlText = ""
@@ -196,7 +196,7 @@ private struct ReplaceRuleImportView: View {
             HStack(spacing: 8) {
                 TextField("https://example.com/rules.json", text: $urlText)
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                    .disableAutocorrection(true)
                     .textContentType(.URL)
                     .font(.system(.body, design: .monospaced))
                 
@@ -226,7 +226,7 @@ private struct ReplaceRuleImportView: View {
                 showFilePicker = true
             } label: {
                 Label("选择文件", systemImage: "folder")
-                    .fontWeight(.medium)
+                    .font(.body.weight(.medium))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)

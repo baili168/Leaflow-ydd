@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 import UIKit
 
 private func isSameAudioBookSession(_ lhs: Book, _ rhs: Book) -> Bool {
@@ -8,11 +8,10 @@ private func isSameAudioBookSession(_ lhs: Book, _ rhs: Book) -> Bool {
 }
 
 @MainActor
-@Observable
-final class AudioPlayerSessionStore {
+final class AudioPlayerSessionStore: ObservableObject {
     static let shared = AudioPlayerSessionStore()
 
-    private(set) var currentViewModel: AudioPlayerViewModel?
+    @Published private(set) var currentViewModel: AudioPlayerViewModel?
 
     private init() {}
 
@@ -60,8 +59,9 @@ struct AudioPlaybackRequest: Sendable {
 /// 职责：加载章节列表 → 获取音频 URL → 调用 AudioBookService 播放 → 管理进度保存
 /// 复用 BookService / SourceService / ChapterCacheService，不涉及文字分页或 TTS。
 @MainActor
-@Observable
-class AudioPlayerViewModel {
+class AudioPlayerViewModel: ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
 
     // MARK: - Services
 
@@ -73,28 +73,28 @@ class AudioPlayerViewModel {
 
     // MARK: - Book & Chapter
 
-    var book: Book
-    var chapters: [Chapter] = []
-    var currentChapterIndex: Int = 0
+    @Published var book: Book
+    @Published var chapters: [Chapter] = []
+    @Published var currentChapterIndex: Int = 0
 
     // MARK: - Loading State
 
-    var loadingMessage: String? = "正在加载…"
-    var loadError: String?
-    var isBookInBookshelf = false
-    var changeSourceCache = ChangeSourceCache()
+    @Published var loadingMessage: String? = "正在加载…"
+    @Published var loadError: String?
+    @Published var isBookInBookshelf = false
+    @Published var changeSourceCache = ChangeSourceCache()
 
     /// 章节进度恢复（seek 轮询）任务
-    @ObservationIgnored private var playTask: Task<Void, Never>?
+    private var playTask: Task<Void, Never>?
     /// 当前章节解析与加载任务（用于快速切章时取消旧任务）
-    @ObservationIgnored private var loadChapterTask: Task<Void, Never>?
-    @ObservationIgnored private var chapterLoadGeneration: UInt64 = 0
+    private var loadChapterTask: Task<Void, Never>?
+    private var chapterLoadGeneration: UInt64 = 0
     /// 预取下一章任务
-    @ObservationIgnored private var prefetchTask: Task<Void, Never>?
+    private var prefetchTask: Task<Void, Never>?
     /// 音频请求内存缓存（key: chapterIndex, value: 已解析的音频请求）
-    private var audioRequestCache: [Int: AudioPlaybackRequest] = [:]
+    @Published private var audioRequestCache: [Int: AudioPlaybackRequest] = [:]
     /// 标记当前播放是否来自磁盘缓存（用于缓存失败时自动回退网络）
-    @ObservationIgnored private var playingFromDiskCache = false
+    private var playingFromDiskCache = false
 
     // MARK: - Computed
 
@@ -159,6 +159,11 @@ class AudioPlayerViewModel {
         self.chapterCache = chapterCache
         self.audioService = audioService
         self.audioCache = audioCache
+
+        childObservations = forwardObservableChanges(
+            from: [bookService.objectWillChange, sourceService.objectWillChange, chapterCache.objectWillChange, audioService.objectWillChange, changeSourceCache.objectWillChange],
+            to: objectWillChange
+        )
     }
 
     // MARK: - Lifecycle

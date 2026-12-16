@@ -138,7 +138,7 @@ final class WebPageCurlViewController: UIViewController, UIPageViewControllerDat
             }
         }
 
-        private nonisolated static let paperRasterCache = OSAllocatedUnfairLock<CachedPaperRaster?>(initialState: nil)
+        private nonisolated static let paperRasterCache = LockedState<CachedPaperRaster?>(nil)
 
         nonisolated private static func preScaledPaperRaster(
             size: CGSize,
@@ -146,7 +146,7 @@ final class WebPageCurlViewController: UIViewController, UIPageViewControllerDat
             paperColor: UIColor,
             paperImage: UIImage
         ) -> CGImage? {
-            if let cached = paperRasterCache.withLock({ $0 }),
+            if let cached = paperRasterCache.withValue({ $0 }),
                cached.size == size,
                cached.scale == scale,
                cached.paperImage === paperImage,
@@ -173,7 +173,7 @@ final class WebPageCurlViewController: UIViewController, UIPageViewControllerDat
                 paperImage.draw(in: drawRect)
             }
             guard let cgImage = raster.cgImage else { return nil }
-            paperRasterCache.withLock {
+            paperRasterCache.withValue {
                 $0 = CachedPaperRaster(
                     size: size,
                     scale: scale,
@@ -460,7 +460,7 @@ final class WebPageCurlViewController: UIViewController, UIPageViewControllerDat
     /// 翻页动画期间占着一条高刷请求，短冷却后释放，避免快翻反复掉档（见 ReaderPageTurnFrameRate）
     let turnFrameRate = ReaderPageTurnFrameRate(cooldown: .milliseconds(250))
     /// 仿真快翻后且前方已有充足就绪页时，等短静止间隙再补齐尾部窗口，避免 takeSnapshot 撞上下一卷
-    private static let postTurnPreparationDelay: Duration = .milliseconds(160)
+    private static let postTurnPreparationDelay: RuntimeDuration = .milliseconds(160)
     private var settlingPageKey: PageCurlPageKey?
     private var turnPreparation: (target: PageCurlPageKey, direction: ReaderPageTurnDirection)?
     private var canPrepareDuringTurn: Bool {
@@ -744,7 +744,7 @@ final class WebPageCurlViewController: UIViewController, UIPageViewControllerDat
         needsPreparation = true
         deferredPreparationTask?.cancel()
         deferredPreparationTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.postTurnPreparationDelay)
+            try? await RuntimeSleep.sleep(for: Self.postTurnPreparationDelay)
             guard !Task.isCancelled, let self else { return }
             self.deferredPreparationTask = nil
             self.startPreparationIfNeeded()

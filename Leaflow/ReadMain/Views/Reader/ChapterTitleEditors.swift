@@ -22,16 +22,16 @@ struct ChapterTitlePreviewView: View {
                 Color.clear.frame(height: 120)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { previewWidth = $0 }
+        .lfOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { previewWidth = $0 }
         .onAppear { requestSnapshot() }
-        .onChange(of: previewWidth) { requestSnapshot() }
-        .onChange(of: titleConfig.htmlTemplate) { requestSnapshot() }
-        .onChange(of: titleConfig.chapterNumberRegex) { requestSnapshot() }
-        .onChange(of: titleConfig.useCustomFont) { requestSnapshot() }
-        .onChange(of: titleConfig.showChapterName) { requestSnapshot() }
-        .onChange(of: titleConfig.chapterNumberFont) { requestSnapshot() }
-        .onChange(of: titleConfig.chapterNameFont) { requestSnapshot() }
-        .onChange(of: fontFamily) { requestSnapshot() }
+        .lfOnChange(of: previewWidth) { requestSnapshot() }
+        .lfOnChange(of: titleConfig.htmlTemplate) { requestSnapshot() }
+        .lfOnChange(of: titleConfig.chapterNumberRegex) { requestSnapshot() }
+        .lfOnChange(of: titleConfig.useCustomFont) { requestSnapshot() }
+        .lfOnChange(of: titleConfig.showChapterName) { requestSnapshot() }
+        .lfOnChange(of: titleConfig.chapterNumberFont) { requestSnapshot() }
+        .lfOnChange(of: titleConfig.chapterNameFont) { requestSnapshot() }
+        .lfOnChange(of: fontFamily) { requestSnapshot() }
     }
 
     private func requestSnapshot() {
@@ -95,9 +95,9 @@ struct ChapterNumberRegexEditorView: View {
             Section {
                 TextField("正则表达式", text: $draft)
                     .font(.system(.body, design: .monospaced))
-                    .autocorrectionDisabled()
+                    .disableAutocorrection(true)
                     .textInputAutocapitalization(.never)
-                    .onChange(of: draft) {
+                    .lfOnChange(of: draft) {
                         regex = draft
                     }
 
@@ -135,7 +135,7 @@ struct ChapterNumberRegexEditorView: View {
 
             Section {
                 TextField("输入测试标题", text: $sampleTitle)
-                    .autocorrectionDisabled()
+                    .disableAutocorrection(true)
 
                 if let result = matchResult {
                     HStack {
@@ -252,7 +252,7 @@ struct ChapterTitleFontPickerView: View {
     let readingFont: String
     @Environment(\.dismiss) private var dismiss
 
-    private let fontService = CustomFontService.shared
+    @ObservedObject private var fontService = CustomFontService.shared
 
     var body: some View {
         List {

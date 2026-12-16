@@ -1,9 +1,10 @@
 import Foundation
-import Observation
+import Combine
 
 @MainActor
-@Observable
-final class ReadAloudCoordinator {
+final class ReadAloudCoordinator: ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
     static let shared = ReadAloudCoordinator(
         preferences: .shared,
         driverFactory: DefaultReadAloudDriverFactory(),
@@ -13,32 +14,32 @@ final class ReadAloudCoordinator {
     )
 
     private let preferences: ReadAloudPreferences
-    @ObservationIgnored private let driverFactory: any ReadAloudDriverFactory
-    @ObservationIgnored private let audioPlayback: any AppAudioPlaybackCoordinating
-    @ObservationIgnored private let activityTracker: any ReadAloudActivityTracking
-    @ObservationIgnored private let errorPresenter: any ReadAloudErrorPresenting
-    @ObservationIgnored private let buildQueue: @Sendable ([PageData]) async -> [ReadAloudSegment]
+    private let driverFactory: any ReadAloudDriverFactory
+    private let audioPlayback: any AppAudioPlaybackCoordinating
+    private let activityTracker: any ReadAloudActivityTracking
+    private let errorPresenter: any ReadAloudErrorPresenting
+    private let buildQueue: @Sendable ([PageData]) async -> [ReadAloudSegment]
 
-    @ObservationIgnored private weak var owner: (any ReadAloudSessionOwner)?
-    @ObservationIgnored private var driver: (any ReadAloudDriver)?
-    @ObservationIgnored private var driverHasStarted = false
-    @ObservationIgnored private var transitionTask: Task<Void, Never>?
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var lastVisibleLocation: ReadAloudLocation?
-    @ObservationIgnored private var shouldResumeAfterInterruption = false
-    @ObservationIgnored private var audioLease: AppAudioPlaybackLease?
-    @ObservationIgnored private var chapterQueue: ReadAloudQueueSnapshot?
-    @ObservationIgnored private var rawDriverAnchor: ReadAloudAnchor?
-    @ObservationIgnored private var paginationRefreshRevision = 0
+    private weak var owner: (any ReadAloudSessionOwner)?
+    private var driver: (any ReadAloudDriver)?
+    private var driverHasStarted = false
+    private var transitionTask: Task<Void, Never>?
+    private var generation = 0
+    private var lastVisibleLocation: ReadAloudLocation?
+    private var shouldResumeAfterInterruption = false
+    private var audioLease: AppAudioPlaybackLease?
+    private var chapterQueue: ReadAloudQueueSnapshot?
+    private var rawDriverAnchor: ReadAloudAnchor?
+    private var paginationRefreshRevision = 0
     #if DEBUG
-    @ObservationIgnored private var anchorEventSequence = 0
+    private var anchorEventSequence = 0
     #endif
 
-    private(set) var state: ReadAloudPlaybackState = .idle
-    private(set) var activeEngine: ReadAloudEngineSelection?
-    private(set) var currentAnchor: ReadAloudAnchor?
-    private(set) var currentSegmentIndex = 0
-    private(set) var totalSegmentCount = 0
+    @Published private(set) var state: ReadAloudPlaybackState = .idle
+    @Published private(set) var activeEngine: ReadAloudEngineSelection?
+    @Published private(set) var currentAnchor: ReadAloudAnchor?
+    @Published private(set) var currentSegmentIndex = 0
+    @Published private(set) var totalSegmentCount = 0
 
     var isSpeaking: Bool { state.isActive }
     var isPreparing: Bool { state == .preparing }
@@ -62,6 +63,11 @@ final class ReadAloudCoordinator {
         self.activityTracker = activityTracker
         self.errorPresenter = errorPresenter
         self.buildQueue = buildQueue
+
+        childObservations = forwardObservableChanges(
+            from: [preferences.objectWillChange],
+            to: objectWillChange
+        )
     }
 
     func toggle(owner: any ReadAloudSessionOwner) {

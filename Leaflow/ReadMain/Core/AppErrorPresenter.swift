@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 
 // MARK: - Toast 等级 & 消息
 
@@ -48,22 +48,21 @@ struct ToastItem: Identifiable, Equatable {
 ///
 /// 在 App 入口通过 `.environment()` 注入，任何 View / Service 都可以发出 toast：
 /// ```swift
-/// @Environment(AppErrorPresenter.self) private var presenter
+/// @EnvironmentObject private var presenter: AppErrorPresenter
 /// presenter.show("操作成功", level: .success)
 /// ```
 @MainActor
-@Observable
-class AppErrorPresenter {
+class AppErrorPresenter: ObservableObject {
     static let shared = AppErrorPresenter()
     
     /// 当前正在显示的 toast（nil = 无 toast）
-    private(set) var current: ToastItem?
+    @Published private(set) var current: ToastItem?
     
     /// 等待队列
-    private var queue: [ToastItem] = []
+    @Published private var queue: [ToastItem] = []
     
     /// 正在等待 dismiss 的定时器
-    private var dismissTask: Task<Void, Never>?
+    @Published private var dismissTask: Task<Void, Never>?
     
     // MARK: - Public API
     
@@ -113,7 +112,7 @@ class AppErrorPresenter {
         if !queue.isEmpty {
             let next = queue.removeFirst()
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await RuntimeSleep.sleep(for: .milliseconds(300))
                 present(next)
             }
         }
@@ -122,7 +121,7 @@ class AppErrorPresenter {
     // MARK: - Private
     
     private func present(_ item: ToastItem) {
-        withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             current = item
         }
         scheduleDismiss(after: item.duration)
@@ -131,7 +130,7 @@ class AppErrorPresenter {
     private func scheduleDismiss(after seconds: TimeInterval) {
         dismissTask?.cancel()
         dismissTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
+            try? await RuntimeSleep.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             self?.dismiss()
         }

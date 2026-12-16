@@ -1,13 +1,14 @@
 import SwiftUI
-import Observation
+import Combine
 
 /// 漫画阅读器 ViewModel
 ///
 /// 职责：加载章节列表 → 获取章节内容 → 提取图片 URL → 管理阅读状态
 /// 复用现有 BookService / SourceService / ChapterCacheService，不涉及文字分页、TTS、段评。
 @MainActor
-@Observable
-class MangaReaderViewModel {
+class MangaReaderViewModel: ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
 
     // MARK: - Services
 
@@ -18,33 +19,33 @@ class MangaReaderViewModel {
 
     // MARK: - Book & Chapter
 
-    var book: Book
-    var chapters: [Chapter] = []
-    var currentChapterIndex: Int = 0
-    var currentPageIndex: Int = 0
+    @Published var book: Book
+    @Published var chapters: [Chapter] = []
+    @Published var currentChapterIndex: Int = 0
+    @Published var currentPageIndex: Int = 0
 
     /// 各章节的图片页列表（key = chapterIndex）
-    var chapterPages: [Int: [MangaPage]] = [:]
+    @Published var chapterPages: [Int: [MangaPage]] = [:]
 
     // MARK: - 阅读模式
 
-    var readingMode: MangaReadingMode {
+    @Published var readingMode: MangaReadingMode {
         didSet { ReadingSettings.shared.mangaReadingMode = readingMode }
     }
 
     // MARK: - Loading State
 
-    var loadingMessage: String? = "正在加载…"
-    var loadError: String?
-    var isBookInBookshelf = false
-    var changeSourceCache = ChangeSourceCache()
+    @Published var loadingMessage: String? = "正在加载…"
+    @Published var loadError: String?
+    @Published var isBookInBookshelf = false
+    @Published var changeSourceCache = ChangeSourceCache()
 
-    @ObservationIgnored var isPreloading = false
-    @ObservationIgnored var preloadTask: Task<Void, Never>?
-    @ObservationIgnored private var currentImagePreloadTask: Task<Void, Never>?
-    @ObservationIgnored private var webtoonAppendTask: Task<Void, Never>?
-    @ObservationIgnored private var jumpTask: Task<Void, Never>?
-    @ObservationIgnored private(set) var sessionGeneration: UInt64 = 0
+    var isPreloading = false
+    var preloadTask: Task<Void, Never>?
+    private var currentImagePreloadTask: Task<Void, Never>?
+    private var webtoonAppendTask: Task<Void, Never>?
+    private var jumpTask: Task<Void, Never>?
+    private(set) var sessionGeneration: UInt64 = 0
 
     // MARK: - Computed
 
@@ -76,6 +77,11 @@ class MangaReaderViewModel {
         self.chapterCache = chapterCache
         self.imageCache = imageCache
         self.readingMode = ReadingSettings.shared.mangaReadingMode
+
+        childObservations = forwardObservableChanges(
+            from: [bookService.objectWillChange, sourceService.objectWillChange, chapterCache.objectWillChange, changeSourceCache.objectWillChange, ReadingSettings.shared.objectWillChange],
+            to: objectWillChange
+        )
     }
 
     // MARK: - Lifecycle
@@ -338,10 +344,10 @@ class MangaReaderViewModel {
     // MARK: - 条漫无缝翻页
 
     /// 条漫模式连续页面列表（跨章节拼接）
-    var webtoonPages: [MangaPage] = []
+    @Published var webtoonPages: [MangaPage] = []
 
     /// 防止并发重复加载下一章
-    @ObservationIgnored private var isLoadingNextForWebtoon = false
+    private var isLoadingNextForWebtoon = false
 
     /// 初始化条漫连续列表（切换模式或跳转章节时调用）
     func buildWebtoonPages(from chapterIndex: Int, initialPageIndex: Int? = nil) {

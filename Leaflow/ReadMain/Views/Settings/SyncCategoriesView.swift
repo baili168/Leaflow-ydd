@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 同步内容选择页面（二级页）
 struct SyncCategoriesView: View {
-    @State private var prefs = BackupSyncPreferences.shared
+    @StateObject private var prefs = BackupSyncPreferences.shared
 
     var body: some View {
         List {

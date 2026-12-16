@@ -133,7 +133,7 @@ private struct SystemAppearanceProbe: UIViewControllerRepresentable {
 @MainActor
 private final class SystemAppearanceProbeViewController: UIViewController {
     private weak var registeredScene: UIWindowScene?
-    private var traitRegistration: UITraitChangeRegistration?
+    private var unregisterTraits: (() -> Void)?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -152,15 +152,29 @@ private final class SystemAppearanceProbeViewController: UIViewController {
         refreshSceneRegistration(source: "probe.layout")
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if #unavailable(iOS 17.0) {
+            // Read the screen's traits, so an app-specific appearance override
+            // does not become the observed system appearance.
+            refreshSceneRegistration(source: "probe.legacyTraitChange")
+        }
+    }
+
     func refreshSceneRegistration(source: String) {
         guard let scene = view.window?.windowScene else { return }
 
         if registeredScene !== scene {
-            traitRegistration = scene.registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
-                (scene: UIWindowScene, _: UITraitCollection) in
-                Task { @MainActor in
-                    SystemAppearanceDispatcher.shared.syncAppearance(from: scene, source: "scene.traitChange")
+            unregisterTraits?()
+            unregisterTraits = nil
+            if #available(iOS 17.0, *) {
+                let registration = scene.registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
+                    (scene: UIWindowScene, _: UITraitCollection) in
+                    Task { @MainActor in
+                        SystemAppearanceDispatcher.shared.syncAppearance(from: scene, source: "scene.traitChange")
+                    }
                 }
+                unregisterTraits = { [weak scene] in scene?.unregisterForTraitChanges(registration) }
             }
             registeredScene = scene
         }

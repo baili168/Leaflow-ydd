@@ -1,5 +1,5 @@
 import SwiftUI
-import Observation
+import Combine
 
 enum AppTab: String, CaseIterable, Hashable {
     case bookshelf
@@ -10,20 +10,19 @@ enum AppTab: String, CaseIterable, Hashable {
 }
 
 // 用于在子视图中切换 Tab
-@Observable
-class TabSelection {
-    var selectedTab: AppTab = .bookshelf
+class TabSelection: ObservableObject {
+    @Published var selectedTab: AppTab = .bookshelf
     /// 发现页长按配置 → 搜索页单源搜索的桥接
-    var pendingSingleSource: BookSource?
+    @Published var pendingSingleSource: BookSource?
 }
 
 struct MainTabView: View {
-    @State private var tabSelection = TabSelection()
-    @State private var settingsNavigationPath = NavigationPath()
-    @Environment(ReadingSettings.self) private var settings
+    @StateObject private var tabSelection = TabSelection()
+    @State private var settingsNavigationPath = LFNavigationPath()
+    @EnvironmentObject private var settings: ReadingSettings
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
-    @Bindable private var themeManager = AppThemeManager.shared
+    @ObservedObject private var themeManager = AppThemeManager.shared
     private var themeColorScheme: ColorScheme {
         themeManager.effectiveColorScheme(for: colorScheme)
     }
@@ -52,11 +51,11 @@ struct MainTabView: View {
     @ViewBuilder
     private var selectedTabRoot: some View {
         Group {
-            if themeManager.useClassicTabBar {
-                nativeClassicTabView
-            } else {
+            if #available(iOS 26.0, *), !themeManager.useClassicTabBar {
                 nativeSearchTabView
                     .tabBarMinimizeBehavior(.onScrollDown)
+            } else {
+                nativeClassicTabView
             }
         }
     }
@@ -86,6 +85,7 @@ struct MainTabView: View {
     }
 
     // MARK: - iOS 26 原生搜索 Tab
+    @available(iOS 26.0, *)
     private var nativeSearchTabView: some View {
         TabView(selection: $tabSelection.selectedTab) {
             Tab(value: .bookshelf) {
@@ -163,11 +163,11 @@ struct MainTabView: View {
 
 #Preview {
     MainTabView()
-        .environment(SourceService.shared)
-        .environment(BookService.shared)
-        .environment(LocalBookService.shared)
-        .environment(ReadingSettings.shared)
-        .environment(ChapterCacheService.shared)
-        .environment(AppErrorPresenter.shared)
-        .environment(ReadingStatisticsService.shared)
+        .environmentObject(SourceService.shared)
+        .environmentObject(BookService.shared)
+        .environmentObject(LocalBookService.shared)
+        .environmentObject(ReadingSettings.shared)
+        .environmentObject(ChapterCacheService.shared)
+        .environmentObject(AppErrorPresenter.shared)
+        .environmentObject(ReadingStatisticsService.shared)
 }

@@ -130,13 +130,13 @@ struct LeaflowApp: App {
                 ZStack {
                     MainTabView()
                         .modifier(GlobalJSToastModifier())
-                        .environment(SourceService.shared)
-                        .environment(BookService.shared)
-                        .environment(LocalBookService.shared)
-                        .environment(ReadingSettings.shared)
-                        .environment(ChapterCacheService.shared)
-                        .environment(AppErrorPresenter.shared)
-                        .environment(ReadingStatisticsService.shared)
+                        .environmentObject(SourceService.shared)
+                        .environmentObject(BookService.shared)
+                        .environmentObject(LocalBookService.shared)
+                        .environmentObject(ReadingSettings.shared)
+                        .environmentObject(ChapterCacheService.shared)
+                        .environmentObject(AppErrorPresenter.shared)
+                        .environmentObject(ReadingStatisticsService.shared)
                         .onOpenURL { url in
                             handleOpenURL(url)
                         }

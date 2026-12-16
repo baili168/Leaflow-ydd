@@ -62,7 +62,7 @@ struct FontPickerView: View {
     @Binding var selectedFont: String
     @Environment(\.dismiss) private var dismiss
     
-    private let fontService = CustomFontService.shared
+    @ObservedObject private var fontService = CustomFontService.shared
     @State private var showFileImporter = false
     @State private var importError: String?
     @State private var showImportError = false
@@ -171,7 +171,7 @@ struct SaveThemeSheet: View {
     let onCancel: () -> Void
     
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             Form {
                 Section("主题名称") {
                     TextField("输入主题名称", text: $themeName)

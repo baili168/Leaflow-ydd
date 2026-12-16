@@ -35,8 +35,8 @@ struct BookDetailView: View {
     }
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(BookService.self) private var bookService
-    @Environment(SourceService.self) private var sourceService
+    @EnvironmentObject private var bookService: BookService
+    @EnvironmentObject private var sourceService: SourceService
     @State private var showFullIntro = false
     @State private var addedToShelf = false
     @State private var isRefreshing = false
@@ -59,7 +59,7 @@ struct BookDetailView: View {
     @State private var trackedAvailableSources: [Book] = []
     @State private var trackedAvailableSourceCount: Int = 0
     @State private var showBookshelfGroupPicker = false
-    @State private var changeSourceCache = ChangeSourceCache()
+    @StateObject private var changeSourceCache = ChangeSourceCache()
     @State private var refreshTask: Task<Void, Never>?
 
     private struct InlineSourceRowItem: Identifiable {
@@ -182,7 +182,7 @@ struct BookDetailView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
                     headerSection
@@ -204,7 +204,7 @@ struct BookDetailView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 40)
             }
-            .scrollContentBackground(.hidden)
+            .lfScrollContentBackground(.hidden)
             .background { ColorMixedBackground(tabPage: .explore).ignoresSafeArea() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -214,14 +214,14 @@ struct BookDetailView: View {
                         .appThemeText(.secondary)
                         .lineLimit(1)
                 }
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 17, weight: .semibold))
                             .appThemeText(.secondary)
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     moreMenu
                 }
             }
@@ -263,9 +263,9 @@ struct BookDetailView: View {
                 }
             }
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.hidden)
-        .presentationContentInteraction(.scrolls)
+        .lfPresentationDetents([.large])
+        .lfPresentationDragIndicator(.hidden)
+        .lfPresentationContentInteraction(.scrolls)
         .confirmationDialog("选择书籍类型", isPresented: $showBookTypePicker, titleVisibility: .visible) {
             ForEach(bookTypeOptions, id: \.value) { item in
                 Button(item.title) {
@@ -988,7 +988,7 @@ struct BookDetailView: View {
     // MARK: - 源变量编辑 Sheet
 
     private var variableEditorSheet: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 // 变量说明
                 if let comment = bookSource?.variableComment, !comment.isEmpty {
@@ -1000,10 +1000,10 @@ struct BookDetailView: View {
                 }
 
                 Section(header: Text("源变量 (sourceVariable)").textCase(nil)) {
-                    TextField("可在 JS 中通过 source.getVariable() 获取", text: $sourceVariable, axis: .vertical)
+                    LFTextField("可在 JS 中通过 source.getVariable() 获取", text: $sourceVariable, axis: .vertical)
                         .font(.system(.body, design: .monospaced))
-                        .lineLimit(3...10)
-                        .autocorrectionDisabled()
+                        .lfLineLimit(3...10)
+                        .disableAutocorrection(true)
                         .textInputAutocapitalization(.never)
                 }
 
@@ -1019,29 +1019,29 @@ struct BookDetailView: View {
             .navigationTitle("源变量")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") {
                         // 恢复原值
                         sourceVariable = currentSourceVariable()
                         showVariableEditor = false
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("保存") {
                         saveSourceVariable()
                         showVariableEditor = false
                     }
-                    .fontWeight(.semibold)
+                    .lfFontWeight(.semibold)
                 }
             }
         }
-        .presentationDetents([.medium])
+        .lfPresentationDetents([.medium])
     }
 
     // MARK: - 书籍变量编辑 Sheet
 
     private var bookVariableEditorSheet: some View {
-        NavigationStack {
+        LFNavigationStack {
             List {
                 // 变量说明
                 if let comment = bookSource?.variableComment, !comment.isEmpty {
@@ -1053,10 +1053,10 @@ struct BookDetailView: View {
                 }
 
                 Section(header: Text("书籍变量 (bookVariable)").textCase(nil)) {
-                    TextField("可在 JS 中通过 book.getVariable(\"custom\") 获取", text: $bookVariable, axis: .vertical)
+                    LFTextField("可在 JS 中通过 book.getVariable(\"custom\") 获取", text: $bookVariable, axis: .vertical)
                         .font(.system(.body, design: .monospaced))
-                        .lineLimit(3...10)
-                        .autocorrectionDisabled()
+                        .lfLineLimit(3...10)
+                        .disableAutocorrection(true)
                         .textInputAutocapitalization(.never)
                 }
 
@@ -1072,23 +1072,23 @@ struct BookDetailView: View {
             .navigationTitle("书籍变量")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button("取消") {
                         // 恢复原值
                         bookVariable = displayBook.getVariable("custom") ?? ""
                         showBookVariableEditor = false
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("保存") {
                         saveBookVariable()
                         showBookVariableEditor = false
                     }
-                    .fontWeight(.semibold)
+                    .lfFontWeight(.semibold)
                 }
             }
         }
-        .presentationDetents([.medium])
+        .lfPresentationDetents([.medium])
     }
 
     // MARK: - 保存书籍变量

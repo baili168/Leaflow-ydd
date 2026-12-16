@@ -1,41 +1,42 @@
 import SwiftUI
-import Observation
+import Combine
 
 /// 书架页 ViewModel
 ///
 /// 封装导入流程和书籍增删逻辑，从 BookshelfView 中提取出来保持 MVVM 一致性。
 /// 纯 UI 状态（isEditing / selectedGroup 等）仍留在 View 层。
-@Observable
 nonisolated
-final class BookshelfViewModel {
+final class BookshelfViewModel: ObservableObject {
+    private var childObservations: Set<AnyCancellable> = []
+
     private enum CachedItemIdentity: Hashable {
         case network(String)
         case local(String)
     }
 
     // MARK: - Services (构造器注入)
-    // 使用具体类型而非协议，因为 @Observable 追踪仅对具体类型生效。
+    // 使用具体类型以订阅服务的 ObservableObject 变更通知。
     let bookService: BookService
     let localBookService: LocalBookService
     
     // MARK: - 导入状态
     
-    var isImporting = false
-    var importTotal = 0
-    var importFinished = 0
-    var importSuccessCount = 0
-    var importFailedCount = 0
-    var showImportSummary = false
-    var importSummaryText = ""
+    @Published var isImporting = false
+    @Published var importTotal = 0
+    @Published var importFinished = 0
+    @Published var importSuccessCount = 0
+    @Published var importFailedCount = 0
+    @Published var showImportSummary = false
+    @Published var importSummaryText = ""
     
     // MARK: - 刷新状态
     
-    var isRefreshing = false
-    var refreshProgress: Int = 0
-    var refreshTotal: Int = 0
+    @Published var isRefreshing = false
+    @Published var refreshProgress: Int = 0
+    @Published var refreshTotal: Int = 0
     
     /// 上次刷新时间戳（URL → Date），避免短时间内重复刷新
-    private var lastRefreshTimes: [String: Date] = [:]
+    @Published private var lastRefreshTimes: [String: Date] = [:]
     /// 刷新去重间隔（5分钟内不重复刷新同一本书）
     private static let refreshDebounceInterval: TimeInterval = 300
     
@@ -48,6 +49,11 @@ final class BookshelfViewModel {
     ) {
         self.bookService = bookService
         self.localBookService = localBookService
+
+        childObservations = forwardObservableChanges(
+            from: [bookService.objectWillChange, localBookService.objectWillChange],
+            to: objectWillChange
+        )
     }
     
     // MARK: - 导入本地书籍
@@ -138,10 +144,10 @@ final class BookshelfViewModel {
     // MARK: - 缓存书架项（避免每帧重排）
     
     /// 缓存 key（分组名）与缓存的排序结果
-    private var cachedGroup: String = ""
-    private var cachedOrder: [CachedItemIdentity] = []
+    @Published private var cachedGroup: String = ""
+    @Published private var cachedOrder: [CachedItemIdentity] = []
     /// 数据快照指纹，用于检测数据变化
-    private var cachedFingerprint: Int = 0
+    @Published private var cachedFingerprint: Int = 0
     
     /// 获取书架项的置顶标识符
     @MainActor

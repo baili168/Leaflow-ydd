@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ReplaceRuleListContent: View {
-    let replaceService: ReplaceRuleService
+    @ObservedObject var replaceService: ReplaceRuleService
     let rules: [ReplaceRule]
     let groupedRules: [ReplaceRuleGroup]
     let enabledCount: Int
@@ -56,7 +56,7 @@ private struct ReplaceRuleSummarySection: View {
 }
 
 private struct ReplaceRuleGroupSectionView: View {
-    let replaceService: ReplaceRuleService
+    @ObservedObject var replaceService: ReplaceRuleService
     let group: ReplaceRuleGroup
     let groupCount: Int
     @Binding var collapsedGroups: Set<String>
@@ -115,7 +115,7 @@ private struct ReplaceRuleGroupSectionView: View {
 }
 
 private struct ReplaceRuleGroupHeaderView: View {
-    let replaceService: ReplaceRuleService
+    @ObservedObject var replaceService: ReplaceRuleService
     let group: ReplaceRuleGroup
     let isCollapsed: Bool
     @Binding var collapsedGroups: Set<String>

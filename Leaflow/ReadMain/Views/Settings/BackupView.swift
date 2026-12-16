@@ -6,9 +6,9 @@ extension UTType {
 }
 
 struct BackupView: View {
-    @State private var prefs = BackupSyncPreferences.shared
-    @State private var destinationStore = BackupDestinationStore.shared
-    @State private var cloudSync = CloudSyncController.shared
+    @StateObject private var prefs = BackupSyncPreferences.shared
+    @StateObject private var destinationStore = BackupDestinationStore.shared
+    @StateObject private var cloudSync = CloudSyncController.shared
     @State private var isExporting = false
     @State private var estimatedSize: String = ""
     @State private var exportError: String?
@@ -79,7 +79,7 @@ struct BackupView: View {
             updateEstimatedSize()
             refreshCloudStatus()
         }
-        .onChange(of: destinationStore.active) {
+        .lfOnChange(of: destinationStore.active) {
             cloudSync.clearMessages()
             refreshCloudStatus()
         }

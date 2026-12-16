@@ -3,18 +3,18 @@ import UIKit
 
 struct SourceDebugView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var viewModel: SourceDebugViewModel
+    @StateObject private var viewModel: SourceDebugViewModel
     @State private var activeStageSheet: DebugStageSource?
     @State private var showExplorePicker = false
     @State private var showLoginSheet = false
     @State private var copiedHint = false
 
     init(source: BookSource) {
-        _viewModel = State(initialValue: SourceDebugViewModel(source: source))
+        _viewModel = StateObject(wrappedValue: SourceDebugViewModel(source: source))
     }
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             VStack(spacing: 0) {
                 inputBar
                 quickChipsBar
@@ -37,7 +37,7 @@ struct SourceDebugView: View {
                             UIPasteboard.general.string = viewModel.formattedLogsForCopy()
                             copiedHint = true
                             Task {
-                                try? await Task.sleep(for: .seconds(1.5))
+                                try? await RuntimeSleep.sleep(for: .seconds(1.5))
                                 copiedHint = false
                             }
                         } label: {
@@ -84,7 +84,7 @@ struct SourceDebugView: View {
                 TextField("关键字 / 详情URL / 标题::发现URL / ++目录 / --正文", text: $viewModel.inputKey)
                     .font(.subheadline)
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                    .disableAutocorrection(true)
                     .submitLabel(.go)
                     .onSubmit {
                         viewModel.startDebug()
@@ -204,7 +204,7 @@ struct SourceDebugView: View {
     private var logStreamView: some View {
         Group {
             if viewModel.logs.isEmpty && !viewModel.isRunning {
-                ContentUnavailableView(
+                LFContentUnavailableView(
                     "准备调试",
                     systemImage: "terminal",
                     description: Text("输入关键字、详情链接、标题::发现链接、++目录链接或 --正文链接，点击「调试」查看 1:1 Legado 解析日志。")
@@ -234,7 +234,7 @@ struct SourceDebugView: View {
                         .padding(12)
                         .textSelection(.enabled)
                     }
-                    .onChange(of: viewModel.logs.count) {
+                    .lfOnChange(of: viewModel.logs.count) {
                         guard viewModel.isRunning, let lastId = viewModel.logs.last?.id else { return }
                         proxy.scrollTo(lastId, anchor: .bottom)
                     }
@@ -267,13 +267,13 @@ struct SourceDebugView: View {
     // MARK: - 发现分类选择 Sheet
 
     private var explorePickerSheet: some View {
-        NavigationStack {
+        LFNavigationStack {
             Group {
                 if viewModel.isLoadingExploreKinds {
                     ProgressView("正在解析发现分类...")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if viewModel.exploreKinds.isEmpty {
-                    ContentUnavailableView(
+                    LFContentUnavailableView(
                         "无可用发现分类",
                         systemImage: "safari",
                         description: Text(viewModel.exploreKindsError ?? "未从 exploreUrl 解析出包含链接的分类")
@@ -314,7 +314,7 @@ struct SourceDebugView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .lfPresentationDetents([.medium, .large])
     }
 
     private static func color(for entry: DebugLogEntry) -> Color {
@@ -346,7 +346,7 @@ private struct SourceRawTextViewerSheet: View {
     @State private var copied = false
 
     var body: some View {
-        NavigationStack {
+        LFNavigationStack {
             ReadOnlyMonospacedTextView(text: text)
                 .ignoresSafeArea(edges: .bottom)
                 .navigationTitle("\(title) (\(text.count) 字)")
@@ -360,7 +360,7 @@ private struct SourceRawTextViewerSheet: View {
                             UIPasteboard.general.string = text
                             copied = true
                             Task {
-                                try? await Task.sleep(for: .seconds(1.5))
+                                try? await RuntimeSleep.sleep(for: .seconds(1.5))
                                 copied = false
                             }
                         } label: {

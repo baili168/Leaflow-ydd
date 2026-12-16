@@ -51,7 +51,7 @@ struct SplashOverlayView: View {
         guard isVisible, splashImage != nil else { return }
         let hold = max(0.25, duration)
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(hold))
+            try? await RuntimeSleep.sleep(for: .seconds(hold))
             isVisible = false
         }
     }
