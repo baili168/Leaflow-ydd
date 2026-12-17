@@ -83,7 +83,7 @@ extension SourceService {
             if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
                 NSLog("LeaflowUIFlow SourceService legado-content-invoke url=%@", chapter.url)
             }
-            try LegadoWebBookClient.getChapterContent(
+            return try LegadoWebBookClient.getChapterContent(
                 source: source,
                 book: book,
                 chapter: chapter,
