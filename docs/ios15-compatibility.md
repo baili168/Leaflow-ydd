@@ -30,6 +30,14 @@ Build 11 [50007485066](https://github.com/baili168/Leaflow-ydd/actions/runs/5000
 
 已追加一次**仅为排查测试基础设施**的 iOS 18.5 UI Runner 对照：同一 iOS 18.5 App 启动、URL 导入、搜索、详情、加入书架均完成，随后真实 Read tap 时 chapter1 fixture HTTP 200，但 WKWebView 可访问 sentinel 检查一直未通过，chapter2 与重新启动未执行；`.xcresult` 未被旧 export step 输出为可读 summary，runner/ app 无 IPS。这个较新系统的对照说明导入修复后的 UI 可走到阅读器入口附近，却不能代替 15.2，也不能仅凭该测试失败确认 reader 崩溃。测试现改为不再将 ReaderContentSurface 的 Accessibility ID 当作打开证据，而要求实际 hittable WKWebView 正文哨兵；为免慢速 AX 查询用尽单个测试预算，也延长用例时间。诊断与实际阅读回归状态仍需新一轮 Xcode run 验证。
 
+## 后续实际 UI 回归记录（2026-12-18）
+
+- [50057821824](https://github.com/baili168/Leaflow-ydd/actions/runs/50057821824) 的 iOS 18.5 XCTest 从真实 UI 完成 URL 导入、搜索、加入书架和进入阅读器；诊断日志确认 `/chapter/1`、`/chapter/2` 均为 HTTP 200，且 `SIMULATOR_CHAPTER_ONE` 实际显示在 WKWebView。随后测试在阅读器菜单可访问性查找/点击处失败；没有应用崩溃报告。这是可见章节渲染的部分证据，不是“下一章、退出、重启恢复”完整流程通过，也不是 iOS 15 验收。
+- 为避开菜单点击，`50100465663` 与 `50114995893` 将回归改为实际翻页及上滑退出；两轮 iOS 18.5 对照均已发出两章请求并显示第一章，但上滑未开启时阅读器不能退出，测试仍失败。随后测试为其启动参数开启上滑退出。另将 fixture 正文规则简化为 `#article@html`，不再运行无关的行内 JavaScript 替换。
+- [50128539110](https://github.com/baili168/Leaflow-ydd/actions/runs/50128539110) 与 [50144999398](https://github.com/baili168/Leaflow-ydd/actions/runs/50144999398) 的 iOS 18.5 对照在 URL 导入请求 `/sources.json` 后，导入 sheet 未按 UI 断言及时关闭；后者将等待时间加到 180 秒仍失败。它们没有到达搜索/阅读步骤，不能证明导入服务已完成持久化。随后增加了 fetch、解析、数据库写入、dismiss 阶段日志。
+- [50157655702](https://github.com/baili168/Leaflow-ydd/actions/runs/50157655702) 的 iOS 15.2 runner 失败于 `Timed out while loading Accessibility`，仍未执行用例；这是 XCTest/Accessibility 初始化失败，非应用业务崩溃。
+- [50128539110](https://github.com/baili168/Leaflow-ydd/actions/runs/50128539110) 的设备 job 成功产出 **Build 11** 未签名 ARM64 IPA（内部大小 66,760,519 字节，SHA-256 `9210e3c018bba03f6a7f971120af463abf4b627cd0f34909890a110edb0095e8`）。包内 App 和引擎均为 ARM64 / iOS platform 2，最低系统 15.0，未发现强制 `libswiftWebKit.dylib` 依赖。该包属于候选构建；虽然静态验包通过，但完整 UI 回归未通过、iOS 15.3.1 ARM64 真机未验证，**不得作为已验收修复包推荐**。
+
 ## Build 10 历史设备安装包（用户已反馈操作闪退）
 
 - [设备构建运行 49968833134](https://github.com/baili168/Leaflow-ydd/actions/runs/49968833134)：成功；打包提交 `d682f80a63726af3b4cb692b05afc9c417b3a2d4`，应用和引擎源码与下述通过模拟器测试的修订一致。
