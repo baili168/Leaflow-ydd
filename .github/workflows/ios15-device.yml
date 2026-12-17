@@ -46,7 +46,7 @@ jobs:
           for i in range(0,len(data),8): print('::notice::'+'%0A'.join(s[:550].replace('%','%25') for s in data[i:i+8]))
           PY
   startup:
-    if: "!contains(github.event.head_commit.message, '[read-smoke]')"
+    if: "!contains(github.event.head_commit.message, '[read-smoke]') && !contains(github.event.head_commit.message, '[device-only]')"
     runs-on: macos-15-intel
     timeout-minutes: 180
     defaults:
@@ -66,6 +66,7 @@ jobs:
           python3 scripts/test_patch_openjdk_jimage.py
           python3 scripts/test_patch_openjdk_framework.py
           python3 scripts/test_ci_rule_fixture.py
+          python3 scripts/test_ci_native_fault.py
           bash scripts/test-darwin-image-lookup.sh | tee build/smoke/inflater-lookup.log
       - uses: actions/cache/restore@v5
         id: sim

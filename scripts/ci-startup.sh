@@ -144,6 +144,9 @@ for pass in 1 2; do
     head -35 "$dir/out-$pass.log" || true
     head -25 "$dir/err-$pass.log" || true
     echo "Launch $pass failed on $runtime"
+    # The official launch has already failed. Preserve it before an independent
+    # bounded rerun, stopping at the first native fault rather than VM reporting.
+    python3 scripts/ci-native-fault.py "$udid" "$bundle" "$dir" "$pass" || true
     exit 1
   fi
   xcrun simctl terminate "$udid" "$bundle"
