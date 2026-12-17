@@ -5,6 +5,7 @@
 #include <atomic>
 #include <climits>
 #include <cstdlib>
+#include <dlfcn.h>
 #include <deque>
 #include <exception>
 #include <mutex>
@@ -548,6 +549,35 @@ bool EnsureJvmBooted(NSError * _Nullable * _Nullable outError) {
     }
 
     pthread_once(&gDetachKeyOnce, CreateDetachKey);
+
+    // Match the static iOS JDK's owner-image lookup before entering HotSpot.
+    // Checking via RTLD_DEFAULT would hide an executable-only handle regression.
+    Dl_info owner = {};
+    void *image = nullptr;
+    if (dladdr((const void *)&JNI_CreateJavaVM, &owner) != 0 && owner.dli_fname) {
+        image = dlopen(owner.dli_fname, RTLD_LAZY | RTLD_FIRST);
+    }
+    if (!image) {
+        NSError *err = [NSError errorWithDomain:LegadoEngineErrorDomain code:500
+                                      userInfo:@{NSLocalizedDescriptionKey: @"Cannot open the embedded JVM's native Framework image"}];
+        if (outError) *outError = err;
+        return false;
+    }
+    const char *missingSymbol = nullptr;
+    for (const char *symbol : {"JIMAGE_Open", "JIMAGE_Close", "JIMAGE_FindResource", "JIMAGE_GetResource",
+                               "ZIP_InflateFully", "JDK_Canonicalize", "Java_java_lang_Class_registerNatives",
+                               "Java_java_lang_System_registerNatives", "Java_java_lang_ClassLoader_registerNatives",
+                               "JNI_OnLoad_java", "JNI_OnLoad_net", "JNI_OnLoad_nio", "JNI_OnLoad_zip"}) {
+        if (!dlsym(image, symbol)) { missingSymbol = symbol; break; }
+    }
+    dlclose(image);
+    if (missingSymbol) {
+        NSError *err = [NSError errorWithDomain:LegadoEngineErrorDomain code:500
+                                      userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Embedded JVM entry point missing: %s", missingSymbol]}];
+        if (outError) *outError = err;
+        return false;
+    }
+    os_log_info(LegadoEngineLog(), "JVM owner-image native entry points verified");
 
     NSString *jarPath = nil;
     NSString *javaHome = ResolveJvmRoot(&jarPath);

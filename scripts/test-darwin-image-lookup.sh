@@ -8,7 +8,7 @@ cat > "$tmp/library.c" <<'C'
 #include <dlfcn.h>
 #include <zlib.h>
 typedef unsigned char jboolean;
-typedef long long jlong;
+typedef long jlong;
 typedef jboolean (*inflater)(void*, jlong, void*, jlong, char**);
 
 // The regression exercises lookup and the ABI, not HotSpot/JNI initialization.
@@ -24,14 +24,29 @@ inflater old_lookup(void) {
 }
 __attribute__((visibility("default")))
 inflater linked_lookup(void) { return &ZIP_InflateFully; }
+__attribute__((visibility("default")))
+void* owner_handle(void) {
+    Dl_info owner = {0};
+    if (!dladdr((const void*)&owner_handle, &owner) || !owner.dli_fname) return NULL;
+    return dlopen(owner.dli_fname, RTLD_LAZY | RTLD_FIRST);
+}
+__attribute__((visibility("default")))
+int verify_owner_lookup(void) {
+    void* image = owner_handle();
+    if (!image) return 0;
+    void* entry = dlsym(image, "ZIP_InflateFully");
+    dlclose(image);
+    return entry == (void*)&ZIP_InflateFully;
+}
 C
 cat > "$tmp/main.c" <<'C'
 #include <stdio.h>
 #include <string.h>
 #include <zlib.h>
-typedef unsigned char (*inflater)(void*, long long, void*, long long, char**);
+typedef unsigned char (*inflater)(void*, long, void*, long, char**);
 extern inflater old_lookup(void);
 extern inflater linked_lookup(void);
+extern int verify_owner_lookup(void);
 int main(void) {
     unsigned char zipped[128], output[24] = {0};
     const char input[] = "java/lang/Object";
@@ -40,7 +55,8 @@ int main(void) {
     if (old_lookup() != NULL) { fputs("Unexpected: executable-only lookup found the framework symbol\n", stderr); return 2; }
     inflater fixed = linked_lookup();
     if (!fixed || !fixed(zipped, zipped_size, output, sizeof(input), NULL) || memcmp(input, output, sizeof(input))) return 3;
-    puts("PASS: RTLD_FIRST misses framework inflater; direct C binding decompresses correctly");
+    if (!verify_owner_lookup()) return 4;
+    puts("PASS: RTLD_FIRST misses framework inflater; direct C binding decompresses correctly; owning image resolves the same symbol");
     return 0;
 }
 C

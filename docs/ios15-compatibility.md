@@ -2,6 +2,31 @@
 
 当前代码的最低部署目标为 iOS 15.0。向 `ci/ios15-device` 分支推送时，GitHub Actions 先用真机 SDK 检查 Swift 源码，再构建 arm64 引擎和未签名 IPA。每次运行的日志和成功构建的 IPA 在 Actions 页面保留 7 天。安装前需要签名，iOS 15 真机运行情况需单独验证。
 
+> 启动兼容问题仍在回归中。最初交付的 Build 1 只通过编译和包结构检查，用户反馈 iOS 15.3.1 无法启动；不能继续把该包视为可用版本。下面的修复与测试范围不等于已经完成真机验收。
+
+## 启动失败调查记录
+
+- 已在实际 iOS 15.2 模拟器复现 `UINavigationBarAppearance.prominentButtonAppearance` 的未识别 selector 异常。两处导航栏样式调用现仅在 iOS 26 使用该属性，旧系统使用 `doneButtonAppearance`。
+- 已在 iOS 18.5 模拟器复现加载 `libswiftWebKit.dylib` 失败。WebKit async 脚本调用改走公开 Objective-C 接口，新包检查脚本禁止继续引入该强制依赖。这一项是在 18.5 上的证据，不应说成 15.3.1 设备的崩溃栈。
+- iOS 15.2 随后到达书架，但内嵌 JVM 在加载首个 `java/lang/Object` 时出现 NULL PC。Zero 原有 Darwin 错误报告 stubs 会递归报错，已补上有界诊断路径，保留首发 SIGSEGV 的信息。
+- 源码核查发现静态 `libjimage` 经 `dlopen(NULL, RTLD_FIRST)` 返回的主程序限定句柄寻找 `ZIP_InflateFully`，而该函数实际位于引擎 Framework。读取 zip-6 压缩的模块资源时，未找到的函数指针仍会被调用。静态 Darwin 构建现用精确 C ABI 直接链接该函数，动态构建不变；实际启动修复结果仍需下面的测试确认。
+- 同一查找范围还影响 HotSpot 的 bootstrap JNI 和 libjava 的内置库识别。两处只在静态 iOS 构建中用 `dladdr` 定位自身所在映像，再打开该 Framework 的普通引用计数句柄；不扩展为进程全局查找，其他平台和动态构建不变。
+- 运行 `49853068562` 的 macOS 最小复现已确认主程序限定句柄找不到 Framework 内解压函数，直接链接可正常解压；应用和引擎亦编译成功。但该轮在应用启动前因测试页面服务就绪超时退出，没有生成新 JVM 运行证据。测试服务现先于模拟器启动，并具有明确超时和 HTTP 就绪检查。
+
+## 启动回归的通过条件
+
+`startup` job 使用从 Apple 签名包安装的 **iOS 15.2** 运行时；没有可运行的 iOS 15 时必须失败，不能自动换成新系统并当作旧系统通过。Apple 提供的目录没有 15.3.1 模拟器，因此 15.2 模拟器结果也不是 15.3.1 ARM64 真机验收。
+
+每次测试均需安装真实的 OpenJDK/Legado 引擎并满足以下条件：
+
+1. 从 `simctl launch` 取得 PID，确认书架可显示、主线程延迟回调正常执行、JVM 初始化完成。
+2. 显式执行 Rhino 表达式，结果必须为 `42`。
+3. 请求仅绑定本机回环的固定测试页面，经正式 Swift/JNI/Legado 路径执行搜索、书籍详情、目录和正文解析，检查章节正文及 JS 替换结果。
+4. 终止应用后重新启动，再次完成上面检查；每个标记必须匹配当次 PID，旧文件不能充当成功证据。
+5. 保存实际运行时编号、两次截图、标准输出与 JVM fatal report，失败时不得交付为“已修复”。
+
+提交信息含 `[startup-only]` 时只跑这一项，避免反复编译设备包；含 `[read-smoke]` 时只读取指定旧归档。GitHub 托管 runner 未分配导致的取消不是应用测试失败，更不是测试成功。产物下载可使用 GitHub 官方 API，并对比官方 SHA-256，不必依赖第三方下载代理。
+
 ## 已修改的范围
 
 - 应用 Debug/Release 的部署目标从 26.0 调整为 15.0，移除未使用且旧系统不存在的 AppIntents 强链接。

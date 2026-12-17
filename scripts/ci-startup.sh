@@ -6,6 +6,41 @@ app="$PWD/build/Sim/Build/Products/Release-iphonesimulator/Leaflow.app"
 bundle=com.leaflow.app
 test -s "$app/Frameworks/LegadoCoreEngine.framework/lib/legado-core-all.jar"
 mkdir -p "$dir"
+udid=''
+fixture_pid=''
+cleanup() {
+  if [[ -n "$fixture_pid" ]]; then kill "$fixture_pid" 2>/dev/null || true; fi
+  if [[ -n "$udid" ]]; then xcrun simctl shutdown "$udid" || true; fi
+}
+trap cleanup EXIT
+
+# Warm the real interpreter and start the fixture before CoreSimulator's first
+# boot consumes the runner. The previous 20s readiness window was insufficient.
+fixture_python=$(python3 -c 'import sys; print(sys.executable)')
+: > "$dir/fixture-url.txt"
+"$fixture_python" -u scripts/ci-rule-fixture.py "$dir/fixture-url.txt" > "$dir/fixture.log" 2>&1 &
+fixture_pid=$!
+for i in {1..90}; do
+  [[ -s "$dir/fixture-url.txt" ]] && break
+  if ! kill -0 "$fixture_pid" 2>/dev/null; then
+    cat "$dir/fixture.log"
+    echo 'Fixture server exited before readiness; application launch not attempted.'
+    exit 1
+  fi
+  sleep 1
+done
+if [[ ! -s "$dir/fixture-url.txt" ]]; then
+  cat "$dir/fixture.log"
+  echo 'Fixture server readiness timed out after 90s; application launch not attempted.'
+  exit 1
+fi
+export SIMCTL_CHILD_LEAFLOW_SMOKE_BASE=$(cat "$dir/fixture-url.txt")
+if ! curl --noproxy '*' --retry 2 --max-time 5 -fsS "$SIMCTL_CHILD_LEAFLOW_SMOKE_BASE/health" > "$dir/fixture-health.html"; then
+  cat "$dir/fixture.log"
+  echo 'Fixture HTTP health check failed; application launch not attempted.'
+  exit 1
+fi
+echo "Fixture ready: $SIMCTL_CHILD_LEAFLOW_SMOKE_BASE"
 
 install_legacy() (
   set -e
@@ -75,15 +110,13 @@ while read -r runtime; do
 done < "$dir/candidates.txt"
 test -n "$udid" || { echo 'No bootable iOS 15 simulator. Legacy launch not tested.'; exit 1; }
 echo "Testing $runtime on $udid" | tee -a "$dir/runtime.txt"
-trap 'xcrun simctl shutdown "$udid" || true' EXIT
 xcrun simctl install "$udid" "$app"
 container=$(xcrun simctl get_app_container "$udid" "$bundle" data)
-python3 scripts/ci-rule-fixture.py "$dir/fixture-url.txt" > "$dir/fixture.log" 2>&1 &
-fixture_pid=$!
-trap 'kill "$fixture_pid" 2>/dev/null || true; xcrun simctl shutdown "$udid" || true' EXIT
-for i in {1..100}; do [[ -s "$dir/fixture-url.txt" ]] && break; sleep 0.2; done
-test -s "$dir/fixture-url.txt"
-export SIMCTL_CHILD_LEAFLOW_SMOKE_BASE=$(cat "$dir/fixture-url.txt")
+if ! kill -0 "$fixture_pid" 2>/dev/null; then
+  cat "$dir/fixture.log"
+  echo 'Fixture server died during simulator boot; application launch not attempted.'
+  exit 1
+fi
 for pass in 1 2; do
   pid=$(xcrun simctl launch --stdout="$dir/out-$pass.log" --stderr="$dir/err-$pass.log" "$udid" "$bundle" | awk '/com.leaflow.app:/ {print $NF}')
   [[ "$pid" =~ ^[0-9]+$ ]]

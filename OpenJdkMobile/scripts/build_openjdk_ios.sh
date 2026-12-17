@@ -42,11 +42,17 @@ build_slice() {
       xcrun --sdk "$sdk_name" --show-sdk-version
       xcrun clang --version
       git -C "$MOBILE_SRC" rev-parse HEAD
+      # Local port fixes change source without changing the pinned upstream SHA.
+      git -C "$MOBILE_SRC" diff --binary HEAD -- src | shasum -a 256
+      printf '%s\n' "${LEAFLOW_HOST_BIN:-}"
       shasum -a 256 "$SCRIPT_DIR/build_openjdk_ios.sh" "$SCRIPT_DIR/ios_build_common.sh" "$ffi_dir/libffi.a"
     } | shasum -a 256 | awk '{print $1}'
   )"
   if [ ! -f "$build_dir/.build-signature" ] || [ "$(cat "$build_dir/.build-signature")" != "$build_signature" ]; then
     echo ">>> Invalidating $conf_name (deployment target/build inputs changed); clean rebuild required."
+    [[ "$build_dir" == "$MOBILE_SRC/build/$conf_name" && "$conf_name" == ios*-zero-release ]] || {
+      echo 'Refusing to clean an unexpected native build directory' >&2; exit 1;
+    }
     rm -rf "$build_dir"
   fi
   # A failed or interrupted rebuild must never leave a trusted deployment stamp.

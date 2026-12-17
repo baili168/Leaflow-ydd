@@ -1,0 +1,78 @@
+"""Exercise the loopback fixture used by the simulator before starting expensive CI."""
+import importlib.util
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from http.server import ThreadingHTTPServer
+
+SPEC = importlib.util.spec_from_file_location('rule_fixture', Path(__file__).with_name('ci-rule-fixture.py'))
+fixture = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(fixture)
+
+
+class FixtureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), fixture.Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f'http://127.0.0.1:{cls.server.server_port}'
+        cls.client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=5)
+
+    def test_all_pages_respond_with_complete_utf8_body(self):
+        for path, expected in fixture.PAGES.items():
+            with self.subTest(path=path), self.client.open(self.base + path, timeout=5) as response:
+                body = response.read()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(int(response.headers['Content-Length']), len(body))
+                self.assertIn(expected, body.decode('utf-8'))
+                self.assertIn('utf-8', response.headers['Content-Type'])
+
+    def test_search_accepts_legado_query_parameters(self):
+        with self.client.open(self.base + '/search?q=fixture&p=1', timeout=5) as response:
+            self.assertIn('Leaflow smoke book', response.read().decode())
+
+    def test_unknown_page_does_not_succeed(self):
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            self.client.open(self.base + '/missing', timeout=5)
+        self.assertEqual(raised.exception.code, 404)
+
+    def test_cli_publishes_a_complete_url_and_serves_health(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / 'fixture-url.txt'
+            log_path = Path(directory) / 'fixture.log'
+            with log_path.open('w') as log:
+                process = subprocess.Popen([sys.executable, '-u', str(Path(fixture.__file__).resolve()), str(target)],
+                                           stdout=log, stderr=log)
+                try:
+                    deadline = time.monotonic() + 15
+                    while not target.exists() and time.monotonic() < deadline:
+                        self.assertIsNone(process.poll(), log_path.read_text())
+                        time.sleep(0.05)
+                    self.assertTrue(target.exists(), log_path.read_text())
+                    url = target.read_text(encoding='ascii')
+                    self.assertRegex(url, r'^http://127\.0\.0\.1:\d+$')
+                    with self.client.open(url + '/health', timeout=5) as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertIn('ok', response.read().decode('utf-8'))
+                    self.assertIn('Fixture interpreter started:', log_path.read_text())
+                    self.assertIn('Fixture listening:', log_path.read_text())
+                finally:
+                    process.terminate()
+                    process.wait(timeout=5)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -64,6 +64,8 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes | tee build/smoke/runtimes.txt
           python3 scripts/test_patch_openjdk_jimage.py
+          python3 scripts/test_patch_openjdk_framework.py
+          python3 scripts/test_ci_rule_fixture.py
           bash scripts/test-darwin-image-lookup.sh | tee build/smoke/inflater-lookup.log
       - uses: actions/cache/restore@v5
         id: sim

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Loopback-only deterministic pages for the simulator's real Legado requests."""
+import sys
+
+if __name__ == '__main__':
+    print(f'Fixture interpreter started: {sys.executable}', flush=True)
+
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import sys
 from urllib.parse import urlsplit
 
 PAGES = {
@@ -28,5 +32,9 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-    Path(sys.argv[1]).write_text(f'http://127.0.0.1:{server.server_port}', encoding='ascii')
+    destination = Path(sys.argv[1])
+    temporary = destination.with_suffix('.tmp')
+    temporary.write_text(f'http://127.0.0.1:{server.server_port}', encoding='ascii')
+    temporary.replace(destination)
+    print(f'Fixture listening: http://127.0.0.1:{server.server_port}', flush=True)
     server.serve_forever()
