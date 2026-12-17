@@ -362,7 +362,7 @@
 				CODE_SIGN_ENTITLEMENTS = Leaflow/Leaflow.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+                CURRENT_PROJECT_VERSION = 11;
 				SWIFT_OBJC_BRIDGING_HEADER = "Leaflow/Leaflow-Bridging-Header.h";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_DEBUG_DYLIB = NO;
@@ -402,7 +402,7 @@
 				CODE_SIGN_ENTITLEMENTS = Leaflow/Leaflow.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+                CURRENT_PROJECT_VERSION = 11;
 				SWIFT_OBJC_BRIDGING_HEADER = "Leaflow/Leaflow-Bridging-Header.h";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_DEBUG_DYLIB = NO;

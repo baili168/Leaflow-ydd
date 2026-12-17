@@ -25,7 +25,9 @@ The fixture must serve:
   one-page chapters.
 
 The tests never fetch fixture pages, call application services, write app data,
-set `LEAFLOW_SMOKE_BASE`, or import the application module. URL import, text
+propagate `LEAFLOW_SMOKE_BASE` to the app, or import the application module.
+They explicitly clear that key in the UI app launch environment so inherited
+simulator service variables cannot trigger the direct-RPC smoke. URL import, text
 import, search, adding to the shelf, reading, chapter changes, and reopening all
 use real UI actions. Render assertions require a **hittable static text element
 inside a WKWebView** containing the sentinel. Hidden preloaded web pages or
@@ -64,6 +66,6 @@ retains a screen image and the application's accessibility hierarchy.
 Windows cannot build or execute XCUITest. Deployment target 15.0 alone does not
 prove that the installed Xcode's **generated runner and embedded XCTest
 frameworks** can load on iOS 15.2. Before claiming an iOS 15 UI pass, inspect the
-built runner executable, test bundle, and embedded Mach-O binaries with
+built runner executable, test bundle, and symlinked embedded Mach-O binaries with
 `xcrun vtool -show-build` / `otool -l` and actually run this scheme on the
 15.2 runtime. App startup or the existing direct-engine smoke is not a UI pass.

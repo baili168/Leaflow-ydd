@@ -132,7 +132,10 @@ nonisolated private extension KeyedDecodingContainer {
     func decodeLenientIntIfPresent(forKey key: Key) -> Int? {
         guard contains(key) else { return nil }
         if let v = try? decodeIfPresent(Int.self, forKey: key) { return v }
-        if let v = try? decodeIfPresent(Double.self, forKey: key) { return Int(v) }
+        if let v = try? decodeIfPresent(Double.self, forKey: key), v.isFinite,
+           let integer = Int(exactly: v.rounded(.towardZero)) {
+            return integer
+        }
         if let s = try? decodeIfPresent(String.self, forKey: key) {
             return Int(s.trimmingCharacters(in: .whitespacesAndNewlines))
         }
@@ -142,7 +145,10 @@ nonisolated private extension KeyedDecodingContainer {
     func decodeLenientInt64IfPresent(forKey key: Key) -> Int64? {
         guard contains(key) else { return nil }
         if let v = try? decodeIfPresent(Int64.self, forKey: key) { return v }
-        if let v = try? decodeIfPresent(Double.self, forKey: key) { return Int64(v) }
+        if let v = try? decodeIfPresent(Double.self, forKey: key), v.isFinite,
+           let integer = Int64(exactly: v.rounded(.towardZero)) {
+            return integer
+        }
         if let s = try? decodeIfPresent(String.self, forKey: key) {
             return Int64(s.trimmingCharacters(in: .whitespacesAndNewlines))
         }

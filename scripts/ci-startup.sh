@@ -135,7 +135,8 @@ if [[ ${LEAFLOW_UI_FLOW:-0} == 1 ]]; then
   unset SIMCTL_CHILD_LEAFLOW_SMOKE_BASE
   export TEST_RUNNER_LEAFLOW_UI_FIXTURE_URL="$fixture_base"
   xcrun simctl spawn "$udid" log stream --style compact --level debug \
-    --predicate 'process == "Leaflow"' > "$dir/ui-device.log" 2>&1 &
+    --predicate 'process == "Leaflow" OR process CONTAINS[c] "LeaflowUITests" OR process == "xctestd" OR process == "testmanagerd"' \
+    > "$dir/ui-device.log" 2>&1 &
   ui_log_pid=$!
   set +e
   python3 - "$udid" "$dir" <<'PY'
@@ -162,6 +163,31 @@ PY
   kill "$ui_log_pid" 2>/dev/null || true
   wait "$ui_log_pid" 2>/dev/null || true
   ui_log_pid=''
+  if [[ -f "$dir/fixture.log" ]]; then
+    set +e
+    python3 - "$dir/fixture.log" "$dir/ui-fixture-routes.json" "$ui_result" <<'PY'
+import json, re, sys
+from pathlib import Path
+
+log, report, result = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+routes = set()
+for line in log.read_text(errors='replace').splitlines():
+    match = re.search(r'"GET ([^ ]+) HTTP/1\.1" (\d{3})', line)
+    if match:
+        routes.add(match.group(1).split('?', 1)[0])
+required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2']
+missing = [path for path in required if path not in routes]
+evidence = {'routes': sorted(routes), 'required': required, 'missing': missing}
+report.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
+print('UI fixture route evidence:', json.dumps(evidence, sort_keys=True), flush=True)
+if result == 0 and missing:
+    print('UI TEST FAILURE: XCTest passed but required real UI fixture routes are missing.', flush=True)
+    raise SystemExit(1)
+PY
+    route_result=$?
+    set -e
+    if [[ $route_result -ne 0 ]]; then ui_result=$route_result; fi
+  fi
   find "$HOME/Library/Logs/DiagnosticReports" -name '*Leaflow*' -type f -exec cp {} "$dir/" \; || true
   find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" \
     -type f \( -name 'hs_err_pid*' -o -name 'java_error_in_Leaflow*' \) -exec cp {} "$dir/" \; || true

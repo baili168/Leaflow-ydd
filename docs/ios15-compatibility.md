@@ -14,11 +14,17 @@
 4. 退出阅读器 → 书架 → 进入后台并终止 → 重新启动 → 从书架打开，验证第二章恢复。
 5. 另一个测试通过文本编辑器输入 JSON、点击导入，再重启验证源和分组持久化。
 
-测试 Runner 及其实际嵌入的原生依赖也检查 x86_64 模拟器架构和 iOS 15.2 可加载的最低系统版本；失败保留 XCTest 活动、截图、accessibility 层级、设备日志及崩溃记录。以上是**测试计划和正在执行的基线**，尚不能表述为流程已通过。
+构建检查发现 UI 测试 bundle 与 Runner 可执行文件声明的最低系统版本不高于 iOS 15.2；这不等于它们或其依赖已在该系统上成功加载。首次检查只发现两个非 Fat Mach-O，未覆盖 Xcode 通过符号链接嵌入的 XCTest frameworks；工作副本已改为遍历 framework links、切片检查 x86_64 Fat Mach-O。之前日志也只收集了应用进程，工作副本已扩大到 XCTest Runner、xctestd 与 testmanagerd。这些检查需后续一次干净 UI build 的 artifact 确认生效，仍不能绕过运行时通过条件。
 
 首轮 [49985481605](https://github.com/baili168/Leaflow-ydd/actions/runs/49985481605) 已在 iOS 15.2 实际点到 URL 导入按钮，并复现 PID 41390 的空 PC 崩溃；该测试未能进入阅读器，另一个小型文本导入/重启测试通过。现场 IPS 指向 `SmartImportService.urlDataLoaderStorage` 的一次初始化和 `LockedState<@Sendable (String) async throws -> Data>` 的类型信息访问器，且测试服务没有收到 `/sources.json`：请求还没开始，并非 JSON 数值或 HTTP 错误。该泛型闭包类型需要的 `swift_getExtendedFunctionTypeMetadata` 为弱链接，旧运行时缺失；现用具体的加锁下载器类型保存同一闭包，避免这次泛型类型信息求值，不改变网络行为。修复后的真实 UI 结果仍待确认。
 
-首轮还发现旧 `SIMCTL_CHILD_LEAFLOW_SMOKE_BASE` 在模拟器启动前被继承，日志中出现了额外的接口自测，属于测试隔离缺陷。已改为 UI 模式下从启动模拟器之前就不设置该变量，并在测试应用 launchEnvironment 显式传空值；后续必须确认没有直接接口自测标记和额外 fixture 请求，不能把受污染的首轮当作完整 UI 通过。
+在同一首轮 XCTest 中，独立文本导入用例确实通过了真实编辑器输入、导入以及重启后源分组可见的断言；这只覆盖**文本导入**，不能证明 URL 导入、阅读器或整套流程成功。
+
+包含上述下载器修复的 [49993391138](https://github.com/baili168/Leaflow-ydd/actions/runs/49993391138) 的两个 UI run attempt 都没有执行应用用例：XCTest 报告 `The test runner hung before establishing connection.`、0 passed；两份保留的 hang spindump 都显示 runner 单线程挂在 `_dyld_start`，fixture 只有 `/health`、没有书源 URL 请求。故此记录不支持 URL 修复成功或失败，也没有进入阅读器；也不是应用崩溃栈的证据。
+
+首轮还发现旧 `SIMCTL_CHILD_LEAFLOW_SMOKE_BASE` 在模拟器启动前被继承，日志中出现了额外的接口自测，属于测试隔离缺陷。已改为 UI 模式下从启动模拟器之前就不设置该变量，并在测试应用 launchEnvironment 显式置空；还加入 UI XCTest 结束后检查 fixture route 的脚本，使全程意外通过旧接口 smoke 而没有 UI HTTP 路由时不能报告通过。此 guard 与日志、framework-symlink 检查器目前只在未提交工作副本，须经新的 Xcode build 和一轮 UI XCTest 实际执行后确认。
+
+另外，宽松书源数值解码的 `Double → Int/Int64` 越界转换会直接触发 Swift trap，不会被 JSON 解码的 `try?` 捕获。当前工作副本将浮点数检查为有限值，并使用 `.rounded(.towardZero)` 与 `Int(exactly:)` / `Int64(exactly:)` 保留原有向零截断及无越界转换行为。专用 macOS 测试 runner 直接编译生产 `BookSource.swift`，覆盖极值、小数及越界输入；当前 Windows 只能确认 runner 如实报告 `MODEL-ONLY NOT RUN`，Swift/macOS 执行尚未进行。由于这并非首轮 URL 请求前的实际崩溃栈，不能断定它就是用户源配置的触发条件。
 
 ## Build 10 历史设备安装包（用户已反馈操作闪退）
 
