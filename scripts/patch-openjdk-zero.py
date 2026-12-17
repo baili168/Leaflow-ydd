@@ -204,15 +204,15 @@ if len(sys.argv) > 2:
     calls = root / "share/runtime/javaCalls.cpp"
     add_phase_markers(calls, [
         ("  { JavaCallWrapper link(method, receiver, result, CHECK);",
-         "  { log_info(init)(\"LFV JavaCalls.before_wrapper method=%p state=%d\", method(), (int)thread->thread_state());\n    JavaCallWrapper link(method, receiver, result, CHECK);",
+         "  { log_trace(init)(\"LFV JavaCalls.before_wrapper method=%p state=%d\", method(), (int)thread->thread_state());\n    JavaCallWrapper link(method, receiver, result, CHECK);",
          "LFV JavaCalls.before_wrapper"),
-        ("      address entry_point;", "      log_info(init)(\"LFV JavaCallWrapper.begin method=%p state=%d\", method(), (int)thread->thread_state());\n      address entry_point;", "LFV JavaCallWrapper.begin"),
-        ("        StubRoutines::call_stub()(", "        log_info(init)(\"LFV JavaCall.invoke method=%p entry=%p call_stub=%p state=%d\", method(), entry_point, StubRoutines::call_stub(), (int)thread->thread_state());\n        StubRoutines::call_stub()(", "LFV JavaCall.invoke"),
+        ("      address entry_point;", "      log_trace(init)(\"LFV JavaCallWrapper.begin method=%p state=%d\", method(), (int)thread->thread_state());\n      address entry_point;", "LFV JavaCallWrapper.begin"),
+        ("        StubRoutines::call_stub()(", "        log_trace(init)(\"LFV JavaCall.invoke method=%p entry=%p call_stub=%p state=%d\", method(), entry_point, StubRoutines::call_stub(), (int)thread->thread_state());\n        StubRoutines::call_stub()(", "LFV JavaCall.invoke"),
     ])
 
     zero = root / "cpu/zero/zeroInterpreter_zero.cpp"
     add_phase_markers(zero, [
         ("void ZeroInterpreter::invoke_method(Method* method, address entry_point, TRAPS) {",
-         "void ZeroInterpreter::invoke_method(Method* method, address entry_point, TRAPS) {\n  ZeroEntry* ze = (ZeroEntry*)entry_point;\n  address target = ze == nullptr ? nullptr : ze->entry_point();\n  log_info(init)(\"LFV ZeroEntry.invoke method=%p record=%p target=%p state=%d\", method, entry_point, target, (int)THREAD->thread_state());\n  guarantee(ze != nullptr && target != nullptr, \"LFV null ZeroEntry indirect target\");",
+         "void ZeroInterpreter::invoke_method(Method* method, address entry_point, TRAPS) {\n  ZeroEntry* ze = (ZeroEntry*)entry_point;\n  address target = ze == nullptr ? nullptr : ze->entry_point();\n  log_trace(init)(\"LFV ZeroEntry.invoke method=%p record=%p target=%p state=%d\", method, entry_point, target, (int)THREAD->thread_state());\n  guarantee(ze != nullptr && target != nullptr, \"LFV null ZeroEntry indirect target\");",
          "LFV ZeroEntry.invoke"),
     ])

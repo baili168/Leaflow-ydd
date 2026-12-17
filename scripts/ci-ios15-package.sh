@@ -30,6 +30,7 @@ if [[ ! -x "$LEAFLOW_HOST_BIN/jmod" ]]; then
 )
 fi
 "$LEAFLOW_HOST_BIN/jmod" --version
+python3 scripts/check-jvm-options.py "$LEAFLOW_HOST_BIN/java"
 exit 0
 fi
 if [[ ${1:-} == simulator ]]; then

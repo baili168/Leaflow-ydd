@@ -582,14 +582,18 @@ class EngineConformanceTest {
         )
 
         LegadoPlatformRegistry.withHost(testHost()) {
+            // A POSIX "/etc/hosts" path is relative on Windows, so it exercises
+            // sandbox-relative resolution rather than an attempted escape there.
+            val outside = File(tempDir.parentFile, "outside_${tempDir.name}/hosts").absoluteFile
+            assertTrue("Escape fixture must use the platform's absolute path syntax", outside.isAbsolute)
             var escaped = false
             try {
-                LegadoPlatformRegistry.resolveSafeSandboxFile(File("/etc/hosts"))
+                LegadoPlatformRegistry.resolveSafeSandboxFile(outside)
             } catch (_: SecurityException) {
                 escaped = true
             }
             assertTrue("resolveSafeSandboxFile must reject paths outside sandbox", escaped)
-            assertNull("SvgUtils.getSize must reject paths outside sandbox", io.legado.app.utils.SvgUtils.getSize("/etc/hosts"))
+            assertNull("SvgUtils.getSize must reject paths outside sandbox", io.legado.app.utils.SvgUtils.getSize(outside.path))
         }
     }
 

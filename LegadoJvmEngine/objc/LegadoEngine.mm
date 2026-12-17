@@ -622,7 +622,7 @@ bool EnsureJvmBooted(NSError * _Nullable * _Nullable outError) {
         "-Xss512k",
         "-XX:+UseSerialGC",
         "-Dkotlinx.coroutines.io.parallelism=16",
-        "-Xlog:os+thread=trace,os+signal=trace,init=debug:stderr:uptime,tid,level,tags",
+        "-Xlog:os+thread=debug,init=info:stderr:uptime,tid,level,tags",
     };
     std::vector<JavaVMOption> vmOpts(opts.size());
     for (size_t i = 0; i < opts.size(); ++i) {
