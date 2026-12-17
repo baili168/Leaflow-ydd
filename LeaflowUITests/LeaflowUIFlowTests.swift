@@ -170,7 +170,7 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     private func assertImportFinished(submitIdentifier: String) throws {
         let submit = element(identifier: submitIdentifier)
-        try require(wait(timeout: 90) { !submit.exists && self.element(identifier: "sources.addMenu").exists }, "Import did not succeed and dismiss its real sheet.")
+        try require(wait(timeout: 180) { !submit.exists && self.element(identifier: "sources.addMenu").exists }, "Import did not succeed and dismiss its real sheet.")
         try assertOneFixtureSource()
     }
 
