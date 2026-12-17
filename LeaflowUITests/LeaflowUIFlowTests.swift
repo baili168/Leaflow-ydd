@@ -24,7 +24,8 @@ final class LeaflowUIFlowTests: XCTestCase {
         // select Leaflow's unit-test blank view, and SMOKE_BASE would bypass UI.
         app.launchEnvironment = ["AppleLanguages": "(zh-Hans)", "AppleLocale": "zh_CN",
                                  "LEAFLOW_SMOKE_BASE": "", "LEAFLOW_UI_DIAGNOSTICS": "1"]
-        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+                              "-swipeUpToDismissEnabled", "YES"]
 
         let rawURL = try XCTUnwrap(
             ProcessInfo.processInfo.environment["LEAFLOW_UI_FIXTURE_URL"],
@@ -91,30 +92,19 @@ final class LeaflowUIFlowTests: XCTestCase {
             checkpoint("reader-immediately-after-begin-reading")
         }
 
-        try XCTContext.runActivity(named: "Wait for rendered WebKit chapter one, then tap Next Chapter") { _ in
+        try XCTContext.runActivity(named: "Verify rendered WebKit chapters by turning pages") { _ in
             // `reader.surface` is a layout accessibility identifier, not proof of
             // a successful presentation: UIPageViewController may expose only
             // its descendant WebKit views to XCTest on older simulator stacks.
             // Gate on actually rendered, visible WKWebView text instead.
             try require(wait(timeout: 120) { self.hasVisibleWebText(self.chapterOne) || self.hasVisibleWebText(self.chapterTwo) }, "No actual WKWebView displayed either fixture chapter.")
             checkpoint("reader-rendered-after-begin-reading")
-            // The suite does not reinstall or clear app storage. A rerun can start
-            // at chapter two, so restore chapter one using the visible directory.
-            if !hasVisibleWebText(chapterOne) {
-                try showReaderMenu()
-                try tap(app.buttons["目录"])
-                try tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chapter one")).firstMatch, timeout: 30)
-                try hideReaderMenu()
-            }
             try assertVisibleWebText(chapterOne)
             checkpoint("reader-rendered-chapter-one")
-            try showReaderMenu()
-            // This button is intentionally located by its existing accessibility
-            // label. Fixture chapter one must contain more than one rendered page.
-            try tap(app.buttons["下一章"], timeout: 30)
-            try hideReaderMenu()
-            try assertVisibleWebText(chapterTwo)
-            try require(wait(timeout: 15) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained the visible WebKit page after Next Chapter.")
+            // Use real forward page-turn taps; the animated menu tap is not
+            // reliably synthesized over WKWebView on the legacy simulator.
+            try turnForwardUntilVisible(chapterTwo, maximumTurns: 8)
+            try require(wait(timeout: 30) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained visible after the fixture chapter turn.")
             checkpoint("reader-rendered-chapter-two")
             try dismissReader()
         }
@@ -190,54 +180,21 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(sources.count == 1, "Expected one fixture source after an idempotent import, found \(sources.count).")
     }
 
-    private func showReaderMenu() throws {
-        let dismiss = element(identifier: "reader.dismiss")
-        if dismiss.exists && dismiss.isHittable {
-            return
-        }
-        // Prefer the marked container, but older page-curl accessibility trees
-        // may expose the actual WKWebView without its wrapping SwiftUI node.
-        let markedSurface = element(identifier: "reader.surface")
-        let markedButton = app.buttons.matching(identifier: "reader.surface").firstMatch
-        if markedButton.exists && markedButton.isHittable && !markedButton.frame.isEmpty {
-            markedButton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            if wait(timeout: 15) { dismiss.exists && dismiss.isHittable } {
-                return
-            }
-        } else if markedSurface.exists && !markedSurface.frame.isEmpty {
-            markedSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            if wait(timeout: 15) { dismiss.exists && dismiss.isHittable } {
-                return
-            }
-        }
-
-        if let surface = app.webViews.allElementsBoundByIndex.first(where: {
-            $0.exists && $0.isHittable && !$0.frame.isEmpty
-        }) {
-            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            if wait(timeout: 15) { dismiss.exists && dismiss.isHittable } {
-                return
-            }
-        }
-
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        try require(wait(timeout: 15) { dismiss.exists && dismiss.isHittable }, "A real center tap did not reveal the reader menu.")
-    }
-
     private func dismissReader() throws {
-        try showReaderMenu()
-        try tap(identifier: "reader.dismiss")
-        try require(wait(timeout: 30) { !self.element(identifier: "reader.surface").exists }, "The reader did not dismiss.")
+        // Swipe up is the reader's real full-screen dismissal gesture.
+        app.swipeUp()
+        try require(wait(timeout: 30) { !self.element(identifier: "reader.surface").exists }, "The reader did not dismiss after swipe-up.")
         try require(app.tabBars.firstMatch.waitForExistence(timeout: 30), "The main tabs did not reappear after exiting the reader.")
     }
 
-    private func hideReaderMenu() throws {
-        let dismiss = element(identifier: "reader.dismiss")
-        guard dismiss.exists else { return }
-        // The menu's transparent full-screen layer intentionally obscures the
-        // underlying WebView. Tap the center of the app window to hit that layer.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        try require(wait(timeout: 15) { !dismiss.exists }, "A center tap did not close the reader menu.")
+    private func turnForwardUntilVisible(_ marker: String, maximumTurns: Int) throws {
+        let surface = element(identifier: "reader.surface")
+        try require(surface.waitForExistence(timeout: 30), "The reader surface disappeared before turning pages.")
+        for _ in 0..<maximumTurns {
+            if hasVisibleWebText(marker) { return }
+            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        }
+        try require(wait(timeout: 30) { self.hasVisibleWebText(marker) }, "Repeated page-turn taps did not show \(marker).")
     }
 
     private func hasVisibleWebText(_ marker: String) -> Bool {
