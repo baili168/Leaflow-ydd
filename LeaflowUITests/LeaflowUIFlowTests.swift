@@ -251,10 +251,13 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     private func checkpoint(_ name: String) {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        // Simulator screenshots can time out while the legacy WKWebView is
+        // paginating; retain a lightweight named milestone instead of making
+        // screenshot capture part of the pass/fail path.
+        let milestone = XCTAttachment(string: "UI flow checkpoint: \(name)")
+        milestone.name = name
+        milestone.lifetime = .keepAlways
+        add(milestone)
     }
 
     private func fixtureJSON() throws -> String {
