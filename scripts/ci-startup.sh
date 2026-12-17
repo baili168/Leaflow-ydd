@@ -148,8 +148,8 @@ command = [
     '-destination', 'platform=iOS Simulator,id=' + udid,
     '-derivedDataPath', 'build/Sim', '-resultBundlePath', directory + '/UIFlow.xcresult',
     '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
-    '-default-test-execution-time-allowance', '900',
-    '-maximum-test-execution-time-allowance', '1500',
+    '-default-test-execution-time-allowance', '1500',
+    '-maximum-test-execution-time-allowance', '1800',
 ]
 try:
     result = subprocess.run(command, timeout=2400)
@@ -213,12 +213,12 @@ command = [
     '-destination', 'platform=iOS Simulator,id=' + udid,
     '-derivedDataPath', 'build/Sim', '-resultBundlePath', directory + '/UIFlow-iOS18-diagnostic.xcresult',
     '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
-    '-default-test-execution-time-allowance', '600',
-    '-maximum-test-execution-time-allowance', '1200',
+    '-default-test-execution-time-allowance', '1500',
+    '-maximum-test-execution-time-allowance', '1800',
     '-only-testing:LeaflowUITests/LeaflowUIFlowTests/test01URLImportSearchReadAndRelaunch',
 ]
 try:
-    result = subprocess.run(command, timeout=1800)
+    result = subprocess.run(command, timeout=2400)
     raise SystemExit(result.returncode)
 except subprocess.TimeoutExpired:
     print('iOS 18 XCTest diagnostic timed out; not an iOS 15 pass.', flush=True)

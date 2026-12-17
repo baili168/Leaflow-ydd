@@ -129,6 +129,10 @@ extension ReaderViewModel {
         guard !Task.isCancelled else { return }
         
         if let chapterList = chapterList {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow ReaderLoad chapters-ready count=%ld current=%ld target=%ld cacheList=%d cacheContent=%d",
+                      chapterList.count, currentChapterIndex, targetChapter, hasCachedList ? 1 : 0, hasCachedContent ? 1 : 0)
+            }
             if chapterList.isEmpty {
                 guard !cacheOnly else { return }
                 Logger.warning("章节列表为空", module: .reader)
@@ -162,6 +166,12 @@ extension ReaderViewModel {
             }
             
             Logger.debug("开始加载章节内容: 第\(currentChapterIndex + 1)章 / 共\(chapterList.count)章", module: .reader)
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                let chapter = chapterList[safe: currentChapterIndex]
+                NSLog("LeaflowUIFlow ReaderLoad request-content index=%ld count=%ld volume=%d url=%@",
+                      currentChapterIndex, chapterList.count, chapter?.isVolumeHeader == true ? 1 : 0,
+                      chapter?.url ?? "missing")
+            }
             let contentStart = CFAbsoluteTimeGetCurrent()
             
             if cacheOnly {
@@ -293,6 +303,9 @@ extension ReaderViewModel {
         let chapterListSnapshot = self.chapters
         let operationTask = Task { @MainActor in
             _ = sourceUrl
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow ReaderLoad bookservice-content index=%ld", chapterIndex)
+            }
             return await bookService.getChapterContent(
                 for: book,
                 index: chapterIndex,
@@ -338,6 +351,9 @@ extension ReaderViewModel {
     ///   避免 refresh/preload/boundary/bgLoad 并发清空 chapterPages[index] 形成瞬时空洞。
     ///   forceRefresh 会取消已有任务强制重新加载。
     func loadChapterContent(_ chapterIndex: Int, forceRefresh: Bool = false) async {
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow ReaderLoad load-content index=%ld force=%d", chapterIndex, forceRefresh ? 1 : 0)
+        }
         guard chapterIndex >= 0 && chapterIndex < chapters.count else { return }
 
         if let existing = inFlightChapterLoads[chapterIndex] {
@@ -368,6 +384,10 @@ extension ReaderViewModel {
 
     /// 加载章节内容的实际实现（与 loadChapterContent 原逻辑一致，仅下沉为私有入口以便同章节去重）
     private func performLoadChapterContent(_ chapterIndex: Int, forceRefresh: Bool, cacheOnly: Bool = false) async {
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow ReaderLoad perform-content index=%ld force=%d cacheOnly=%d", chapterIndex,
+                  forceRefresh ? 1 : 0, cacheOnly ? 1 : 0)
+        }
         guard chapterIndex >= 0 && chapterIndex < chapters.count else { return }
 
         // 检测替换规则是否变更，若变更则清空内存缓存使所有章节重新应用规则
@@ -421,6 +441,11 @@ extension ReaderViewModel {
             )
             ensureAdjacentPlaceholders(around: chapterIndex)
             return
+        }
+
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow ReaderLoad source-content index=%ld url=%@", chapterIndex,
+                  chapters[safe: chapterIndex]?.url ?? "missing")
         }
 
         // ★ 单次尝试：自动重试容易把瞬时错误掩盖成长时间转圈，反而拖慢 UX。

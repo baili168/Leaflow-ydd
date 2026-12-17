@@ -72,10 +72,17 @@ extension SourceService {
         needRefresh: Bool = false,
         rawImageMode: Bool = false
     ) async -> ChapterContent? {
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow SourceService content-enter volume=%d url=%@", chapter.isVolumeHeader ? 1 : 0,
+                  chapter.url)
+        }
         if chapter.isVolumeHeader {
             return ChapterContent(content: chapter.updateTime ?? "")
         }
         let content: ChapterContent? = await runTimed(context: "getChapterContent 失败: \(chapter.name)") {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow SourceService legado-content-invoke url=%@", chapter.url)
+            }
             try LegadoWebBookClient.getChapterContent(
                 source: source,
                 book: book,

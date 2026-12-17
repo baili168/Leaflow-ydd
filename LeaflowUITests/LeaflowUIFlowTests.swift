@@ -23,7 +23,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         // Do not copy ProcessInfo.environment: XCTestConfigurationFilePath would
         // select Leaflow's unit-test blank view, and SMOKE_BASE would bypass UI.
         app.launchEnvironment = ["AppleLanguages": "(zh-Hans)", "AppleLocale": "zh_CN",
-                                 "LEAFLOW_SMOKE_BASE": ""]
+                                 "LEAFLOW_SMOKE_BASE": "", "LEAFLOW_UI_DIAGNOSTICS": "1"]
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
 
         let rawURL = try XCTUnwrap(
@@ -58,10 +58,6 @@ final class LeaflowUIFlowTests: XCTestCase {
             screenshot.name = "failure-screen"
             screenshot.lifetime = .keepAlways
             add(screenshot)
-            let hierarchy = XCTAttachment(string: app?.debugDescription ?? "Application was not created.")
-            hierarchy.name = "failure-accessibility-hierarchy"
-            hierarchy.lifetime = .keepAlways
-            add(hierarchy)
             isAttachingFailure = false
         }
         super.record(issue)
@@ -101,10 +97,6 @@ final class LeaflowUIFlowTests: XCTestCase {
             checkpoint("book-detail-added-to-shelf")
             try tap(identifier: "book.detail.read")
             checkpoint("reader-immediately-after-begin-reading")
-            let readerTree = XCTAttachment(string: app.debugDescription)
-            readerTree.name = "reader-accessibility-after-begin-reading"
-            readerTree.lifetime = .keepAlways
-            add(readerTree)
         }
 
         try XCTContext.runActivity(named: "Wait for rendered WebKit chapter one, then tap Next Chapter") { _ in
@@ -214,8 +206,18 @@ final class LeaflowUIFlowTests: XCTestCase {
         // Prefer the marked container, but older page-curl accessibility trees
         // may expose the actual WKWebView without its wrapping SwiftUI node.
         let markedSurface = element(identifier: "reader.surface")
-        let surface = markedSurface.exists ? markedSurface : app.webViews.firstMatch
-        try require(surface.waitForExistence(timeout: 30), "Cannot open a menu without the visible reader/WebKit surface.")
+        let surface: XCUIElement?
+        if markedSurface.exists && markedSurface.isHittable && !markedSurface.frame.isEmpty {
+            surface = markedSurface
+        } else {
+            surface = app.webViews.allElementsBoundByIndex.first {
+                $0.exists && $0.isHittable && !$0.frame.isEmpty
+            }
+        }
+        guard let surface else {
+            XCTFail("Cannot open a menu without the visible reader/WebKit surface.")
+            throw FlowError.missingPrecondition("no hittable reader surface")
+        }
         surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         try require(wait(timeout: 15) { dismiss.exists && dismiss.isHittable }, "A real center tap did not reveal the reader menu.")
     }
@@ -230,29 +232,30 @@ final class LeaflowUIFlowTests: XCTestCase {
     private func hideReaderMenu() throws {
         let dismiss = element(identifier: "reader.dismiss")
         guard dismiss.exists else { return }
-        // The production menu's transparent full-screen hit layer otherwise
-        // obscures the actual WebKit text for strict isHittable assertions.
-        let markedSurface = element(identifier: "reader.surface")
-        let surface = markedSurface.exists ? markedSurface : app.webViews.firstMatch
-        try require(surface.exists && surface.isHittable, "Cannot close the reader menu without a hittable reader surface.")
-        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // The menu's transparent full-screen layer intentionally obscures the
+        // underlying WebView. Tap the center of the app window to hit that layer.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         try require(wait(timeout: 15) { !dismiss.exists }, "A center tap did not close the reader menu.")
     }
 
     private func hasVisibleWebText(_ marker: String) -> Bool {
-        // Restrict the query to actual WKWebView descendants, not native debug
-        // labels, loading text, a view-model probe, or an HTTP response alone.
-        app.webViews.descendants(matching: .staticText)
-            .matching(NSPredicate(format: "label CONTAINS %@", marker))
-            .allElementsBoundByIndex.contains { $0.exists && $0.isHittable && !$0.frame.isEmpty }
+        // Page-curl stages hidden WKWebViews before installing the interactive,
+        // visible renderer. Search only visible WebViews and all matching text
+        // nodes so a hidden preload cannot shadow the actual chapter marker.
+        let matchingText = NSPredicate(format: "label CONTAINS %@", marker)
+        for webView in app.webViews.allElementsBoundByIndex {
+            guard webView.exists && webView.isHittable && !webView.frame.isEmpty else { continue }
+            let text = webView.descendants(matching: .staticText)
+                .matching(matchingText).firstMatch
+            if text.exists && text.isHittable && !text.frame.isEmpty {
+                return true
+            }
+        }
+        return false
     }
 
     private func assertVisibleWebText(_ marker: String) throws {
         try require(wait(timeout: 120) { self.hasVisibleWebText(marker) }, "No visible actual WKWebView text contained \(marker).")
-        let evidence = XCTAttachment(string: app.webViews.debugDescription)
-        evidence.name = "webkit-rendered-" + marker
-        evidence.lifetime = .keepAlways
-        add(evidence)
     }
 
     private func element(identifier: String) -> XCUIElement {

@@ -479,6 +479,10 @@ class BookService: ObservableObject {
         rawImageMode: Bool = false,
         knownChapters: [Chapter]? = nil
     ) async -> ChapterContent? {
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow BookService content-enter index=%ld known=%ld source=%d", index,
+                  knownChapters?.count ?? -1, book.bookSourceUrl == nil ? 0 : 1)
+        }
         guard let source = sourceService.getSource(byUrl: bookSourceUrl) else { return nil }
         let chaptersForContent: [Chapter]?
         if let knownChapters, knownChapters.indices.contains(index) {
@@ -488,6 +492,10 @@ class BookService: ObservableObject {
         }
         guard let chapters = chaptersForContent, index < chapters.count else { return nil }
         let chapter = chapters[index]
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow BookService content-resolved index=%ld count=%ld volume=%d url=%@", index,
+                  chapters.count, chapter.isVolumeHeader ? 1 : 0, chapter.url)
+        }
         let nextChapterUrl = index + 1 < chapters.count ? chapters[index + 1].url : nil
         return await sourceService.getChapterContent(
             source: source, book: book, chapter: chapter,

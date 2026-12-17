@@ -773,6 +773,10 @@ nonisolated enum LegadoWebBookClient {
             presentationContext: .reader,
             forceRefresh: needRefresh
         )
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow LegadoWebBookClient content-invoke volume=%d url=%@ base=%@",
+                  chapter.isVolumeHeader ? 1 : 0, chapter.url, chapter.baseUrl ?? book.tocUrl ?? book.bookUrl)
+        }
         let out = try invoke("book.content", payload: [
             "sourceJson": try encodeSourceJSON(source),
             "bookJson": try book.toLegadoWireJSON(source: source),
