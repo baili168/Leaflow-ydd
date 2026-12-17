@@ -7,6 +7,7 @@ if __name__ == '__main__':
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from urllib.parse import urlsplit
 
 PAGES = {
@@ -17,6 +18,15 @@ PAGES = {
     '/chapter/1': '<div id="article"><p>SIMULATOR_CHAPTER_ONE</p><p>AD_BANNER</p></div>',
     '/chapter/2': '<div id="article"><p>SIMULATOR_CHAPTER_TWO</p></div>',
 }
+
+
+class LoopbackHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer.server_bind calls socket.getfqdn(), even for 127.0.0.1.
+        # A local deterministic fixture must not wait for runner DNS services.
+        TCPServer.server_bind(self)
+        self.server_name = self.server_address[0]
+        self.server_port = self.server_address[1]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -31,7 +41,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    print('Fixture binding numeric loopback (no hostname lookup)', flush=True)
+    server = LoopbackHTTPServer(('127.0.0.1', 0), Handler)
     destination = Path(sys.argv[1])
     temporary = destination.with_suffix('.tmp')
     temporary.write_text(f'http://127.0.0.1:{server.server_port}', encoding='ascii')

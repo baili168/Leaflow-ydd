@@ -9,7 +9,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
-from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location('rule_fixture', Path(__file__).with_name('ci-rule-fixture.py'))
 fixture = importlib.util.module_from_spec(SPEC)
@@ -19,7 +19,7 @@ SPEC.loader.exec_module(fixture)
 class FixtureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), fixture.Handler)
+        cls.server = fixture.LoopbackHTTPServer(('127.0.0.1', 0), fixture.Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base = f'http://127.0.0.1:{cls.server.server_port}'
@@ -48,6 +48,17 @@ class FixtureTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as raised:
             self.client.open(self.base + '/missing', timeout=5)
         self.assertEqual(raised.exception.code, 404)
+        raised.exception.close()
+
+    def test_binding_never_requests_a_reverse_dns_lookup(self):
+        with patch('socket.getfqdn', side_effect=AssertionError('Fixture must not use DNS')) as lookup:
+            server = fixture.LoopbackHTTPServer(('127.0.0.1', 0), fixture.Handler)
+            try:
+                self.assertEqual(server.server_name, '127.0.0.1')
+                self.assertGreater(server.server_port, 0)
+                lookup.assert_not_called()
+            finally:
+                server.server_close()
 
     def test_cli_publishes_a_complete_url_and_serves_health(self):
         with tempfile.TemporaryDirectory() as directory:
