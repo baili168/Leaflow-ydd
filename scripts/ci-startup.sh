@@ -188,6 +188,70 @@ PY
     set -e
     if [[ $route_result -ne 0 ]]; then ui_result=$route_result; fi
   fi
+  if [[ $ui_result -ne 0 ]]; then
+    # A newer simulator distinguishes an iOS 15 runner handshake issue from
+    # an app/UI failure. This diagnostic can never turn the iOS 15 run green.
+    diagnostic_runtime=$(xcrun simctl list -j runtimes | python3 -c 'import json,sys
+runtimes=json.load(sys.stdin)["runtimes"]
+print(next((r["identifier"] for r in runtimes if r["isAvailable"] and r["version"].startswith("18.5")), ""))')
+    if [[ -n "$diagnostic_runtime" ]]; then
+      diagnostic_udid=$(xcrun simctl create LeaflowXCTestDiagnostic com.apple.CoreSimulator.SimDeviceType.iPhone-13 "$diagnostic_runtime")
+      xcrun simctl boot "$diagnostic_udid" 2>/dev/null || true
+      if python3 -c 'import subprocess,sys;subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],timeout=420,check=True)' "$diagnostic_udid"; then
+        xcrun simctl spawn "$diagnostic_udid" log stream --style compact --level debug \
+          --predicate 'process == "Leaflow" OR process CONTAINS[c] "LeaflowUITests" OR process == "xctestd" OR process == "testmanagerd"' \
+          > "$dir/ui-ios18-device.log" 2>&1 &
+        diagnostic_log_pid=$!
+        set +e
+        python3 - "$diagnostic_udid" "$dir" <<'PY'
+import subprocess, sys
+udid, directory = sys.argv[1:]
+command = [
+    'xcodebuild', 'test-without-building', '-project', 'Leaflow.xcodeproj',
+    '-scheme', 'LeaflowUIFlow', '-configuration', 'Release',
+    '-destination', 'platform=iOS Simulator,id=' + udid,
+    '-derivedDataPath', 'build/Sim', '-resultBundlePath', directory + '/UIFlow-iOS18-diagnostic.xcresult',
+    '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
+    '-default-test-execution-time-allowance', '300',
+    '-maximum-test-execution-time-allowance', '600',
+]
+try:
+    result = subprocess.run(command, timeout=1200)
+    raise SystemExit(result.returncode)
+except subprocess.TimeoutExpired:
+    print('iOS 18 XCTest diagnostic timed out; not an iOS 15 pass.', flush=True)
+    raise SystemExit(124)
+PY
+        diagnostic_result=$?
+        set -e
+        kill "$diagnostic_log_pid" 2>/dev/null || true
+        wait "$diagnostic_log_pid" 2>/dev/null || true
+        python3 - "$diagnostic_udid" "$dir" "$diagnostic_result" <<'PY'
+import json, re, sys
+from pathlib import Path
+
+udid, directory, result = sys.argv[1], Path(sys.argv[2]), int(sys.argv[3])
+routes = set()
+for line in (directory / 'fixture.log').read_text(errors='replace').splitlines():
+    match = re.search(r'"GET ([^ ]+) HTTP/1\.1" (\d{3})', line)
+    if match:
+        routes.add(match.group(1).split('?', 1)[0])
+evidence = {'diagnosticOS': '18.5', 'resultCode': result, 'routes': sorted(routes),
+            'required': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2']}
+(directory / 'ui-ios18-diagnostic.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
+print('iOS 18-only runner diagnostic, not iOS 15 acceptance:', json.dumps(evidence, sort_keys=True), flush=True)
+PY
+        find "$HOME/Library/Logs/DiagnosticReports" -name '*Leaflow*' -type f -exec cp {} "$dir/" \; || true
+      else
+        echo "Unable to boot iOS 18.5 diagnostic simulator $diagnostic_udid" | tee "$dir/ui-ios18-diagnostic.log"
+      fi
+      xcrun simctl shutdown "$diagnostic_udid" || true
+      xcrun simctl delete "$diagnostic_udid" || true
+    else
+      echo 'iOS 18.5 runtime unavailable; no newer-runtime XCTest handshake diagnostic ran.' \
+        | tee "$dir/ui-ios18-diagnostic.log"
+    fi
+  fi
   find "$HOME/Library/Logs/DiagnosticReports" -name '*Leaflow*' -type f -exec cp {} "$dir/" \; || true
   find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" \
     -type f \( -name 'hs_err_pid*' -o -name 'java_error_in_Leaflow*' \) -exec cp {} "$dir/" \; || true

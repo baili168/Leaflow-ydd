@@ -69,3 +69,8 @@ frameworks** can load on iOS 15.2. Before claiming an iOS 15 UI pass, inspect th
 built runner executable, test bundle, and symlinked embedded Mach-O binaries with
 `xcrun vtool -show-build` / `otool -l` and actually run this scheme on the
 15.2 runtime. App startup or the existing direct-engine smoke is not a UI pass.
+
+If the iOS 15.2 UI runner fails before establishing its XCTest session, CI may
+run the same UI scheme on iOS 18.5 as a diagnostic to separate an old-runtime
+runner problem from an app-flow issue. Its result and fixture routes are kept
+separately; **an iOS 18.5 pass never counts as iOS 15 UI validation**.
