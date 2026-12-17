@@ -80,6 +80,7 @@ struct ReaderContentSurface<MenuOverlay: View, WidgetOverlay: View>: View {
                 }
             }
         }
+        .accessibilityIdentifier("reader.surface")
     }
 
     @ViewBuilder

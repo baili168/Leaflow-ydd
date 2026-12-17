@@ -635,6 +635,7 @@ struct BookshelfView: View {
             ) {
                 if isEditing { toggleSelection(displayItem.id) }
             }
+            .accessibilityIdentifier("bookshelf.book." + book.bookname)
         case .local(let book):
             LocalBookGridItem(
                 book: book,
@@ -665,6 +666,7 @@ struct BookshelfView: View {
             ) {
                 if isEditing { toggleSelection(displayItem.id) }
             }
+            .accessibilityIdentifier("bookshelf.book." + book.bookname)
         case .local(let book):
             LocalBookCardItem(
                 book: book,

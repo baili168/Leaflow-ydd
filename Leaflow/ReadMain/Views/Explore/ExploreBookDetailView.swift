@@ -493,6 +493,7 @@ struct BookDetailView: View {
                 .glassChipStyle(isSelected: true)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("book.detail.read")
 
             Button {
                 if !isInBookshelf {
@@ -512,6 +513,7 @@ struct BookDetailView: View {
             }
             .buttonStyle(.plain)
             .disabled(isInBookshelf)
+            .accessibilityIdentifier("book.detail.addShelf")
         }
     }
 

@@ -515,6 +515,8 @@ struct ReaderView: View {
                             .frame(height: 40)
                     }
                     .readerToolbarCard(cornerRadius: 24)
+                    .accessibilityLabel("返回书架")
+                    .accessibilityIdentifier("reader.dismiss")
 
                     Spacer()
 

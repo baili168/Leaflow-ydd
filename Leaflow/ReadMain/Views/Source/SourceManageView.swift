@@ -657,6 +657,7 @@ struct SourceManageView: View {
                         } label: {
                             Label("文本导入", systemImage: "doc.text")
                         }
+                        .accessibilityIdentifier("sources.import.text")
 
                         Button {
                             showFileImporter = true
@@ -669,6 +670,7 @@ struct SourceManageView: View {
                         } label: {
                             Label("URL 导入", systemImage: "link")
                         }
+                        .accessibilityIdentifier("sources.import.url")
                         
                         Button {
                             importFromClipboard()
@@ -718,6 +720,7 @@ struct SourceManageView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityIdentifier("sources.addMenu")
             }
         }
     }

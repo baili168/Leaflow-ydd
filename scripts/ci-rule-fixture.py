@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Loopback-only deterministic pages for the simulator's real Legado requests."""
 import sys
+import json
 
 if __name__ == '__main__':
     print(f'Fixture interpreter started: {sys.executable}', flush=True)
@@ -19,6 +20,29 @@ PAGES = {
     '/chapter/2': '<div id="article"><p>SIMULATOR_CHAPTER_TWO</p></div>',
 }
 
+# Real reader pagination needs more than the one-line RPC fixture. The first
+# paragraph remains a sentinel checked in the displayed reader, not just RPC.
+for number, sentinel in [(1, 'SIMULATOR_CHAPTER_ONE'), (2, 'SIMULATOR_CHAPTER_TWO')]:
+    paragraphs = ''.join(f'<p>Paragraph {index}. This is deterministic reader pagination text for the UI regression. '
+                         'The reader must display, turn and restore real chapter pages.</p>' for index in range(1, 65))
+    PAGES[f'/chapter/{number}'] = f'<div id="article"><p>{sentinel}</p>{paragraphs}<p>AD_BANNER</p></div>'
+
+
+def source_configuration(base):
+    return {
+        'bookSourceUrl': base,
+        'bookSourceName': 'Local UI fixture',
+        'bookSourceType': 0,
+        'enabled': True,
+        'enabledExplore': False,
+        'searchUrl': '/search?q={{key}}&p={{page}}',
+        'ruleSearch': {'bookList': '.book-item', 'name': 'a.title@text',
+                       'author': '.author@text', 'bookUrl': 'a.title@href'},
+        'ruleBookInfo': {'name': 'h1@text', 'author': '.meta-author@text', 'tocUrl': 'a.toc@href'},
+        'ruleToc': {'chapterList': '#chapters li a', 'chapterName': 'text', 'chapterUrl': 'href'},
+        'ruleContent': {'content': "#article@html@js:result.replace('AD_BANNER', '')"},
+    }
+
 
 class LoopbackHTTPServer(ThreadingHTTPServer):
     def server_bind(self):
@@ -31,6 +55,15 @@ class LoopbackHTTPServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if urlsplit(self.path).path == '/sources.json':
+            base = f'http://127.0.0.1:{self.server.server_port}'
+            payload = json.dumps([source_configuration(base)]).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         page = PAGES.get(urlsplit(self.path).path)
         self.send_response(200 if page is not None else 404)
         payload = ('<!doctype html><meta charset="utf-8">' + page if page is not None else 'not found').encode()

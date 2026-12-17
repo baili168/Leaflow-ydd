@@ -1,5 +1,6 @@
 """Exercise the loopback fixture used by the simulator before starting expensive CI."""
 import importlib.util
+import json
 import subprocess
 import sys
 import tempfile
@@ -43,6 +44,22 @@ class FixtureTests(unittest.TestCase):
     def test_search_accepts_legado_query_parameters(self):
         with self.client.open(self.base + '/search?q=fixture&p=1', timeout=5) as response:
             self.assertIn('Leaflow smoke book', response.read().decode())
+
+    def test_import_payload_points_to_this_real_server(self):
+        with self.client.open(self.base + '/sources.json', timeout=5) as response:
+            source, = json.load(response)
+            self.assertEqual(source['bookSourceUrl'], self.base)
+            self.assertEqual(source['bookSourceName'], 'Local UI fixture')
+            self.assertTrue(source['enabled'])
+            self.assertIn('ruleContent', source)
+            self.assertIn('application/json', response.headers['Content-Type'])
+
+    def test_reader_fixtures_have_multiple_pages_and_distinct_sentinels(self):
+        for number, sentinel in [(1, 'SIMULATOR_CHAPTER_ONE'), (2, 'SIMULATOR_CHAPTER_TWO')]:
+            page = fixture.PAGES[f'/chapter/{number}']
+            self.assertTrue(page.startswith('<div id="article"><p>' + sentinel))
+            self.assertGreater(page.count('<p>'), 40)
+            self.assertIn('AD_BANNER', page)
 
     def test_unknown_page_does_not_succeed(self):
         with self.assertRaises(urllib.error.HTTPError) as raised:

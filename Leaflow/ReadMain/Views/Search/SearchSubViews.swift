@@ -271,5 +271,6 @@ struct SearchResultCard: View, Equatable {
             .appThemeContentCardHitShape()
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("search.result." + book.bookname)
     }
 }

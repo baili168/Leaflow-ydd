@@ -57,6 +57,7 @@ struct SettingsView: View {
                         .appThemeText(.secondary)
                 }
             }
+            .accessibilityIdentifier("settings.sources")
 
             settingsCardRow(topGap: 2, action: { pushSettingsRoute(.ttsSources) }) {
                 settingsRowLabel("朗读", systemImage: "waveform.circle") {

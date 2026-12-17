@@ -38,6 +38,7 @@ struct ImportSourceView: View {
                 
                 // 输入框
                 TextEditor(text: $sourceText)
+                    .accessibilityIdentifier("import.text.editor")
                     .font(.system(.body, design: .monospaced))
                     .padding(8)
                 
@@ -66,6 +67,7 @@ struct ImportSourceView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(sourceText.isEmpty || isImporting)
+                .accessibilityIdentifier("import.text.submit")
                 .padding()
             }
             .navigationTitle("导入配置文件")

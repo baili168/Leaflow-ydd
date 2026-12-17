@@ -21,6 +21,7 @@ struct URLImportView: View {
                         .font(.themed(.subheadline))
                         .appThemeText(.secondary)
                     TextField("输入配置文件链接地址", text: $urlText)
+                        .accessibilityIdentifier("import.url.field")
                         .textFieldStyle(.roundedBorder)
                         .autocapitalization(.none)
                         .keyboardType(.URL)
@@ -51,6 +52,7 @@ struct URLImportView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(urlText.isEmpty || isImporting)
+                .accessibilityIdentifier("import.url.submit")
                 
                 Spacer()
             }

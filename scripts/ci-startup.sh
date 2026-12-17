@@ -8,7 +8,9 @@ test -s "$app/Frameworks/LegadoCoreEngine.framework/lib/legado-core-all.jar"
 mkdir -p "$dir"
 udid=''
 fixture_pid=''
+ui_log_pid=''
 cleanup() {
+  if [[ -n "$ui_log_pid" ]]; then kill "$ui_log_pid" 2>/dev/null || true; fi
   if [[ -n "$fixture_pid" ]]; then kill "$fixture_pid" 2>/dev/null || true; fi
   if [[ -n "$udid" ]]; then xcrun simctl shutdown "$udid" || true; fi
 }
@@ -35,6 +37,7 @@ if [[ ! -s "$dir/fixture-url.txt" ]]; then
   exit 1
 fi
 export SIMCTL_CHILD_LEAFLOW_SMOKE_BASE=$(cat "$dir/fixture-url.txt")
+fixture_base="$SIMCTL_CHILD_LEAFLOW_SMOKE_BASE"
 if ! curl --noproxy '*' --retry 2 --max-time 5 -fsS "$SIMCTL_CHILD_LEAFLOW_SMOKE_BASE/health" > "$dir/fixture-health.html"; then
   cat "$dir/fixture.log"
   echo 'Fixture HTTP health check failed; application launch not attempted.'
@@ -117,6 +120,48 @@ if ! kill -0 "$fixture_pid" 2>/dev/null; then
   echo 'Fixture server died during simulator boot; application launch not attempted.'
   exit 1
 fi
+
+if [[ ${LEAFLOW_UI_FLOW:-0} == 1 ]]; then
+  # Xcode forwards TEST_RUNNER_* to the UI runner after removing that prefix.
+  # The application launches normally: no direct-RPC smoke or data seeding.
+  unset SIMCTL_CHILD_LEAFLOW_SMOKE_BASE
+  export TEST_RUNNER_LEAFLOW_UI_FIXTURE_URL="$fixture_base"
+  xcrun simctl spawn "$udid" log stream --style compact --level debug \
+    --predicate 'process == "Leaflow"' > "$dir/ui-device.log" 2>&1 &
+  ui_log_pid=$!
+  set +e
+  python3 - "$udid" "$dir" <<'PY'
+import subprocess, sys
+udid, directory = sys.argv[1:]
+command = [
+    'xcodebuild', 'test-without-building', '-project', 'Leaflow.xcodeproj',
+    '-scheme', 'LeaflowUIFlow', '-configuration', 'Release',
+    '-destination', 'platform=iOS Simulator,id=' + udid,
+    '-derivedDataPath', 'build/Sim', '-resultBundlePath', directory + '/UIFlow.xcresult',
+    '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
+    '-default-test-execution-time-allowance', '300',
+    '-maximum-test-execution-time-allowance', '600',
+]
+try:
+    result = subprocess.run(command, timeout=1800)
+    raise SystemExit(result.returncode)
+except subprocess.TimeoutExpired:
+    print('UI workflow timed out; not a passing user-flow test.', flush=True)
+    raise SystemExit(124)
+PY
+  ui_result=$?
+  set -e
+  kill "$ui_log_pid" 2>/dev/null || true
+  wait "$ui_log_pid" 2>/dev/null || true
+  ui_log_pid=''
+  find "$HOME/Library/Logs/DiagnosticReports" -name '*Leaflow*' -type f -exec cp {} "$dir/" \; || true
+  find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" \
+    -type f \( -name 'hs_err_pid*' -o -name 'java_error_in_Leaflow*' \) -exec cp {} "$dir/" \; || true
+  xcrun simctl io "$udid" screenshot "$dir/ui-final.png" || true
+  echo "UI workflow exit $ui_result on $runtime" | tee -a "$GITHUB_STEP_SUMMARY"
+  exit "$ui_result"
+fi
+
 for pass in 1 2; do
   pid=$(xcrun simctl launch --stdout="$dir/out-$pass.log" --stderr="$dir/err-$pass.log" "$udid" "$bundle" | awk '/com.leaflow.app:/ {print $NF}')
   [[ "$pid" =~ ^[0-9]+$ ]]
