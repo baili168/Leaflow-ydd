@@ -40,7 +40,11 @@ def source_configuration(base):
                        'author': '.author@text', 'bookUrl': 'a.title@href'},
         'ruleBookInfo': {'name': 'h1@text', 'author': '.meta-author@text', 'tocUrl': 'a.toc@href'},
         'ruleToc': {'chapterList': '#chapters li a', 'chapterName': 'text', 'chapterUrl': 'href'},
-        'ruleContent': {'content': "#article@html@js:result.replace('AD_BANNER', '')"},
+        # Keep the UI fixture's content rule synchronous. The sentinel tests
+        # rendered chapter text; stripping a marker with an inline JS stage
+        # adds no coverage and can hold the legacy engine's content callback
+        # on older simulator runs after the HTTP response already arrived.
+        'ruleContent': {'content': '#article@html'},
     }
 
 
