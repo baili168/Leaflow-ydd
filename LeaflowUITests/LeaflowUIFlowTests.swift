@@ -198,7 +198,13 @@ final class LeaflowUIFlowTests: XCTestCase {
         // Prefer the marked container, but older page-curl accessibility trees
         // may expose the actual WKWebView without its wrapping SwiftUI node.
         let markedSurface = element(identifier: "reader.surface")
-        if markedSurface.exists && !markedSurface.frame.isEmpty {
+        let markedButton = app.buttons.matching(identifier: "reader.surface").firstMatch
+        if markedButton.exists && markedButton.isHittable && !markedButton.frame.isEmpty {
+            markedButton.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if wait(timeout: 15) { dismiss.exists && dismiss.isHittable } {
+                return
+            }
+        } else if markedSurface.exists && !markedSurface.frame.isEmpty {
             markedSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             if wait(timeout: 15) { dismiss.exists && dismiss.isHittable } {
                 return
