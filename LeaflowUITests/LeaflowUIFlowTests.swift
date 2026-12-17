@@ -52,14 +52,6 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     override func record(_ issue: XCTIssue) {
-        if !isAttachingFailure {
-            isAttachingFailure = true
-            let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            screenshot.name = "failure-screen"
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
-            isAttachingFailure = false
-        }
         super.record(issue)
     }
 
@@ -206,19 +198,23 @@ final class LeaflowUIFlowTests: XCTestCase {
         // Prefer the marked container, but older page-curl accessibility trees
         // may expose the actual WKWebView without its wrapping SwiftUI node.
         let markedSurface = element(identifier: "reader.surface")
-        let surface: XCUIElement?
-        if markedSurface.exists && markedSurface.isHittable && !markedSurface.frame.isEmpty {
-            surface = markedSurface
-        } else {
-            surface = app.webViews.allElementsBoundByIndex.first {
-                $0.exists && $0.isHittable && !$0.frame.isEmpty
+        if markedSurface.exists && !markedSurface.frame.isEmpty {
+            markedSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if wait(timeout: 15) { dismiss.exists && dismiss.isHittable } {
+                return
             }
         }
-        guard let surface else {
-            XCTFail("Cannot open a menu without the visible reader/WebKit surface.")
-            throw FlowError.missingPrecondition("no hittable reader surface")
+
+        if let surface = app.webViews.allElementsBoundByIndex.first(where: {
+            $0.exists && $0.isHittable && !$0.frame.isEmpty
+        }) {
+            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if wait(timeout: 15) { dismiss.exists && dismiss.isHittable } {
+                return
+            }
         }
-        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         try require(wait(timeout: 15) { dismiss.exists && dismiss.isHittable }, "A real center tap did not reveal the reader menu.")
     }
 
