@@ -101,10 +101,22 @@ nonisolated enum SmartImportService {
 
         let payload: ParsedImportPayload?
         do {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow SmartImport parse-start bytes=%ld", data.count)
+            }
             payload = try await parseImportPayloadConcurrent(from: data)
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow SmartImport parse-finished has-payload=%d", payload == nil ? 0 : 1)
+            }
         } catch let error as SourceProjectImportError {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow SmartImport parse-project-error")
+            }
             return SmartImportResult(type: .bookSource, count: 0, message: error.localizedDescription)
         } catch {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow SmartImport parse-error type=%@", String(describing: type(of: error)))
+            }
             return SmartImportResult(type: .bookSource, count: 0, message: "网络请求失败: \(error.localizedDescription)")
         }
 
@@ -114,6 +126,9 @@ nonisolated enum SmartImportService {
 
         switch payload {
         case .bookSources(let sources):
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow SmartImport import-sources count=%ld", sources.count)
+            }
             return await importBookSources(sources)
 
         case .httpTts:

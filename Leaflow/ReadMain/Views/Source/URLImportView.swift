@@ -88,14 +88,30 @@ struct URLImportView: View {
         importTask?.cancel()
         importTask = Task {
             do {
+                if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                    NSLog("LeaflowUIFlow URLImport fetch-start")
+                }
                 let data = try await SmartImportService.fetchImportData(from: url)
+                if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                    NSLog("LeaflowUIFlow URLImport fetch-finished bytes=%ld", data.count)
+                }
                 if let json = String(data: data, encoding: .utf8) {
+                    if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                        NSLog("LeaflowUIFlow URLImport smart-import-start")
+                    }
                     if let result = await SmartImportService.smartImport(from: json) {
+                        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                            NSLog("LeaflowUIFlow URLImport smart-import-finished type=%@ count=%ld success=%d",
+                                  result.type.rawValue, result.count, result.isSuccess ? 1 : 0)
+                        }
                         resultMessage = result.message
                         isSuccess = result.isSuccess
                         if result.isSuccess {
                             onSuccess()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                                if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                                    NSLog("LeaflowUIFlow URLImport dismiss-sheet")
+                                }
                                 dismiss()
                             }
                         }

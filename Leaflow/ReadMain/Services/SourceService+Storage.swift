@@ -130,8 +130,14 @@ extension SourceService {
     func importParsedSources(_ sources: [BookSource]) async -> Int {
         guard !sources.isEmpty else { return 0 }
         do {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow SourceService import-write-start count=%ld", sources.count)
+            }
             try await database.performWriteAsync { db in
                 try db.upsertBookSources(sources, replaceAll: false)
+            }
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow SourceService import-write-finished")
             }
         } catch {
             errorMessage = "配置保存失败: \(error.localizedDescription)"
