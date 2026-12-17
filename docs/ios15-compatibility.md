@@ -22,11 +22,13 @@
 
 包含上述下载器修复的 [49993391138](https://github.com/baili168/Leaflow-ydd/actions/runs/49993391138) 的两个 UI run attempt 都没有执行应用用例：XCTest 报告 `The test runner hung before establishing connection.`、0 passed；两份保留的 hang spindump 都显示 runner 单线程挂在 `_dyld_start`，fixture 只有 `/health`、没有书源 URL 请求。故此记录不支持 URL 修复成功或失败，也没有进入阅读器；也不是应用崩溃栈的证据。
 
-首轮还发现旧 `SIMCTL_CHILD_LEAFLOW_SMOKE_BASE` 在模拟器启动前被继承，日志中出现了额外的接口自测，属于测试隔离缺陷。UI 模式从模拟器启动前即不设置该变量，并在测试应用 launchEnvironment 显式置空；UI XCTest 通过还要求 fixture 记录到真实界面所需路由（URL 导入、搜索、书籍、目录及两章正文），避免只靠旧 API smoke 误报。framework-symlink 依赖检查和 XCTest runner 日志也已纳入提交 `709f9b4`。目前由 [Build 11 回归运行 50007485066](https://github.com/baili168/Leaflow-ydd/actions/runs/50007485066) 开始实际验证；需等待它的结果，不能先当成通过。
+首轮还发现旧 `SIMCTL_CHILD_LEAFLOW_SMOKE_BASE` 在模拟器启动前被继承，日志中出现了额外的接口自测，属于测试隔离缺陷。UI 模式从模拟器启动前即不设置该变量，并在测试应用 launchEnvironment 显式置空；UI XCTest 通过还要求 fixture 记录到真实界面所需路由（URL 导入、搜索、书籍、目录及两章正文），避免只靠旧 API smoke 误报。framework-symlink 依赖检查和 XCTest runner 日志也已纳入提交 `709f9b4`。
 
 另外，宽松书源数值解码的 `Double → Int/Int64` 越界转换会直接触发 Swift trap，不会被 JSON 解码的 `try?` 捕获。Build 11 将浮点数检查为有限值，再用 `.rounded(.towardZero)` 与 `Int(exactly:)` / `Int64(exactly:)` 保留向零截断语义且拒绝越界转换。MacOS runner 直接编译生产 `BookSource.swift`；**40 项** Foundation Host case 已全部通过，包含默认值、合法整数字符串、Int64 极值、小数向零截断，以及 5 个实际数值字段上的 ±2^63、Double 舍入边界和 ±1e100 越界值。这是数据模型/JSON 解码测试，不是 iOS UI 回归，亦未证明用户实际源 JSON 含溢出值；它与首轮 URL 请求发起前的函数元数据崩溃是两个独立问题。
 
-Build 11 的 UI runner/framework 扫描找到 **10 个**实际嵌入的 x86_64 Mach-O，最低部署版本为 iOS 13 或 15，因而均不晚于 iOS 15.2。这排除了“发现的某个 runner framework 最低版本高于 15.2”，但不能解释 runner 为什么未连接。XCTest 的 `.xcresult` 汇总仍是 0 通过、0 已执行；设备日志显示 `testmanagerd` 建立 IDE 控制会话、等待 runner session 配对，最终只生成 `LeaflowUITests-Runner` 挂在 `_dyld_start` 的 spindump。fixture route 证据只有 `/health`，没有 `/sources.json`。
+Build 11 [50007485066](https://github.com/baili168/Leaflow-ydd/actions/runs/50007485066) 的 UI runner/framework 扫描找到 **10 个**实际嵌入的 x86_64 Mach-O，最低部署版本为 iOS 13 或 15，因而均不晚于 iOS 15.2。这排除了“已检查的某个 runner framework 最低版本高于 15.2”，但不能解释 runner 为什么未连接。iOS 15.2 `.xcresult` 汇总仍是 0 通过、0 已执行；设备日志显示 `testmanagerd` 建立 IDE 控制会话、等待 runner session 配对，最终只生成 `LeaflowUITests-Runner` 挂在 `_dyld_start` 的 spindump。iOS 18.5 对照则建立了测试 session、真的操作 URL 导入与搜索/详情，并 GET 到 `/chapter/1`，但等待 WebKit 正文 sentinel 的测试 case 用尽其 5 分钟时间上限；没有 `/chapter/2`，也没有 leaflow crash report。该失败不等于 reader SIGSEGV，不过也不能据它宣称阅读成功。新一轮将等待可见正文而非 ReaderContentSurface 容器的 Accessibility ID、延长 timeout 并保留两个 run 的 xcresult summaries/attachments。
+
+已追加一次**仅为排查测试基础设施**的 iOS 18.5 UI Runner 对照：同一 iOS 18.5 App 启动、URL 导入、搜索、详情、加入书架均完成，随后真实 Read tap 时 chapter1 fixture HTTP 200，但 WKWebView 可访问 sentinel 检查一直未通过，chapter2 与重新启动未执行；`.xcresult` 未被旧 export step 输出为可读 summary，runner/ app 无 IPS。这个较新系统的对照说明导入修复后的 UI 可走到阅读器入口附近，却不能代替 15.2，也不能仅凭该测试失败确认 reader 崩溃。测试现改为不再将 ReaderContentSurface 的 Accessibility ID 当作打开证据，而要求实际 hittable WKWebView 正文哨兵；为免慢速 AX 查询用尽单个测试预算，也延长用例时间。诊断与实际阅读回归状态仍需新一轮 Xcode run 验证。
 
 ## Build 10 历史设备安装包（用户已反馈操作闪退）
 

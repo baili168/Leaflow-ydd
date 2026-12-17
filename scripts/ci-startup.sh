@@ -148,11 +148,11 @@ command = [
     '-destination', 'platform=iOS Simulator,id=' + udid,
     '-derivedDataPath', 'build/Sim', '-resultBundlePath', directory + '/UIFlow.xcresult',
     '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
-    '-default-test-execution-time-allowance', '300',
-    '-maximum-test-execution-time-allowance', '600',
+    '-default-test-execution-time-allowance', '900',
+    '-maximum-test-execution-time-allowance', '1500',
 ]
 try:
-    result = subprocess.run(command, timeout=1800)
+    result = subprocess.run(command, timeout=2400)
     raise SystemExit(result.returncode)
 except subprocess.TimeoutExpired:
     print('UI workflow timed out; not a passing user-flow test.', flush=True)
@@ -170,14 +170,15 @@ import json, re, sys
 from pathlib import Path
 
 log, report, result = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
-routes = set()
+routes = {}
 for line in log.read_text(errors='replace').splitlines():
     match = re.search(r'"GET ([^ ]+) HTTP/1\.1" (\d{3})', line)
     if match:
-        routes.add(match.group(1).split('?', 1)[0])
+        path = match.group(1).split('?', 1)[0]
+        routes.setdefault(path, []).append(int(match.group(2)))
 required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2']
-missing = [path for path in required if path not in routes]
-evidence = {'routes': sorted(routes), 'required': required, 'missing': missing}
+missing = [path for path in required if 200 not in routes.get(path, [])]
+evidence = {'routes': routes, 'requiredHTTP200': required, 'missingHTTP200': missing}
 report.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 print('UI fixture route evidence:', json.dumps(evidence, sort_keys=True), flush=True)
 if result == 0 and missing:
@@ -212,11 +213,12 @@ command = [
     '-destination', 'platform=iOS Simulator,id=' + udid,
     '-derivedDataPath', 'build/Sim', '-resultBundlePath', directory + '/UIFlow-iOS18-diagnostic.xcresult',
     '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
-    '-default-test-execution-time-allowance', '300',
-    '-maximum-test-execution-time-allowance', '600',
+    '-default-test-execution-time-allowance', '600',
+    '-maximum-test-execution-time-allowance', '1200',
+    '-only-testing:LeaflowUITests/LeaflowUIFlowTests/test01URLImportSearchReadAndRelaunch',
 ]
 try:
-    result = subprocess.run(command, timeout=1200)
+    result = subprocess.run(command, timeout=1800)
     raise SystemExit(result.returncode)
 except subprocess.TimeoutExpired:
     print('iOS 18 XCTest diagnostic timed out; not an iOS 15 pass.', flush=True)
@@ -231,17 +233,27 @@ import json, re, sys
 from pathlib import Path
 
 udid, directory, result = sys.argv[1], Path(sys.argv[2]), int(sys.argv[3])
-routes = set()
+routes = {}
 for line in (directory / 'fixture.log').read_text(errors='replace').splitlines():
     match = re.search(r'"GET ([^ ]+) HTTP/1\.1" (\d{3})', line)
     if match:
-        routes.add(match.group(1).split('?', 1)[0])
-evidence = {'diagnosticOS': '18.5', 'resultCode': result, 'routes': sorted(routes),
+        path = match.group(1).split('?', 1)[0]
+        routes.setdefault(path, []).append(int(match.group(2)))
+evidence = {'diagnosticOS': '18.5', 'resultCode': result, 'routes': routes,
             'required': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2']}
 (directory / 'ui-ios18-diagnostic.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 print('iOS 18-only runner diagnostic, not iOS 15 acceptance:', json.dumps(evidence, sort_keys=True), flush=True)
 PY
         find "$HOME/Library/Logs/DiagnosticReports" -name '*Leaflow*' -type f -exec cp {} "$dir/" \; || true
+        find "$HOME/Library/Developer/CoreSimulator/Devices/$diagnostic_udid/data" \
+          -type f \( -name 'hs_err_pid*' -o -name 'java_error_in_Leaflow*' \) \
+          -exec cp {} "$dir/" \; || true
+        xcrun xcresulttool get test-results summary \
+          --path "$dir/UIFlow-iOS18-diagnostic.xcresult" \
+          > "$dir/UIFlow-iOS18-diagnostic-summary.json" || true
+        xcrun xcresulttool export attachments \
+          --path "$dir/UIFlow-iOS18-diagnostic.xcresult" \
+          --output-path "$dir/UIFlow-iOS18-diagnostic-attachments" || true
       else
         echo "Unable to boot iOS 18.5 diagnostic simulator $diagnostic_udid" | tee "$dir/ui-ios18-diagnostic.log"
       fi

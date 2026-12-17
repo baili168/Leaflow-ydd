@@ -100,11 +100,20 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(wait(timeout: 15) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "Adding the book did not change the real detail button to 已在书架.")
             checkpoint("book-detail-added-to-shelf")
             try tap(identifier: "book.detail.read")
+            checkpoint("reader-immediately-after-begin-reading")
+            let readerTree = XCTAttachment(string: app.debugDescription)
+            readerTree.name = "reader-accessibility-after-begin-reading"
+            readerTree.lifetime = .keepAlways
+            add(readerTree)
         }
 
         try XCTContext.runActivity(named: "Wait for rendered WebKit chapter one, then tap Next Chapter") { _ in
-            try require(element(identifier: "reader.surface").waitForExistence(timeout: 120), "The reader surface never appeared.")
+            // `reader.surface` is a layout accessibility identifier, not proof of
+            // a successful presentation: UIPageViewController may expose only
+            // its descendant WebKit views to XCTest on older simulator stacks.
+            // Gate on actually rendered, visible WKWebView text instead.
             try require(wait(timeout: 120) { self.hasVisibleWebText(self.chapterOne) || self.hasVisibleWebText(self.chapterTwo) }, "No actual WKWebView displayed either fixture chapter.")
+            checkpoint("reader-rendered-after-begin-reading")
             // The suite does not reinstall or clear app storage. A rerun can start
             // at chapter two, so restore chapter one using the visible directory.
             if !hasVisibleWebText(chapterOne) {
@@ -133,7 +142,6 @@ final class LeaflowUIFlowTests: XCTestCase {
             try relaunchApp()
             try tap(app.tabBars.buttons["书架"])
             try tap(identifier: "bookshelf.book." + bookTitle, timeout: 30)
-            try require(element(identifier: "reader.surface").waitForExistence(timeout: 60), "The persisted bookshelf item did not open a reader.")
             try assertVisibleWebText(chapterTwo)
             checkpoint("bookshelf-reopened-persisted-chapter-two")
             try dismissReader()
@@ -203,8 +211,11 @@ final class LeaflowUIFlowTests: XCTestCase {
         if dismiss.exists && dismiss.isHittable {
             return
         }
-        let surface = element(identifier: "reader.surface")
-        try require(surface.waitForExistence(timeout: 30), "Cannot open a menu without a reader surface.")
+        // Prefer the marked container, but older page-curl accessibility trees
+        // may expose the actual WKWebView without its wrapping SwiftUI node.
+        let markedSurface = element(identifier: "reader.surface")
+        let surface = markedSurface.exists ? markedSurface : app.webViews.firstMatch
+        try require(surface.waitForExistence(timeout: 30), "Cannot open a menu without the visible reader/WebKit surface.")
         surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         try require(wait(timeout: 15) { dismiss.exists && dismiss.isHittable }, "A real center tap did not reveal the reader menu.")
     }
@@ -221,8 +232,10 @@ final class LeaflowUIFlowTests: XCTestCase {
         guard dismiss.exists else { return }
         // The production menu's transparent full-screen hit layer otherwise
         // obscures the actual WebKit text for strict isHittable assertions.
-        element(identifier: "reader.surface")
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let markedSurface = element(identifier: "reader.surface")
+        let surface = markedSurface.exists ? markedSurface : app.webViews.firstMatch
+        try require(surface.exists && surface.isHittable, "Cannot close the reader menu without a hittable reader surface.")
+        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         try require(wait(timeout: 15) { !dismiss.exists }, "A center tap did not close the reader menu.")
     }
 
