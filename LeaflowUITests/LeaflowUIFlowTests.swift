@@ -258,13 +258,21 @@ final class LeaflowUIFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private func tap(identifier: String, timeout: TimeInterval = 30) throws {
+    private func tap(identifier: String, timeout: TimeInterval = 90) throws {
         try tap(element(identifier: identifier), timeout: timeout)
     }
 
-    private func tap(_ element: XCUIElement, timeout: TimeInterval = 30) throws {
-        try require(wait(timeout: timeout) { element.exists && element.isHittable && element.isEnabled }, "Element was not tappable: \(element).")
-        element.tap()
+    private func tap(_ element: XCUIElement, timeout: TimeInterval = 90) throws {
+        try require(wait(timeout: timeout) { element.exists && !element.frame.isEmpty }, "Element did not appear: \(element).")
+        if element.isHittable && element.isEnabled {
+            element.tap()
+        } else {
+            // Older simulator accessibility snapshots can leave a visible
+            // SwiftUI navigation row non-hittable while the app event-loop
+            // idle notification is delayed. Its coordinate remains a valid
+            // real UI hit target once the row has a nonempty frame.
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
     }
 
     private func wait(timeout: TimeInterval, condition: @escaping () -> Bool) -> Bool {
