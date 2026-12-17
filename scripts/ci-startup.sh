@@ -16,6 +16,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# CoreSimulator inherits SIMCTL_CHILD_* when its service/device boots. Removing
+# the shell variable only just before xcodebuild does not undo that inheritance.
+if [[ ${LEAFLOW_UI_FLOW:-0} == 1 ]]; then
+  unset SIMCTL_CHILD_LEAFLOW_SMOKE_BASE
+fi
+
 # Warm the real interpreter and start the fixture before CoreSimulator's first
 # boot consumes the runner. The previous 20s readiness window was insufficient.
 fixture_python=$(python3 -c 'import sys; print(sys.executable)')
@@ -36,14 +42,16 @@ if [[ ! -s "$dir/fixture-url.txt" ]]; then
   echo 'Fixture server readiness timed out after 90s; application launch not attempted.'
   exit 1
 fi
-export SIMCTL_CHILD_LEAFLOW_SMOKE_BASE=$(cat "$dir/fixture-url.txt")
-fixture_base="$SIMCTL_CHILD_LEAFLOW_SMOKE_BASE"
-if ! curl --noproxy '*' --retry 2 --max-time 5 -fsS "$SIMCTL_CHILD_LEAFLOW_SMOKE_BASE/health" > "$dir/fixture-health.html"; then
+fixture_base=$(cat "$dir/fixture-url.txt")
+if [[ ${LEAFLOW_UI_FLOW:-0} != 1 ]]; then
+  export SIMCTL_CHILD_LEAFLOW_SMOKE_BASE="$fixture_base"
+fi
+if ! curl --noproxy '*' --retry 2 --max-time 5 -fsS "$fixture_base/health" > "$dir/fixture-health.html"; then
   cat "$dir/fixture.log"
   echo 'Fixture HTTP health check failed; application launch not attempted.'
   exit 1
 fi
-echo "Fixture ready: $SIMCTL_CHILD_LEAFLOW_SMOKE_BASE"
+echo "Fixture ready: $fixture_base"
 
 install_legacy() (
   set -e

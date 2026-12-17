@@ -122,6 +122,13 @@ jobs:
         run: |
           python3 scripts/check-ios-loads.py build/Sim/Build/Products/Release-iphonesimulator/Leaflow.app/Leaflow
           bash scripts/ci-startup.sh 2>&1 | tee build/smoke/launch.log
+      - name: Export UI results and retained screenshots
+        if: always() && contains(github.event.head_commit.message, '[ui-flow]')
+        run: |
+          if [[ -d build/smoke/UIFlow.xcresult ]]; then
+            xcrun xcresulttool get test-results summary --path build/smoke/UIFlow.xcresult > build/smoke/ui-summary.json || true
+            xcrun xcresulttool export attachments --path build/smoke/UIFlow.xcresult --output-path build/smoke/ui-attachments || true
+          fi
       - if: failure()
         run: |
           python3 - <<'PY'

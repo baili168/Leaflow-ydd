@@ -21,9 +21,30 @@ nonisolated struct SmartImportResult: Sendable {
 nonisolated enum SmartImportService {
     typealias URLDataLoader = @Sendable (String) async throws -> Data
 
-    private static let urlDataLoaderStorage = LockedState<URLDataLoader>({ rawURL in
-        try await loadImportData(from: rawURL)
-    })
+    // A concrete holder deliberately avoids reifying the async @Sendable closure
+    // as a generic argument. The Swift 6 compiler's extended function metadata
+    // accessor is weak-linked and unavailable in the iOS 15 runtime.
+    private nonisolated final class URLLoaderStorage: @unchecked Sendable {
+        private let lock = NSLock()
+        private var loader: URLDataLoader = { rawURL in
+            try await SmartImportService.loadImportData(from: rawURL)
+        }
+
+        var value: URLDataLoader {
+            get {
+                lock.lock()
+                defer { lock.unlock() }
+                return loader
+            }
+            set {
+                lock.lock()
+                loader = newValue
+                lock.unlock()
+            }
+        }
+    }
+
+    private static let urlDataLoaderStorage = URLLoaderStorage()
 
     static var urlDataLoader: URLDataLoader {
         get { urlDataLoaderStorage.value }

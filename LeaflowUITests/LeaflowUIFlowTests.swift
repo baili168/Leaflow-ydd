@@ -22,7 +22,8 @@ final class LeaflowUIFlowTests: XCTestCase {
         app = XCUIApplication(bundleIdentifier: "com.leaflow.app")
         // Do not copy ProcessInfo.environment: XCTestConfigurationFilePath would
         // select Leaflow's unit-test blank view, and SMOKE_BASE would bypass UI.
-        app.launchEnvironment = ["AppleLanguages": "(zh-Hans)", "AppleLocale": "zh_CN"]
+        app.launchEnvironment = ["AppleLanguages": "(zh-Hans)", "AppleLocale": "zh_CN",
+                                 "LEAFLOW_SMOKE_BASE": ""]
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
 
         let rawURL = try XCTUnwrap(
