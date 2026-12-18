@@ -122,6 +122,7 @@ struct LazySourceRow: View, Equatable {
                 ))
                 .labelsHidden()
                 .tint(.green)
+                .accessibilityIdentifier("source.enabled.\(source.bookSourceName)")
             }
         }
         .padding(.horizontal, 16)
@@ -276,6 +277,7 @@ struct SourceRowView: View {
                 ))
                 .labelsHidden()
                 .tint(.green)
+                .accessibilityIdentifier("source.enabled.\(source.bookSourceName)")
             }
         }
         .padding(.vertical, 4)

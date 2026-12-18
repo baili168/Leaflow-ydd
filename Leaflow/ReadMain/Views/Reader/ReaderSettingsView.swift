@@ -113,6 +113,7 @@ private struct ReaderSettingsContentView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 200)
+                .accessibilityIdentifier("reader.settings.categories")
             }
         }
         .lfNavigationDestination(item: $pushedRoute) { route in

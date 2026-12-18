@@ -75,12 +75,14 @@ struct MainTabView: View {
             }
             .labelStyle(.iconOnly)
             .accessibilityLabel(name)
+            .accessibilityIdentifier("tab.\(appTab.rawValue)")
         } else {
             Label {
                 Text(name)
             } icon: {
                 icon.tabImage(size: size, displayScale: displayScale)
             }
+            .accessibilityIdentifier("tab.\(appTab.rawValue)")
         }
     }
 

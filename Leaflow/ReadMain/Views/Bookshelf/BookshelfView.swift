@@ -244,6 +244,7 @@ struct BookshelfView: View {
                     .font(.system(size: 15, weight: .semibold))
             }
             .accessibilityLabel(isEditing ? "完成编辑" : "编辑书架")
+            .accessibilityIdentifier("bookshelf.edit")
         }
 
         ToolbarItem(placement: .navigationBarTrailing) {
@@ -258,12 +259,14 @@ struct BookshelfView: View {
             } label: {
                 Label(isGridMode ? "切换列表" : "切换网格", systemImage: isGridMode ? "list.bullet" : "square.grid.2x2")
             }
+            .accessibilityIdentifier("bookshelf.toggleGrid")
 
             Button {
                 showingImport = true
             } label: {
                 Label("导入书籍", systemImage: "plus")
             }
+            .accessibilityIdentifier("bookshelf.import")
 
             if showGroupFilter {
                 Divider()
@@ -291,6 +294,8 @@ struct BookshelfView: View {
             Button(action: toggleEditing) {
                 Text(isEditing ? "完成" : "编辑")
             }
+            .accessibilityLabel(isEditing ? "完成编辑" : "编辑书架")
+            .accessibilityIdentifier("bookshelf.edit")
         }
 
         ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -301,10 +306,14 @@ struct BookshelfView: View {
             Button(action: { isGridMode.toggle() }) {
                 Image(systemName: isGridMode ? "list.bullet" : "square.grid.2x2")
             }
+            .accessibilityLabel(isGridMode ? "切换列表" : "切换网格")
+            .accessibilityIdentifier("bookshelf.toggleGrid")
 
             Button(action: { showingImport = true }) {
                 Image(systemName: "plus")
             }
+            .accessibilityLabel("导入书籍")
+            .accessibilityIdentifier("bookshelf.import")
         }
     }
 

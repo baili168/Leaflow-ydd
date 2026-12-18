@@ -147,6 +147,80 @@ final class LeaflowUIFlowTests: XCTestCase {
         }
     }
 
+    func test03PrimaryTabsAndBookshelfPresentation() throws {
+        try XCTContext.runActivity(named: "Navigate every primary tab and keep the imported book visible") { _ in
+            let tabs = app.tabBars.buttons
+            try tap(tabs["tab.search"])
+            try require(app.searchFields["书名或作者"].waitForExistence(timeout: 30), "Search tab did not open its search field.")
+
+            try tap(tabs["tab.explore"])
+            try require(app.navigationBars["浏览器"].waitForExistence(timeout: 30), "Explore/Browser tab did not open.")
+
+            try tap(tabs["tab.settings"])
+            try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings tab did not open.")
+
+            try tap(tabs["tab.bookshelf"])
+            try require(element(identifier: "bookshelf.book." + bookTitle).waitForExistence(timeout: 30), "The imported network book is not shown on the bookshelf.")
+            let layoutButton = element(identifier: "bookshelf.toggleGrid")
+            try tap(layoutButton)
+            try require(element(identifier: "bookshelf.book." + bookTitle).waitForExistence(timeout: 30), "Switching the bookshelf layout lost the book row.")
+            try tap(element(identifier: "bookshelf.toggleGrid"))
+            try require(element(identifier: "bookshelf.book." + bookTitle).waitForExistence(timeout: 30), "Switching back the bookshelf layout lost the book row.")
+            checkpoint("primary-tabs-and-bookshelf-layout")
+        }
+    }
+
+    func test04SettingsFeatureEntrySmoke() throws {
+        try tap(app.tabBars.buttons["tab.settings"])
+        try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings root is unavailable.")
+
+        try XCTContext.runActivity(named: "Open reader settings and inspect theme, display and speech panels") { _ in
+            try tap(identifier: "settings.reader")
+            try require(app.navigationBars["阅读设置"].waitForExistence(timeout: 30), "Reader settings did not open.")
+            let tabs = element(identifier: "reader.settings.categories")
+            try require(tabs.waitForExistence(timeout: 30), "Reader settings category picker is missing.")
+            try tap(tabs.buttons["显示"])
+            try require(app.switches["上滑退出阅读"].waitForExistence(timeout: 30), "Reader display settings did not load.")
+            try tap(tabs.buttons["朗读"])
+            try require(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "朗读")).firstMatch.waitForExistence(timeout: 30), "Reader speech settings did not load.")
+            try tap(app.buttons["完成"])
+            try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Reader settings did not return to Settings.")
+            checkpoint("reader-settings-display-and-speech")
+        }
+
+        try XCTContext.runActivity(named: "Open app theme, TTS source management and cache management") { _ in
+            try tap(identifier: "settings.theme")
+            try require(app.navigationBars["外观主题"].waitForExistence(timeout: 30), "App theme settings did not open.")
+            try require(app.staticTexts["主题切换"].waitForExistence(timeout: 30), "Theme settings entry is missing.")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+
+            try tap(identifier: "settings.ttsSources")
+            try require(app.navigationBars["朗读管理"].waitForExistence(timeout: 30), "TTS source management did not open.")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+
+            try tap(identifier: "settings.cache")
+            try require(app.navigationBars["缓存管理"].waitForExistence(timeout: 30), "Cache management did not open.")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings navigation stack did not return to root.")
+            checkpoint("theme-tts-cache-settings-navigation")
+        }
+    }
+
+    func test05SourceEnableDisableKeepsImportedConfiguration() throws {
+        try openSourceManagement()
+        let enabledSwitch = element(identifier: "source.enabled." + sourceName)
+        try require(enabledSwitch.waitForExistence(timeout: 30), "Imported source enable switch is missing.")
+        try require(app.staticTexts.matching(NSPredicate(format: "label == %@", sourceName)).firstMatch.exists, "Imported source row is missing before toggle.")
+
+        let wasEnabled = (enabledSwitch.value as? String) == "1"
+        try tap(enabledSwitch)
+        try require(wait(timeout: 15) { ((enabledSwitch.value as? String) == "1") != wasEnabled }, "The source enable/disable control did not change state.")
+        try tap(enabledSwitch)
+        try require(wait(timeout: 15) { ((enabledSwitch.value as? String) == "1") == wasEnabled }, "The source could not be restored to its original enabled state.")
+        try require(app.staticTexts.matching(NSPredicate(format: "label == %@", sourceName)).firstMatch.exists, "Toggling source availability removed the source configuration.")
+        checkpoint("source-enable-disable-restored")
+    }
+
     private func launchApp() {
         app.launch()
     }

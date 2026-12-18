@@ -65,6 +65,7 @@ struct SettingsView: View {
                         .appThemeText(.secondary)
                 }
             }
+            .accessibilityIdentifier("settings.ttsSources")
 
             settingsCardRow(action: { pushSettingsRoute(.mcpServer) }) {
                 settingsRowLabel("MCP 服务", systemImage: "server.rack") {
@@ -99,6 +100,7 @@ struct SettingsView: View {
                         .appThemeText(.secondary)
                 }
             }
+            .accessibilityIdentifier("settings.reader")
 
             settingsCardRow(action: { pushSettingsRoute(.fontManage) }) {
                 settingsRowLabel("字体管理", systemImage: "textformat") {
@@ -110,6 +112,7 @@ struct SettingsView: View {
             settingsCardRow(action: { pushSettingsRoute(.appTheme) }) {
                 settingsRowLabel("外观主题", systemImage: "paintpalette")
             }
+            .accessibilityIdentifier("settings.theme")
 
             settingsCardRow(action: { pushSettingsRoute(.stats) }) {
                 settingsRowLabel("统计", systemImage: "chart.bar.fill") {
@@ -124,10 +127,12 @@ struct SettingsView: View {
             settingsCardRow(topGap: 20, action: { pushSettingsRoute(.backup) }) {
                 settingsRowLabel("备份与同步", systemImage: "icloud.and.arrow.up")
             }
+            .accessibilityIdentifier("settings.backup")
 
             settingsCardRow(action: { pushSettingsRoute(.cacheManage) }) {
                 settingsRowLabel("缓存管理", systemImage: "externaldrive")
             }
+            .accessibilityIdentifier("settings.cache")
 
             settingsCardRow(action: { pushSettingsRoute(.other) }) {
                 settingsRowLabel("高级设置", systemImage: "gearshape.2")
