@@ -58,7 +58,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     func test01URLImportSearchReadAndRelaunch() throws {
-        try require(app.tabBars.buttons["tab.bookshelf"].waitForExistence(timeout: 60), "The app did not launch into its primary bookshelf navigation.")
+        try require(app.tabBars.buttons["书架"].waitForExistence(timeout: 60), "The app did not launch into its primary bookshelf navigation.")
         try XCTContext.runActivity(named: "Import the source through Settings > Configuration > URL Import") { _ in
             try openSourceManagement()
             try tap(identifier: "sources.addMenu")
@@ -166,10 +166,10 @@ final class LeaflowUIFlowTests: XCTestCase {
     func test03PrimaryTabsAndBookshelfPresentation() throws {
         try XCTContext.runActivity(named: "Navigate every primary tab and keep the imported book visible") { _ in
             let tabs = app.tabBars.buttons
-            try tap(tabs["tab.search"])
+            try tap(tabs["搜索"])
             try require(app.searchFields["书名或作者"].waitForExistence(timeout: 30), "Search tab did not open its search field.")
 
-            try tap(tabs["tab.explore"])
+            try tap(tabs["书签"])
             try require(app.navigationBars["浏览器"].waitForExistence(timeout: 30), "Explore/Browser tab did not open.")
             try tap(identifier: "explore.addSite")
             try require(app.navigationBars["添加站点"].waitForExistence(timeout: 30), "The add-site form did not open.")
@@ -188,19 +188,19 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(app.buttons["添加书签"])
             try tap(app.buttons["关闭"])
             try require(app.navigationBars["浏览器"].waitForExistence(timeout: 30), "The in-app browser did not return to its site list.")
-            try tap(tabs["tab.explore"])
+            try tap(tabs["书签"])
             try tap(identifier: "explore.source." + sourceName, timeout: 60)
             try require(app.staticTexts["UI category"].waitForExistence(timeout: 60), "The imported source discovery feed did not display its local Java-derived category.")
             try require(wait(timeout: 60) { self.app.staticTexts[self.bookTitle].exists }, "The imported source discovery category did not load its book card.")
             app.navigationBars.buttons.element(boundBy: 0).tap()
 
-            try tap(tabs["tab.settings"])
+            try tap(tabs["设置"])
             try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings tab did not open.")
 
-            try tap(tabs["tab.statistics"])
+            try tap(tabs["统计"])
             try require(app.navigationBars["阅读统计"].waitForExistence(timeout: 30), "The statistics tab did not open.")
 
-            try tap(tabs["tab.bookshelf"])
+            try tap(tabs["书架"])
             try require(element(identifier: "bookshelf.book." + bookTitle).waitForExistence(timeout: 30), "The imported network book is not shown on the bookshelf.")
             let layoutButton = element(identifier: "bookshelf.toggleGrid")
             try tap(layoutButton)
@@ -212,7 +212,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     func test04SettingsFeatureEntrySmoke() throws {
-        try tap(app.tabBars.buttons["tab.settings"])
+        try tap(app.tabBars.buttons["设置"])
         try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings root is unavailable.")
 
         try XCTContext.runActivity(named: "Open reader settings and inspect theme, display and speech panels") { _ in
@@ -283,7 +283,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     func test06BookshelfGroupAssignmentAndFiltering() throws {
-        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(app.tabBars.buttons["书架"])
         let book = element(identifier: "bookshelf.book." + bookTitle)
         try require(book.waitForExistence(timeout: 30), "The saved network book is missing before group assignment.")
 
@@ -312,7 +312,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     func test07LocalTxtFilePickerImportAndReading() throws {
-        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(app.tabBars.buttons["书架"])
         try tap(identifier: "bookshelf.import")
 
         // The UI-only action supplies a file already present in the test
@@ -344,7 +344,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         app.launchArguments.append(contentsOf: ["-ttsPlayerMode", "player"])
         launchApp()
         try require(app.wait(for: .runningForeground, timeout: 60), "The app did not relaunch for the TTS playback smoke test.")
-        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(app.tabBars.buttons["书架"])
         try tap(identifier: "bookshelf.book." + bookTitle, timeout: 60)
         try assertVisibleWebText(chapterTwo)
         try tap(element(identifier: "reader.toolbar.speech"), timeout: 30)
@@ -363,7 +363,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     func test09LocalEpubFileImportAndReading() throws {
-        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(app.tabBars.buttons["书架"])
         try tap(identifier: "bookshelf.import")
         try tap(identifier: "bookshelf.import.epubFixture")
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real EPUB import editor did not open.")
@@ -378,7 +378,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     func test10DeleteNetworkBookFromBookshelfEditMode() throws {
-        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(app.tabBars.buttons["书架"])
         let book = element(identifier: "bookshelf.book." + bookTitle)
         try require(book.waitForExistence(timeout: 30), "The test network book is missing before bookshelf deletion.")
         try tap(identifier: "bookshelf.edit")
@@ -391,7 +391,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     func test11LocalPdfFileImportOpensPdfReader() throws {
-        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(app.tabBars.buttons["书架"])
         try tap(identifier: "bookshelf.import")
         try tap(identifier: "bookshelf.import.pdfFixture")
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real PDF import editor did not open.")
