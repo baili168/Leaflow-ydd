@@ -5,7 +5,7 @@ struct BookmarkListView: View {
     @Environment(\.dismiss) private var dismiss
 
     let bookKey: String
-    let chapters: [Chapter]
+    let chapters: [any ReadableChapter]
     let onSelect: (Int) -> Void
 
     @State private var bookmarks: [Bookmark] = []

@@ -185,7 +185,7 @@ for line in log.read_text(errors='replace').splitlines():
     if match:
         path = match.group(1).split('?', 1)[0]
         routes.setdefault(path, []).append(int(match.group(2)))
-required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2']
+required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts']
 missing = [path for path in required if 200 not in routes.get(path, [])]
 evidence = {'routes': routes, 'requiredHTTP200': required, 'missingHTTP200': missing}
 report.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
@@ -249,7 +249,7 @@ for line in (directory / 'fixture.log').read_text(errors='replace').splitlines()
         path = match.group(1).split('?', 1)[0]
         routes.setdefault(path, []).append(int(match.group(2)))
 evidence = {'diagnosticOS': '18.5', 'resultCode': result, 'routes': routes,
-            'required': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2']}
+            'required': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts']}
 (directory / 'ui-ios18-diagnostic.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 print('iOS 18-only runner diagnostic, not iOS 15 acceptance:', json.dumps(evidence, sort_keys=True), flush=True)
 PY

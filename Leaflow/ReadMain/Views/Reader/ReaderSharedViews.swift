@@ -1499,6 +1499,7 @@ struct ReaderBottomToolbar: View {
             .frame(width: controlSize, height: controlSize)
             .contentShape(Circle())
             .allowsHitTesting(!showsProgress)
+            .accessibilityIdentifier("reader.toolbar.\(button.rawValue)")
         } else {
             chatToolbarIconButtonContent(
                 button: button,
@@ -1511,6 +1512,7 @@ struct ReaderBottomToolbar: View {
             )
             .frame(width: controlSize, height: controlSize)
             .allowsHitTesting(!showsProgress)
+            .accessibilityIdentifier("reader.toolbar.\(button.rawValue)")
         }
     }
 
@@ -1665,6 +1667,7 @@ struct ReaderBottomToolbar: View {
             }
         }
         .allowsHitTesting(!showsProgress)
+        .accessibilityIdentifier("reader.toolbar.\(button.rawValue)")
     }
 }
 

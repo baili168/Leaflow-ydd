@@ -2,6 +2,8 @@
 """Loopback-only deterministic pages for the simulator's real Legado requests."""
 import sys
 import json
+import io
+import wave
 
 if __name__ == '__main__':
     print(f'Fixture interpreter started: {sys.executable}', flush=True)
@@ -19,6 +21,19 @@ PAGES = {
     '/chapter/1': '<div id="article"><p>SIMULATOR_CHAPTER_ONE</p><p>AD_BANNER</p></div>',
     '/chapter/2': '<div id="article"><p>SIMULATOR_CHAPTER_TWO</p></div>',
 }
+
+
+def silent_tts_wav():
+    buffer = io.BytesIO()
+    with wave.open(buffer, 'wb') as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(22050)
+        audio.writeframes(b'\x00\x00' * (22050 * 5))
+    return buffer.getvalue()
+
+
+TTS_AUDIO = silent_tts_wav()
 
 # Keep both chapters longer than one page, but short enough that the UI test can
 # reach chapter two with a handful of real page turns on a slow simulator.
@@ -48,6 +63,16 @@ def source_configuration(base):
     }
 
 
+def tts_configuration(base):
+    return [{
+        'id': 92743104,
+        'name': 'UI Loopback TTS',
+        'url': base + '/tts?text={{speakText}}&s={{speakSpeed}}',
+        'contentType': 'audio/.*',
+        'enabled': True,
+    }]
+
+
 class LoopbackHTTPServer(ThreadingHTTPServer):
     def server_bind(self):
         # HTTPServer.server_bind calls socket.getfqdn(), even for 127.0.0.1.
@@ -59,7 +84,8 @@ class LoopbackHTTPServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if urlsplit(self.path).path == '/sources.json':
+        route = urlsplit(self.path).path
+        if route == '/sources.json':
             base = f'http://127.0.0.1:{self.server.server_port}'
             payload = json.dumps([source_configuration(base)]).encode('utf-8')
             self.send_response(200)
@@ -68,7 +94,23 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(payload)
             return
-        page = PAGES.get(urlsplit(self.path).path)
+        if route == '/tts-source.json':
+            base = f'http://127.0.0.1:{self.server.server_port}'
+            payload = json.dumps(tts_configuration(base)).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        if route == '/tts':
+            self.send_response(200)
+            self.send_header('Content-Type', 'audio/wav')
+            self.send_header('Content-Length', str(len(TTS_AUDIO)))
+            self.end_headers()
+            self.wfile.write(TTS_AUDIO)
+            return
+        page = PAGES.get(route)
         self.send_response(200 if page is not None else 404)
         payload = ('<!doctype html><meta charset="utf-8">' + page if page is not None else 'not found').encode()
         self.send_header('Content-Type', 'text/html; charset=utf-8')

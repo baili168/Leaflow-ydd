@@ -232,6 +232,15 @@ final class LeaflowUIFlowTests: XCTestCase {
 
             try tap(identifier: "settings.ttsSources")
             try require(app.navigationBars["朗读管理"].waitForExistence(timeout: 30), "TTS source management did not open.")
+            try tap(identifier: "tts.sources.addMenu")
+            try tap(app.buttons["从网络导入"])
+            try require(app.navigationBars["网络导入"].waitForExistence(timeout: 30), "The TTS network import sheet did not open.")
+            let ttsURL = app.textFields["tts.import.url"]
+            try tap(ttsURL)
+            ttsURL.typeText(fixtureBase.appendingPathComponent("tts-source.json").absoluteString)
+            try tap(identifier: "tts.import.submit")
+            try require(element(identifier: "tts.source.UI Loopback TTS").waitForExistence(timeout: 60), "The loopback HTTP TTS source was not imported.")
+            try tap(identifier: "tts.source.UI Loopback TTS")
             app.navigationBars.buttons.element(boundBy: 0).tap()
 
             try tap(identifier: "settings.cache")
@@ -324,6 +333,28 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(identifier: "reader.bookmarks.close")
         try tap(identifier: "reader.local.dismiss", timeout: 30)
         try require(element(identifier: "bookshelf.book.Local UI Book").waitForExistence(timeout: 30), "Closing the local reader did not return to its bookshelf item.")
+    }
+
+    func test08HttpTtsPlayerUsesLoopbackSynthesis() throws {
+        app.terminate()
+        app.launchArguments.append(contentsOf: ["-ttsPlayerMode", "player"])
+        launchApp()
+        try require(app.wait(for: .runningForeground, timeout: 60), "The app did not relaunch for the TTS playback smoke test.")
+        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(identifier: "bookshelf.book." + bookTitle, timeout: 60)
+        try assertVisibleWebText(chapterTwo)
+        try tap(element(identifier: "reader.toolbar.speech"), timeout: 30)
+
+        let hint = app.alerts["朗读提示"]
+        if hint.waitForExistence(timeout: 5) {
+            try tap(hint.buttons["确定"])
+        }
+
+        try require(app.buttons["停止朗读"].waitForExistence(timeout: 90), "Selecting HTTP TTS did not start the visible player session.")
+        try tap(app.buttons["停止朗读"])
+        try require(element(identifier: "reader.surface").waitForExistence(timeout: 30), "Stopping TTS did not return to the reader.")
+        checkpoint("http-tts-loopback-playback-and-stop")
+        try dismissReader()
     }
 
     private func launchApp() {

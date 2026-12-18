@@ -166,11 +166,12 @@ struct TtsSourceManageView: View {
                         Label("从剪贴板导入", systemImage: "doc.on.clipboard")
                     }
                     
-                    Button {
-                        showImportSheet = true
-                    } label: {
-                        Label("从网络导入", systemImage: "globe")
-                    }
+                Button {
+                    showImportSheet = true
+                } label: {
+                    Label("从网络导入", systemImage: "globe")
+                }
+                .accessibilityIdentifier("tts.sources.import.url")
                     
                     Button {
                         showingFileImporter = true
@@ -196,6 +197,7 @@ struct TtsSourceManageView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityIdentifier("tts.sources.addMenu")
             }
         }
         .alert("确认删除全部", isPresented: $showDeleteAllAlert) {
@@ -453,6 +455,7 @@ private struct TtsSourceRow: View {
                 Label("复制源 JSON", systemImage: "doc.on.doc")
             }
         }
+        .accessibilityIdentifier("tts.source.\(source.name)")
     }
 }
 
@@ -476,6 +479,7 @@ private struct TtsImportSheet: View {
                     .disableAutocorrection(true)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
+                    .accessibilityIdentifier("tts.import.url")
                 
                 Button(action: onImport) {
                     if isImporting {
@@ -485,6 +489,7 @@ private struct TtsImportSheet: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("tts.import.submit")
                 .disabled(urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isImporting)
                 
                 Spacer()

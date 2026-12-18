@@ -1,5 +1,6 @@
 """Exercise the loopback fixture used by the simulator before starting expensive CI."""
 import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -9,6 +10,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+import wave
 from pathlib import Path
 from unittest.mock import patch
 
@@ -53,6 +55,20 @@ class FixtureTests(unittest.TestCase):
             self.assertTrue(source['enabled'])
             self.assertIn('ruleContent', source)
             self.assertIn('application/json', response.headers['Content-Type'])
+
+    def test_http_tts_source_and_wav_endpoint_are_playable_fixtures(self):
+        with self.client.open(self.base + '/tts-source.json', timeout=5) as response:
+            source, = json.load(response)
+            self.assertEqual(source['name'], 'UI Loopback TTS')
+            self.assertIn(self.base + '/tts', source['url'])
+            self.assertEqual(source['contentType'], 'audio/.*')
+
+        with self.client.open(self.base + '/tts?text=hello&s=10', timeout=5) as response:
+            self.assertEqual(response.headers['Content-Type'], 'audio/wav')
+            audio = wave.open(io.BytesIO(response.read()), 'rb')
+            self.assertEqual(audio.getnchannels(), 1)
+            self.assertEqual(audio.getsampwidth(), 2)
+            self.assertGreaterEqual(audio.getnframes(), audio.getframerate() * 4)
 
     def test_reader_fixtures_have_multiple_pages_and_distinct_sentinels(self):
         for number, sentinel in [(1, 'SIMULATOR_CHAPTER_ONE'), (2, 'SIMULATOR_CHAPTER_TWO')]:
