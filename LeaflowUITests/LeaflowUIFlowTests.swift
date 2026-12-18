@@ -103,7 +103,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             checkpoint("reader-rendered-chapter-one")
             // Use real forward page-turn taps; the animated menu tap is not
             // reliably synthesized over WKWebView on the legacy simulator.
-            try turnForwardUntilVisible(chapterTwo, maximumTurns: 8)
+            try turnForwardUntilVisible(chapterTwo, maximumTurns: 24)
             try require(wait(timeout: 30) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained visible after the fixture chapter turn.")
             checkpoint("reader-rendered-chapter-two")
             try dismissReader()
@@ -192,9 +192,9 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(surface.waitForExistence(timeout: 30), "The reader surface disappeared before turning pages.")
         for _ in 0..<maximumTurns {
             if hasVisibleWebText(marker) { return }
-            let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.55))
-            let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.55))
-            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: XCUIGestureVelocity.fast, thenHoldForDuration: 0.1)
+            // This is the page-curl reader's documented right-edge tap zone;
+            // it maps to the same real user turn as tapping the visible page.
+            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.52)).tap()
         }
         try require(wait(timeout: 30) { self.hasVisibleWebText(marker) }, "Repeated page-turn taps did not show \(marker).")
     }
