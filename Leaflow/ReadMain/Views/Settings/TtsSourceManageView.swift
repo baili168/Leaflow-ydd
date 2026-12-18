@@ -166,12 +166,12 @@ struct TtsSourceManageView: View {
                         Label("从剪贴板导入", systemImage: "doc.on.clipboard")
                     }
                     
-                Button {
-                    showImportSheet = true
-                } label: {
-                    Label("从网络导入", systemImage: "globe")
-                }
-                .accessibilityIdentifier("tts.sources.import.url")
+                    Button {
+                        showImportSheet = true
+                    } label: {
+                        Label("从网络导入", systemImage: "globe")
+                    }
+                    .accessibilityIdentifier("tts.sources.import.url")
                     
                     Button {
                         showingFileImporter = true
