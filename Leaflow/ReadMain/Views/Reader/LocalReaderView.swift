@@ -10,6 +10,7 @@ struct LocalReaderView: View {
     @State private var chapterSliderDraftValue: Double? = nil
     @State private var showMenu = false
     @State private var showChapterList = false
+    @State private var showBookmarkList = false
     @State private var showSettings = false
     @State private var readerSettingsInitialTabOverride: Int?
     @State private var showChapterTitleSettings = false
@@ -73,6 +74,17 @@ struct LocalReaderView: View {
             readerColorScheme: readerColorScheme,
             showMenu: $showMenu
         ))
+        .sheet(isPresented: $showBookmarkList) {
+            BookmarkListView(
+                bookKey: vm.book.id,
+                chapters: vm.chapters,
+                onSelect: { chapterIndex in
+                    showBookmarkList = false
+                    Task { await vm.jumpToChapter(chapterIndex) }
+                }
+            )
+            .appAppearanceColorScheme()
+        }
         .modifier(LocalReaderPrimarySheetsModifier(
             vm: vm,
             showChapterList: $showChapterList,
@@ -545,6 +557,8 @@ struct LocalReaderView: View {
                             .frame(height: 40)
                     }
                     .readerToolbarCard(cornerRadius: 24)
+                    .accessibilityLabel("返回书架")
+                    .accessibilityIdentifier("reader.local.dismiss")
 
                     Spacer()
 
@@ -557,6 +571,7 @@ struct LocalReaderView: View {
                         LocalBookCoverMenuLabel(bookId: vm.book.id)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("reader.local.more")
                     .appThemeTint(.primary)
                     .accessibilityLabel("更多")
                 }
@@ -627,6 +642,25 @@ struct LocalReaderView: View {
                     await vm.refreshCurrentChapter()
                     vm.isLoadingChapter = false
                 }
+            },
+            ReaderMoreActionItem(
+                id: "add-bookmark",
+                title: "添加书签",
+                systemImage: "bookmark.badge.plus"
+            ) {
+                let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
+                let created = BookmarkService.shared.addBookmark(
+                    bookKey: vm.book.id,
+                    bookUrl: vm.book.filePath.absoluteString,
+                    name: chapterName,
+                    chapterIndex: vm.currentChapterIndex,
+                    position: 0
+                )
+                if created {
+                    AppErrorPresenter.shared.success("已添加书签")
+                } else {
+                    AppErrorPresenter.shared.error("添加书签失败")
+                }
             }
         ]
 
@@ -656,6 +690,15 @@ struct LocalReaderView: View {
                     await vm.reloadCurrentChapterContent()
                     colorVersion += 1
                 }
+            }
+        )
+        items.append(
+            ReaderMoreActionItem(
+                id: "bookmarks",
+                title: "书签列表",
+                systemImage: "bookmark"
+            ) {
+                showBookmarkList = true
             }
         )
 

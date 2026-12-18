@@ -709,6 +709,7 @@ struct GroupPickerView: View {
                     } label: {
                         Label(group.name, systemImage: "folder")
                     }
+                    .accessibilityIdentifier("bookshelf.group.\(group.name)")
                 }
             }
             .navigationTitle("移动到分组")
@@ -723,6 +724,7 @@ struct GroupPickerView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .accessibilityIdentifier("bookshelf.groupPicker.addGroup")
                 }
             }
             .settingsTextInputAlert("新建分组", isPresented: $showNewGroup, text: $newGroupName,

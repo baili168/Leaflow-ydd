@@ -101,6 +101,7 @@ struct LocalBookImportView: View {
                         performSave()
                     }
                     .lfFontWeight(.semibold)
+                    .accessibilityIdentifier(isImportMode ? "localBook.import.submit" : "localBook.edit.save")
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || (supportsChapterRules && isDetecting) || isSaving)
                 }
             }
@@ -191,6 +192,7 @@ struct LocalBookImportView: View {
                     .appThemeText(.secondary)
                     .frame(width: 50, alignment: .leading)
                 TextField("书名", text: $title)
+                    .accessibilityIdentifier("localBook.import.title")
             }
 
             HStack {
@@ -198,6 +200,7 @@ struct LocalBookImportView: View {
                     .appThemeText(.secondary)
                     .frame(width: 50, alignment: .leading)
                 TextField("作者", text: $author)
+                    .accessibilityIdentifier("localBook.import.author")
             }
         }
     }

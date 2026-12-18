@@ -58,6 +58,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     func test01URLImportSearchReadAndRelaunch() throws {
+        try require(app.tabBars.buttons["tab.bookshelf"].waitForExistence(timeout: 60), "The app did not launch into its primary bookshelf navigation.")
         try XCTContext.runActivity(named: "Import the source through Settings > Configuration > URL Import") { _ in
             try openSourceManagement()
             try tap(identifier: "sources.addMenu")
@@ -108,6 +109,21 @@ final class LeaflowUIFlowTests: XCTestCase {
             try turnForwardUntilVisible(chapterTwo, maximumTurns: 8)
             try require(wait(timeout: 30) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained visible after the fixture chapter turn.")
             checkpoint("reader-rendered-chapter-two")
+            try tap(identifier: "reader.more", timeout: 60)
+            try tap(identifier: "reader.action.add-bookmark", timeout: 30)
+            try tap(identifier: "reader.more", timeout: 30)
+            try tap(identifier: "reader.action.bookmarks", timeout: 30)
+            try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The reader bookmark list did not open.")
+            let savedBookmark = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chapter two")).firstMatch
+            try require(savedBookmark.waitForExistence(timeout: 15), "The chapter-two bookmark was not persisted and rendered in the list.")
+            try tap(savedBookmark)
+            try assertVisibleWebText(chapterTwo)
+            try tap(identifier: "reader.more", timeout: 30)
+            try tap(identifier: "reader.action.bookmarks", timeout: 30)
+            try require(savedBookmark.waitForExistence(timeout: 15), "Navigating to a saved bookmark removed it from the list.")
+            try tap(identifier: "reader.bookmarks.close")
+            try require(element(identifier: "reader.surface").waitForExistence(timeout: 30), "Closing the reader bookmark list lost the reader.")
+            checkpoint("reader-bookmark-save-list-jump")
             try dismissReader()
         }
 
@@ -165,7 +181,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             siteURL.typeText(fixtureBase.appendingPathComponent("book").absoluteString)
             try tap(identifier: "explore.site.save")
             try require(app.staticTexts["UI Local Browser"].waitForExistence(timeout: 30), "The locally hosted browser site was not saved.")
-            try tap(app.staticTexts["UI Local Browser"])
+            try tap(app.buttons["UI Local Browser"])
             try require(wait(timeout: 60) {
                 self.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", self.bookTitle)).firstMatch.exists
             }, "The in-app browser did not render the loopback fixture page.")
@@ -175,6 +191,9 @@ final class LeaflowUIFlowTests: XCTestCase {
 
             try tap(tabs["tab.settings"])
             try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings tab did not open.")
+
+            try tap(tabs["tab.statistics"])
+            try require(app.navigationBars["阅读统计"].waitForExistence(timeout: 30), "The statistics tab did not open.")
 
             try tap(tabs["tab.bookshelf"])
             try require(element(identifier: "bookshelf.book." + bookTitle).waitForExistence(timeout: 30), "The imported network book is not shown on the bookshelf.")
@@ -238,6 +257,75 @@ final class LeaflowUIFlowTests: XCTestCase {
         checkpoint("source-enable-disable-restored")
     }
 
+    func test06BookshelfGroupAssignmentAndFiltering() throws {
+        try tap(app.tabBars.buttons["tab.bookshelf"])
+        let book = element(identifier: "bookshelf.book." + bookTitle)
+        try require(book.waitForExistence(timeout: 30), "The saved network book is missing before group assignment.")
+
+        try tap(identifier: "bookshelf.edit")
+        try tap(book)
+        try tap(identifier: "bookshelf.edit.group")
+        try require(app.navigationBars["移动到分组"].waitForExistence(timeout: 30), "The bookshelf group assignment sheet did not open.")
+        try tap(identifier: "bookshelf.groupPicker.addGroup")
+        let alert = app.alerts["新建分组"]
+        try require(alert.waitForExistence(timeout: 30), "The create-group prompt did not appear.")
+        let groupField = alert.textFields["分组名称"]
+        try tap(groupField)
+        groupField.typeText("UI regression group")
+        try tap(alert.buttons["创建"])
+
+        try require(book.waitForExistence(timeout: 30), "Assigning the group removed the saved book from the bookshelf.")
+        let groupMenu = element(identifier: "bookshelf.groupPicker")
+        try tap(groupMenu)
+        try tap(element(identifier: "bookshelf.group.UI regression group"))
+        try require(wait(timeout: 15) { groupMenu.label.contains("UI regression group") }, "The newly created group was not selected in the bookshelf filter.")
+        try require(book.waitForExistence(timeout: 30), "The book is not visible in its assigned group.")
+        try tap(groupMenu)
+        try tap(app.buttons["全部"])
+        try require(book.waitForExistence(timeout: 30), "The book did not return to the all-books view.")
+        checkpoint("bookshelf-group-assigned-and-filtered")
+    }
+
+    func test07LocalTxtFilePickerImportAndReading() throws {
+        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(identifier: "bookshelf.import")
+
+        // This is the real UIDocumentPicker, browsing the simulator Files app's
+        // On My iPhone > Leaflow folder. CI copies only a deterministic text
+        // fixture into Documents; no local book database entry is preseeded.
+        let browse = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "浏览")).firstMatch
+        if browse.waitForExistence(timeout: 10) { try tap(browse) }
+        let onMyIPhone = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "iPhone")
+        ).firstMatch
+        try tap(onMyIPhone, timeout: 30)
+        let leaflowFolder = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "Leaflow")
+        ).firstMatch
+        try tap(leaflowFolder, timeout: 30)
+        let fixtureFile = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "Local UI Book - UI Fixture")
+        ).firstMatch
+        try tap(fixtureFile, timeout: 30)
+
+        try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real local TXT import editor did not open.")
+        try require(app.textFields["localBook.import.title"].value as? String == "Local UI Book", "The imported TXT filename did not provide its book title.")
+        try tap(identifier: "localBook.import.submit", timeout: 60)
+        try require(element(identifier: "bookshelf.book.Local UI Book").waitForExistence(timeout: 60), "The local TXT import did not return to the bookshelf.")
+        try tap(identifier: "bookshelf.book.Local UI Book", timeout: 60)
+        try assertVisibleWebText("LOCAL_BOOK_CHAPTER_ONE")
+        checkpoint("local-txt-import-rendered-reader")
+        try tap(identifier: "reader.local.more", timeout: 30)
+        try tap(identifier: "reader.action.add-bookmark", timeout: 30)
+        try tap(identifier: "reader.local.more", timeout: 30)
+        try tap(identifier: "reader.action.bookmarks", timeout: 30)
+        try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The local reader bookmark list did not open.")
+        try require(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "测试章节一")).firstMatch.waitForExistence(timeout: 15), "The local chapter bookmark was not saved.")
+        try tap(identifier: "reader.bookmarks.close")
+        try tap(identifier: "reader.local.dismiss", timeout: 30)
+        try require(element(identifier: "bookshelf.book.Local UI Book").waitForExistence(timeout: 30), "Closing the local reader did not return to its bookshelf item.")
+    }
+
     private func launchApp() {
         app.launch()
     }
@@ -283,15 +371,12 @@ final class LeaflowUIFlowTests: XCTestCase {
         let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
         start.press(forDuration: 0.1, thenDragTo: end, withVelocity: XCUIGestureVelocity.fast, thenHoldForDuration: 0.1)
         if !wait(timeout: 30) { !self.element(identifier: "reader.surface").exists } {
-            // Legacy iOS 15 simulator gesture routing can reject the same
-            // production swipe even when the reader content is fully rendered.
-            // Terminating from the foreground still exercises persistence and
-            // reopening from the bookshelf without treating AX gesture flakiness
-            // as an application crash.
-            app.terminate()
-            try require(app.wait(for: .notRunning, timeout: 30), "The reader did not dismiss or terminate cleanly.")
-            launchApp()
-            try require(app.wait(for: .runningForeground, timeout: 60), "The app did not relaunch after reader dismissal fallback.")
+            // Legacy simulator swipe injection can miss the production gesture
+            // recognizer. Fall back only to the reader's actual visible Close
+            // control; do not terminate/relaunch here, because that would mask a
+            // broken user-visible exit path.
+            try tap(identifier: "reader.dismiss", timeout: 30)
+            try require(wait(timeout: 30) { !self.element(identifier: "reader.surface").exists }, "The reader did not close after tapping its visible Back control.")
         }
         try require(app.tabBars.firstMatch.waitForExistence(timeout: 30), "The main tabs did not reappear after exiting the reader.")
     }

@@ -545,6 +545,7 @@ struct ReaderView: View {
                     .buttonStyle(.plain)
                     .appThemeTint(.primary)
                     .accessibilityLabel("更多")
+                    .accessibilityIdentifier("reader.more")
                 }
             }
             .padding(.horizontal, 20)
@@ -686,6 +687,25 @@ struct ReaderView: View {
 
         let replaceRuleEnabled = (vm.book.useReplaceRule ?? 0) != 0
         items.append(contentsOf: [
+            ReaderMoreActionItem(
+                id: "add-bookmark",
+                title: "添加书签",
+                systemImage: "bookmark.badge.plus"
+            ) {
+                let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
+                let created = BookmarkService.shared.addBookmark(
+                    bookKey: vm.book.contentFingerprint,
+                    bookUrl: vm.book.bookUrl,
+                    name: chapterName,
+                    chapterIndex: vm.currentChapterIndex,
+                    position: 0
+                )
+                if created {
+                    AppErrorPresenter.shared.success("已添加书签")
+                } else {
+                    AppErrorPresenter.shared.error("添加书签失败")
+                }
+            },
             ReaderMoreActionItem(
                 id: "replace-rule",
                 title: "替换净化",

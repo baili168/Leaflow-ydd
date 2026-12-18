@@ -138,6 +138,11 @@ if [[ ${LEAFLOW_UI_FLOW:-0} == 1 ]]; then
   # The application launches normally: no direct-RPC smoke or data seeding.
   unset SIMCTL_CHILD_LEAFLOW_SMOKE_BASE
   export TEST_RUNNER_LEAFLOW_UI_FIXTURE_URL="$fixture_base"
+  # A deterministic user-visible file enables a true iOS document-picker TXT
+  # import journey without writing app databases or pre-seeding bookshelf items.
+  mkdir -p "$container/Documents"
+  cp scripts/fixtures/ui-local-book.txt "$container/Documents/Local UI Book - UI Fixture.txt"
+  echo 'Prepared a local TXT fixture in the simulator Files provider.'
   xcrun simctl spawn "$udid" log stream --style compact --level debug \
     --predicate 'process == "Leaflow" OR process CONTAINS[c] "LeaflowUITests" OR process == "xctestd" OR process == "testmanagerd"' \
     > "$dir/ui-device.log" 2>&1 &
@@ -152,11 +157,11 @@ command = [
     '-destination', 'platform=iOS Simulator,id=' + udid,
     '-derivedDataPath', 'build/Sim', '-resultBundlePath', directory + '/UIFlow.xcresult',
     '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
-    '-default-test-execution-time-allowance', '1500',
-    '-maximum-test-execution-time-allowance', '1800',
+    '-default-test-execution-time-allowance', '1800',
+    '-maximum-test-execution-time-allowance', '2100',
 ]
 try:
-    result = subprocess.run(command, timeout=2400)
+    result = subprocess.run(command, timeout=4800)
     raise SystemExit(result.returncode)
 except subprocess.TimeoutExpired:
     print('UI workflow timed out; not a passing user-flow test.', flush=True)

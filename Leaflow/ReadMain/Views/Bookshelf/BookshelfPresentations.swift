@@ -258,6 +258,7 @@ private struct BookshelfEditToolbar: View {
                 }
             }
             .foregroundColor(.red)
+            .accessibilityIdentifier("bookshelf.edit.delete")
 
             Spacer()
 
@@ -268,6 +269,7 @@ private struct BookshelfEditToolbar: View {
                         .font(.themed(.caption))
                 }
             }
+            .accessibilityIdentifier("bookshelf.edit.group")
 
             Spacer()
 
@@ -278,6 +280,7 @@ private struct BookshelfEditToolbar: View {
                         .font(.themed(.caption))
                 }
             }
+            .accessibilityIdentifier("bookshelf.edit.selectAll")
         }
         .padding()
         .background(AppThemeSurface.fill())

@@ -339,6 +339,7 @@ struct BookshelfView: View {
             }
         }
         .accessibilityLabel("当前分组：\(selectedGroup)")
+        .accessibilityIdentifier("bookshelf.groupPicker")
     }
 
     @ViewBuilder
@@ -362,6 +363,7 @@ struct BookshelfView: View {
                     if selectedGroup == group.name { Image(systemName: "checkmark") }
                 }
             }
+            .accessibilityIdentifier("bookshelf.group.\(group.name)")
         }
 
         if !localBookService.localBooks.isEmpty {

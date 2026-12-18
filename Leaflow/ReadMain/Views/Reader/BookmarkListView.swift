@@ -43,6 +43,8 @@ struct BookmarkListView: View {
                             .font(.system(size: 16, weight: .semibold))
                             .appThemeText(.secondary)
                     }
+                    .accessibilityLabel("关闭书签")
+                    .accessibilityIdentifier("reader.bookmarks.close")
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
                     if !bookmarks.isEmpty {

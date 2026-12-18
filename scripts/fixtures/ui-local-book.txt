@@ -1,0 +1,10 @@
+Local UI Book
+Author: UI Fixture
+
+第一章 测试章节一
+LOCAL_BOOK_CHAPTER_ONE
+这是一个本地书导入 UI 回归用例。通过 iOS 文件选择器导入之后，书架应保存书籍与章节目录，并允许真实阅读器打开内容。
+
+第二章 测试章节二
+LOCAL_BOOK_CHAPTER_TWO
+第二章用于确认 TXT 导入的目录识别与正文解析结果。

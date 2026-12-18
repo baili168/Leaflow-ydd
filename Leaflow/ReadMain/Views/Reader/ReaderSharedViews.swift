@@ -1948,6 +1948,7 @@ struct ReaderTopMoreActionsPanel<Cover: View>: View {
         }
         .buttonStyle(.plain)
         .disabled(!item.isEnabled)
+        .accessibilityIdentifier("reader.action.\(item.id)")
     }
 
     private func dismissThenPerform(_ action: @escaping () -> Void) {
