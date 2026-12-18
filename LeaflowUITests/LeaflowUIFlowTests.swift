@@ -192,7 +192,9 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(surface.waitForExistence(timeout: 30), "The reader surface disappeared before turning pages.")
         for _ in 0..<maximumTurns {
             if hasVisibleWebText(marker) { return }
-            surface.swipeLeft()
+            let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.55))
+            let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.55))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: XCUIGestureVelocity.fast, thenHoldForDuration: 0.1)
         }
         try require(wait(timeout: 30) { self.hasVisibleWebText(marker) }, "Repeated page-turn taps did not show \(marker).")
     }
