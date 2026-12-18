@@ -859,7 +859,11 @@ struct ReaderTtsQuickSettingsPanel<VM: TtsPlayable>: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("停止朗读")
+            .accessibilityIdentifier("tts.player.stop")
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tts.player.status")
+        .accessibilityValue(isPreparing ? "preparing" : (isPlaying ? "playing" : "paused"))
     }
 
     private var playbackRow: some View {
@@ -889,6 +893,7 @@ struct ReaderTtsQuickSettingsPanel<VM: TtsPlayable>: View {
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("tts.player.playPause")
             .disabled(isPreparing)
             .frame(maxWidth: .infinity)
 

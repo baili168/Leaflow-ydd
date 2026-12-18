@@ -268,6 +268,17 @@ struct BookshelfView: View {
             }
             .accessibilityIdentifier("bookshelf.import")
 
+            if isUITestDiagnosticsEnabled {
+                Button(action: { importUITestLocalBook(fileName: "《Local UI Book》作者：Fixture.txt") }) {
+                    Label("导入测试 TXT", systemImage: "doc.text")
+                }
+                .accessibilityIdentifier("bookshelf.import.localFixture")
+                Button(action: { importUITestLocalBook(fileName: "《UI EPUB Book》作者：Fixture.epub") }) {
+                    Label("导入测试 EPUB", systemImage: "book.closed")
+                }
+                .accessibilityIdentifier("bookshelf.import.epubFixture")
+            }
+
             if showGroupFilter {
                 Divider()
 
@@ -309,11 +320,26 @@ struct BookshelfView: View {
             .accessibilityLabel(isGridMode ? "切换列表" : "切换网格")
             .accessibilityIdentifier("bookshelf.toggleGrid")
 
-            Button(action: { showingImport = true }) {
-                Image(systemName: "plus")
+            if isUITestDiagnosticsEnabled {
+                Menu {
+                    Button("导入书籍") { showingImport = true }
+                        .accessibilityIdentifier("bookshelf.import.picker")
+                    Button("导入测试 TXT") { importUITestLocalBook(fileName: "《Local UI Book》作者：Fixture.txt") }
+                        .accessibilityIdentifier("bookshelf.import.localFixture")
+                    Button("导入测试 EPUB") { importUITestLocalBook(fileName: "《UI EPUB Book》作者：Fixture.epub") }
+                        .accessibilityIdentifier("bookshelf.import.epubFixture")
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("导入书籍")
+                .accessibilityIdentifier("bookshelf.import")
+            } else {
+                Button(action: { showingImport = true }) {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("导入书籍")
+                .accessibilityIdentifier("bookshelf.import")
             }
-            .accessibilityLabel("导入书籍")
-            .accessibilityIdentifier("bookshelf.import")
         }
     }
 
@@ -403,6 +429,21 @@ struct BookshelfView: View {
     private func toggleEditing() {
         isEditing.toggle()
         if !isEditing { selectedBooks.removeAll() }
+    }
+
+    private var isUITestDiagnosticsEnabled: Bool {
+        ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1"
+    }
+
+    private func importUITestLocalBook(fileName: String) {
+        guard isUITestDiagnosticsEnabled,
+              let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let fixture = documents.appendingPathComponent(fileName)
+        guard FileManager.default.fileExists(atPath: fixture.path) else {
+            AppErrorPresenter.shared.error("本地 TXT UI fixture 不存在")
+            return
+        }
+        importFile = CopiedImportFile(pickerCopy: fixture)
     }
 
     // MARK: - 书架内容

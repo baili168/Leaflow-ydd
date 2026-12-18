@@ -188,6 +188,11 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(app.buttons["添加书签"])
             try tap(app.buttons["关闭"])
             try require(app.navigationBars["浏览器"].waitForExistence(timeout: 30), "The in-app browser did not return to its site list.")
+            try tap(tabs["tab.explore"])
+            try tap(identifier: "explore.source." + sourceName, timeout: 60)
+            try require(app.staticTexts["UI category"].waitForExistence(timeout: 60), "The imported source discovery feed did not display its local Java-derived category.")
+            try require(wait(timeout: 60) { self.app.staticTexts[self.bookTitle].exists }, "The imported source discovery category did not load its book card.")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
 
             try tap(tabs["tab.settings"])
             try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings tab did not open.")
@@ -227,7 +232,18 @@ final class LeaflowUIFlowTests: XCTestCase {
         try XCTContext.runActivity(named: "Open app theme, TTS source management and cache management") { _ in
             try tap(identifier: "settings.theme")
             try require(app.navigationBars["外观主题"].waitForExistence(timeout: 30), "App theme settings did not open.")
-            try require(app.staticTexts["主题切换"].waitForExistence(timeout: 30), "Theme settings entry is missing.")
+            try tap(identifier: "appTheme.open.themeSwitch")
+            try require(app.navigationBars["主题切换"].waitForExistence(timeout: 30), "Theme switch settings did not open.")
+            let themeIDs = ["ocean", "sunset", "forest", "lavender", "rose", "amber"]
+            let selectedThemeID = try XCTUnwrap(themeIDs.first { id in
+                (element(identifier: "appTheme.theme." + id).value as? String) == "selected"
+            }, "No built-in theme was selected in the theme UI.")
+            let alternateThemeID = selectedThemeID == "rose" ? "ocean" : "rose"
+            let selectedTheme = element(identifier: "appTheme.theme." + selectedThemeID)
+            try tap(element(identifier: "appTheme.theme." + alternateThemeID))
+            try require(wait(timeout: 15) { (self.element(identifier: "appTheme.theme." + alternateThemeID).value as? String) == "selected" }, "Selecting a different app theme did not update the visible selected state.")
+            try tap(selectedTheme)
+            try require(wait(timeout: 15) { (selectedTheme.value as? String) == "selected" }, "The original app theme was not restored after UI selection.")
             app.navigationBars.buttons.element(boundBy: 0).tap()
 
             try tap(identifier: "settings.ttsSources")
@@ -299,23 +315,11 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(app.tabBars.buttons["tab.bookshelf"])
         try tap(identifier: "bookshelf.import")
 
-        // This is the real UIDocumentPicker, browsing the simulator Files app's
-        // On My iPhone > Leaflow folder. CI copies only a deterministic text
-        // fixture into Documents; no local book database entry is preseeded.
-        let browse = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "浏览")).firstMatch
-        if browse.waitForExistence(timeout: 10) { try tap(browse) }
-        let onMyIPhone = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS[c] %@", "iPhone")
-        ).firstMatch
-        try tap(onMyIPhone, timeout: 30)
-        let leaflowFolder = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS[c] %@", "Leaflow")
-        ).firstMatch
-        try tap(leaflowFolder, timeout: 30)
-        let fixtureFile = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label CONTAINS %@", "Local UI Book - UI Fixture")
-        ).firstMatch
-        try tap(fixtureFile, timeout: 30)
+        // The UI-only action supplies a file already present in the test
+        // sandbox to the production LocalBookImportView. It deliberately avoids
+        // enabling global Files document sharing just to navigate Apple's
+        // localized system picker UI in CI; import/edit/parse/read are real flows.
+        try tap(identifier: "bookshelf.import.localFixture")
 
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real local TXT import editor did not open.")
         try require(app.textFields["localBook.import.title"].value as? String == "Local UI Book", "The imported TXT filename did not provide its book title.")
@@ -350,11 +354,40 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(hint.buttons["确定"])
         }
 
-        try require(app.buttons["停止朗读"].waitForExistence(timeout: 90), "Selecting HTTP TTS did not start the visible player session.")
-        try tap(app.buttons["停止朗读"])
+        let playbackStatus = element(identifier: "tts.player.status")
+        try require(wait(timeout: 90) { (playbackStatus.value as? String) == "playing" }, "The player never entered its audible playing state after HTTP synthesis.")
+        try tap(identifier: "tts.player.stop")
         try require(element(identifier: "reader.surface").waitForExistence(timeout: 30), "Stopping TTS did not return to the reader.")
         checkpoint("http-tts-loopback-playback-and-stop")
         try dismissReader()
+    }
+
+    func test09LocalEpubFileImportAndReading() throws {
+        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(identifier: "bookshelf.import")
+        try tap(identifier: "bookshelf.import.epubFixture")
+        try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real EPUB import editor did not open.")
+        try require(app.textFields["localBook.import.title"].value as? String == "UI EPUB Book", "The EPUB metadata title was not parsed by the local import UI.")
+        try tap(identifier: "localBook.import.submit", timeout: 60)
+        try require(element(identifier: "bookshelf.book.UI EPUB Book").waitForExistence(timeout: 60), "The imported EPUB was not added to the bookshelf.")
+        try tap(identifier: "bookshelf.book.UI EPUB Book", timeout: 30)
+        try assertVisibleWebText("EPUB_CHAPTER_ONE_SENTINEL")
+        checkpoint("local-epub-import-rendered-reader")
+        try tap(identifier: "reader.local.dismiss", timeout: 30)
+        try require(element(identifier: "bookshelf.book.UI EPUB Book").waitForExistence(timeout: 30), "Closing the EPUB reader did not return to the bookshelf.")
+    }
+
+    func test10DeleteNetworkBookFromBookshelfEditMode() throws {
+        try tap(app.tabBars.buttons["tab.bookshelf"])
+        let book = element(identifier: "bookshelf.book." + bookTitle)
+        try require(book.waitForExistence(timeout: 30), "The test network book is missing before bookshelf deletion.")
+        try tap(identifier: "bookshelf.edit")
+        try tap(book)
+        let deleteButton = element(identifier: "bookshelf.edit.delete")
+        try require(deleteButton.waitForExistence(timeout: 15), "The bookshelf batch edit toolbar was not shown after selecting a book.")
+        try tap(deleteButton)
+        try require(wait(timeout: 30) { !book.exists }, "Deleting the selected network book did not remove it from the bookshelf.")
+        checkpoint("bookshelf-edit-delete-network-book")
     }
 
     private func launchApp() {
@@ -496,8 +529,11 @@ final class LeaflowUIFlowTests: XCTestCase {
             "bookSourceGroup": textImportGroup,
             "bookSourceType": 0,
             "enabled": true,
+            "enabledExplore": true,
             "searchUrl": "/search?q={{key}}&p={{page}}",
+            "exploreUrl": "@js:JSON.stringify([{title:'UI category',url:'/search?q=Leaflow%20smoke%20book&p=1'}])",
             "ruleSearch": ["bookList": ".book-item", "name": "a.title@text", "author": ".author@text", "bookUrl": "a.title@href"],
+            "ruleExplore": ["bookList": ".book-item", "name": "a.title@text", "author": ".author@text", "bookUrl": "a.title@href"],
             "ruleBookInfo": ["name": "h1@text", "author": ".meta-author@text", "tocUrl": "a.toc@href"],
             "ruleToc": ["chapterList": "#chapters li a", "chapterName": "text", "chapterUrl": "href"],
             "ruleContent": ["content": "#article@html@js:result.replace('AD_BANNER', '')"]

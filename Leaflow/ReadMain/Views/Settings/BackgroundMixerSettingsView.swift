@@ -153,6 +153,7 @@ struct AppThemeSettingsView: View {
                 summary: themeManager.separateDarkTheme ? (editingDarkMode ? "深色主题" : "亮色主题") : nil
             )
         }
+        .accessibilityIdentifier("appTheme.open.themeSwitch")
     }
 
     /// 二级页：主题选择网格 + 切换行为
@@ -357,6 +358,8 @@ struct AppThemeSettingsView: View {
                 .lineLimit(1)
         }
         .contentShape(Rectangle())
+        .accessibilityIdentifier("appTheme.theme.\(theme.id)")
+        .accessibilityValue(isSelected ? "selected" : "not selected")
         .onTapGesture {
             withAnimation(.easeInOut(duration: 0.3)) {
                 themeManager.selectTheme(theme, editingDarkMode: editingDarkMode)

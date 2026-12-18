@@ -138,11 +138,11 @@ if [[ ${LEAFLOW_UI_FLOW:-0} == 1 ]]; then
   # The application launches normally: no direct-RPC smoke or data seeding.
   unset SIMCTL_CHILD_LEAFLOW_SMOKE_BASE
   export TEST_RUNNER_LEAFLOW_UI_FIXTURE_URL="$fixture_base"
-  # A deterministic user-visible file enables a true iOS document-picker TXT
-  # import journey without writing app databases or pre-seeding bookshelf items.
-  mkdir -p "$container/Documents"
-  cp scripts/fixtures/ui-local-book.txt "$container/Documents/Local UI Book - UI Fixture.txt"
-  echo 'Prepared a local TXT fixture in the simulator Files provider.'
+  # Test-only import actions feed prepared user documents into the production
+  # LocalBookImportView; no database records are pre-seeded and user Files
+  # sharing remains disabled in the shipping app plist.
+  python3 scripts/prepare-ui-local-books.py "$container/Documents"
+  echo 'Prepared local TXT and EPUB fixtures in the simulator app sandbox.'
   xcrun simctl spawn "$udid" log stream --style compact --level debug \
     --predicate 'process == "Leaflow" OR process CONTAINS[c] "LeaflowUITests" OR process == "xctestd" OR process == "testmanagerd"' \
     > "$dir/ui-device.log" 2>&1 &
@@ -185,7 +185,7 @@ for line in log.read_text(errors='replace').splitlines():
     if match:
         path = match.group(1).split('?', 1)[0]
         routes.setdefault(path, []).append(int(match.group(2)))
-required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts']
+required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts-source.json', '/tts']
 missing = [path for path in required if 200 not in routes.get(path, [])]
 evidence = {'routes': routes, 'requiredHTTP200': required, 'missingHTTP200': missing}
 report.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
@@ -249,7 +249,7 @@ for line in (directory / 'fixture.log').read_text(errors='replace').splitlines()
         path = match.group(1).split('?', 1)[0]
         routes.setdefault(path, []).append(int(match.group(2)))
 evidence = {'diagnosticOS': '18.5', 'resultCode': result, 'routes': routes,
-            'required': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts']}
+            'required': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts-source.json', '/tts']}
 (directory / 'ui-ios18-diagnostic.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 print('iOS 18-only runner diagnostic, not iOS 15 acceptance:', json.dumps(evidence, sort_keys=True), flush=True)
 PY

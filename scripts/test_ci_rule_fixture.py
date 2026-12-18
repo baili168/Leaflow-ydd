@@ -53,6 +53,9 @@ class FixtureTests(unittest.TestCase):
             self.assertEqual(source['bookSourceUrl'], self.base)
             self.assertEqual(source['bookSourceName'], 'Local UI fixture')
             self.assertTrue(source['enabled'])
+            self.assertTrue(source['enabledExplore'])
+            self.assertIn('UI category', source['exploreUrl'])
+            self.assertIn('ruleExplore', source)
             self.assertIn('ruleContent', source)
             self.assertIn('application/json', response.headers['Content-Type'])
 
