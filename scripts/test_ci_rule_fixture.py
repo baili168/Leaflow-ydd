@@ -58,7 +58,9 @@ class FixtureTests(unittest.TestCase):
         for number, sentinel in [(1, 'SIMULATOR_CHAPTER_ONE'), (2, 'SIMULATOR_CHAPTER_TWO')]:
             page = fixture.PAGES[f'/chapter/{number}']
             self.assertTrue(page.startswith('<div id="article"><p>' + sentinel))
-            self.assertGreater(page.count('<p>'), 40)
+            # Keep each fixture chapter multi-page without making the E2E page
+            # turn test need dozens of slow simulator gestures.
+            self.assertGreaterEqual(page.count('<p>'), 10)
             self.assertIn('AD_BANNER', page)
 
     def test_unknown_page_does_not_succeed(self):
