@@ -43,6 +43,7 @@ struct LocalPDFReaderView: View {
                 if showMenu {
                     menuOverlay(geometry: geometry)
                 }
+                ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.pdf.test.showMenu")
             }
             .accessibilityIdentifier("localPDF.reader.root")
         }

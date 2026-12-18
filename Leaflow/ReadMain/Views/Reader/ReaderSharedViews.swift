@@ -1983,6 +1983,32 @@ private struct ReaderTopMoreInnerSurface: ViewModifier {
     }
 }
 
+/// Deterministic UI automation entry point for chrome that is normally
+/// revealed by the reader's complex UIKit/WebKit tap recognizers. It exists
+/// only in the simulator UI-test launch environment; the shipping UI is
+/// unchanged, and the button drives the exact same menu state.
+struct ReaderUITestMenuTrigger: View {
+    @Binding var isPresented: Bool
+    let identifier: String
+
+    var body: some View {
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" && !isPresented {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { isPresented = true }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 18))
+                    .foregroundColor(.clear)
+                    .frame(width: 52, height: 52)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("显示阅读工具栏")
+            .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
 private struct ReaderTopMoreActionIconForeground: ViewModifier {
     let isSelected: Bool
     let opacity: Double

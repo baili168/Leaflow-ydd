@@ -284,6 +284,7 @@ struct LocalReaderView: View {
             }
             widgetEditOverlayIfNeeded
             readerMenuLayer(geometry: geometry)
+            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.local.test.showMenu")
         })
     }
 

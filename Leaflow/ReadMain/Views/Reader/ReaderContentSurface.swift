@@ -58,6 +58,8 @@ struct ReaderContentSurface<MenuOverlay: View, WidgetOverlay: View>: View {
                 if showMenu {
                     menuOverlay(geometry)
                 }
+
+                ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.test.showMenu")
             }
             .readerGestureDismissEffect(controller: gestureDismissController)
             .onAppear {

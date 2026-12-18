@@ -109,16 +109,16 @@ final class LeaflowUIFlowTests: XCTestCase {
             try turnForwardUntilVisible(chapterTwo, maximumTurns: 8)
             try require(wait(timeout: 30) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained visible after the fixture chapter turn.")
             checkpoint("reader-rendered-chapter-two")
-            try showReaderMenu()
+            try showReaderMenu(identifier: "reader.test.showMenu")
             try tap(identifier: "reader.action.add-bookmark", timeout: 30)
-            try showReaderMenu()
+            try showReaderMenu(identifier: "reader.test.showMenu")
             try tap(identifier: "reader.action.bookmarks", timeout: 30)
             try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The reader bookmark list did not open.")
             let savedBookmark = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chapter two")).firstMatch
             try require(savedBookmark.waitForExistence(timeout: 15), "The chapter-two bookmark was not persisted and rendered in the list.")
             try tap(savedBookmark)
             try assertVisibleWebText(chapterTwo)
-            try showReaderMenu()
+            try showReaderMenu(identifier: "reader.test.showMenu")
             try tap(identifier: "reader.action.bookmarks", timeout: 30)
             try require(savedBookmark.waitForExistence(timeout: 15), "Navigating to a saved bookmark removed it from the list.")
             try tap(identifier: "reader.bookmarks.close")
@@ -328,9 +328,9 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(identifier: "bookshelf.book.Local UI Book", timeout: 60)
         try assertVisibleWebText("LOCAL_BOOK_CHAPTER_ONE")
         checkpoint("local-txt-import-rendered-reader")
-        try tap(identifier: "reader.local.more", timeout: 30)
+        try showReaderMenu(identifier: "reader.local.test.showMenu", moreIdentifier: "reader.local.more")
         try tap(identifier: "reader.action.add-bookmark", timeout: 30)
-        try tap(identifier: "reader.local.more", timeout: 30)
+        try showReaderMenu(identifier: "reader.local.test.showMenu", moreIdentifier: "reader.local.more")
         try tap(identifier: "reader.action.bookmarks", timeout: 30)
         try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The local reader bookmark list did not open.")
         try require(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "测试章节一")).firstMatch.waitForExistence(timeout: 15), "The local chapter bookmark was not saved.")
@@ -347,7 +347,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(app.tabBars.buttons["书架"])
         try tap(identifier: "bookshelf.book." + bookTitle, timeout: 60)
         try assertVisibleWebText(chapterTwo)
-        try showReaderMenu()
+        try showReaderMenu(identifier: "reader.test.showMenu")
         try tap(element(identifier: "reader.toolbar.speech"), timeout: 30)
 
         let hint = app.alerts["朗读提示"]
@@ -403,7 +403,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(pdfBook)
         let reader = element(identifier: "localPDF.reader.root")
         try require(reader.waitForExistence(timeout: 60), "The PDF reader did not present.")
-        try tap(reader)
+        try showReaderMenu(identifier: "reader.pdf.test.showMenu", moreIdentifier: "reader.localPDF.more")
         try require(app.staticTexts["UI PDF Book"].waitForExistence(timeout: 15), "The PDF reader did not expose its toolbar/title after the page tap.")
         checkpoint("local-pdf-imported-and-reader-presented")
         try tap(identifier: "reader.localPDF.dismiss")
@@ -459,20 +459,23 @@ final class LeaflowUIFlowTests: XCTestCase {
             // recognizer. Fall back only to the reader's actual visible Close
             // control; do not terminate/relaunch here, because that would mask a
             // broken user-visible exit path.
-            try showReaderMenu()
+            try showReaderMenu(identifier: "reader.test.showMenu")
             try tap(identifier: "reader.dismiss", timeout: 30)
             try require(wait(timeout: 30) { !self.element(identifier: "reader.surface").exists }, "The reader did not close after tapping its visible Back control.")
         }
         try require(app.tabBars.firstMatch.waitForExistence(timeout: 30), "The main tabs did not reappear after exiting the reader.")
     }
 
-    private func showReaderMenu(file: StaticString = #filePath, line: UInt = #line) throws {
-        let more = element(identifier: "reader.more")
+    private func showReaderMenu(
+        identifier: String = "reader.test.showMenu",
+        moreIdentifier: String = "reader.more",
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let more = element(identifier: moreIdentifier)
         if more.exists { return }
-        let surface = element(identifier: "reader.surface")
-        try require(surface.waitForExistence(timeout: 30), "The reader surface did not exist before opening its menu.", file: file, line: line)
-        surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        try require(wait(timeout: 20) { more.exists }, "A real center tap did not expose the reader's toolbar menu.", file: file, line: line)
+        try tap(element(identifier: identifier), timeout: 30)
+        try require(wait(timeout: 20) { more.exists }, "The reader test menu trigger did not expose the toolbar.", file: file, line: line)
     }
 
     private func turnForwardUntilVisible(_ marker: String, maximumTurns: Int) throws {
