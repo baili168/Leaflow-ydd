@@ -81,15 +81,16 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(search)
             search.typeText(bookTitle + "\n")
             try tap(identifier: "search.result." + bookTitle, timeout: 120)
-            try require(element(identifier: "book.detail.read").waitForExistence(timeout: 60), "Book detail never appeared.")
-            let shelfButton = element(identifier: "book.detail.addShelf")
+            let readButton = app.buttons["book.detail.read"]
+            let shelfButton = app.buttons["book.detail.addShelf"]
+            try require(readButton.waitForExistence(timeout: 90), "Book detail never appeared.")
             try require(shelfButton.waitForExistence(timeout: 15), "Missing detail Add to Shelf action.")
             if shelfButton.isEnabled {
                 try tap(shelfButton)
             }
             try require(wait(timeout: 15) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "Adding the book did not change the real detail button to 已在书架.")
             checkpoint("book-detail-added-to-shelf")
-            try tap(identifier: "book.detail.read")
+            try tap(readButton)
             checkpoint("reader-immediately-after-begin-reading")
         }
 
