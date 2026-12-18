@@ -20,11 +20,11 @@ PAGES = {
     '/chapter/2': '<div id="article"><p>SIMULATOR_CHAPTER_TWO</p></div>',
 }
 
-# Real reader pagination needs more than the one-line RPC fixture. The first
-# paragraph remains a sentinel checked in the displayed reader, not just RPC.
+# Keep both chapters longer than one page, but short enough that the UI test can
+# reach chapter two with a handful of real page turns on a slow simulator.
 for number, sentinel in [(1, 'SIMULATOR_CHAPTER_ONE'), (2, 'SIMULATOR_CHAPTER_TWO')]:
     paragraphs = ''.join(f'<p>Paragraph {index}. This is deterministic reader pagination text for the UI regression. '
-                         'The reader must display, turn and restore real chapter pages.</p>' for index in range(1, 65))
+                         'The reader must display, turn and restore real chapter pages.</p>' for index in range(1, 9))
     PAGES[f'/chapter/{number}'] = f'<div id="article"><p>{sentinel}</p>{paragraphs}<p>AD_BANNER</p></div>'
 
 
