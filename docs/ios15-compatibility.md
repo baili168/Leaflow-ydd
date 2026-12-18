@@ -37,6 +37,8 @@ Build 11 [50007485066](https://github.com/baili168/Leaflow-ydd/actions/runs/5000
 - [50128539110](https://github.com/baili168/Leaflow-ydd/actions/runs/50128539110) 与 [50144999398](https://github.com/baili168/Leaflow-ydd/actions/runs/50144999398) 的 iOS 18.5 对照在 URL 导入请求 `/sources.json` 后，导入 sheet 未按 UI 断言及时关闭；后者将等待时间加到 180 秒仍失败。它们没有到达搜索/阅读步骤，不能证明导入服务已完成持久化。随后增加了 fetch、解析、数据库写入、dismiss 阶段日志。
 - [50157655702](https://github.com/baili168/Leaflow-ydd/actions/runs/50157655702) 的 iOS 15.2 runner 失败于 `Timed out while loading Accessibility`，仍未执行用例；这是 XCTest/Accessibility 初始化失败，非应用业务崩溃。
 - [50128539110](https://github.com/baili168/Leaflow-ydd/actions/runs/50128539110) 的设备 job 成功产出 **Build 11** 未签名 ARM64 IPA（内部大小 66,760,519 字节，SHA-256 `9210e3c018bba03f6a7f971120af463abf4b627cd0f34909890a110edb0095e8`）。包内 App 和引擎均为 ARM64 / iOS platform 2，最低系统 15.0，未发现强制 `libswiftWebKit.dylib` 依赖。该包属于候选构建；虽然静态验包通过，但完整 UI 回归未通过、iOS 15.3.1 ARM64 真机未验证，**不得作为已验收修复包推荐**。
+- [50189190085](https://github.com/baili168/Leaflow-ydd/actions/runs/50189190085) 的 iOS 18.5 对照确认两章正文都从 fixture 返回 HTTP 200，第一章 sentinel 在实际 WKWebView 可见；8 次 XCTest 翻页操作未能让第二章 sentinel 可见。证据将问题缩小至模拟器 UI 手势/分页推进，而不是 source 或章节 HTTP 取数；没有应用崩溃报告。改为显式快速水平拖动后，当前 iOS 15.2 runner 启动阶段却超时于加载 Accessibility，0 个用例执行，故拖动修复尚未被该模拟器验证。
+- [50167049171](https://github.com/baili168/Leaflow-ydd/actions/runs/50167049171) 加入的 URL 导入阶段诊断在当前修订上未能运行：iOS 15.2 XCTest 再次于 Accessibility 初始化超时，0 个用例；没有新 `/sources.json` 记录，因此仍不能判断那几轮较新系统 URL sheet 未关闭的最后阶段。
 
 ## Build 10 历史设备安装包（用户已反馈操作闪退）
 
