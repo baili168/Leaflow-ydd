@@ -25,7 +25,8 @@ final class LeaflowUIFlowTests: XCTestCase {
         app.launchEnvironment = ["AppleLanguages": "(zh-Hans)", "AppleLocale": "zh_CN",
                                  "LEAFLOW_SMOKE_BASE": "", "LEAFLOW_UI_DIAGNOSTICS": "1"]
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-                              "-swipeUpToDismissEnabled", "YES"]
+                              "-swipeUpToDismissEnabled", "YES",
+                              "-pageMode", "滑动"]
 
         let rawURL = try XCTUnwrap(
             ProcessInfo.processInfo.environment["LEAFLOW_UI_FIXTURE_URL"],
@@ -101,8 +102,8 @@ final class LeaflowUIFlowTests: XCTestCase {
             checkpoint("reader-rendered-after-begin-reading")
             try assertVisibleWebText(chapterOne)
             checkpoint("reader-rendered-chapter-one")
-            // Use real forward page-turn taps; the animated menu tap is not
-            // reliably synthesized over WKWebView on the legacy simulator.
+            // Use real forward swipes in the explicitly configured slide mode;
+            // its recognizer commits an unambiguous next-page turn.
             try turnForwardUntilVisible(chapterTwo, maximumTurns: 8)
             try require(wait(timeout: 30) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained visible after the fixture chapter turn.")
             checkpoint("reader-rendered-chapter-two")
