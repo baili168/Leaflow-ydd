@@ -182,8 +182,14 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     private func dismissReader() throws {
-        // Swipe up is the reader's real full-screen dismissal gesture.
-        app.swipeUp()
+        // The page-curl controller only recognizes swipe-up dismissal when it
+        // starts in the lower quarter of the screen. A generic app.swipeUp()
+        // begins near the center and is intentionally rejected by that gate.
+        let surface = element(identifier: "reader.surface")
+        try require(surface.waitForExistence(timeout: 30), "The reader surface disappeared before dismissal.")
+        let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.91))
+        let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: XCUIGestureVelocity.fast, thenHoldForDuration: 0.1)
         try require(wait(timeout: 30) { !self.element(identifier: "reader.surface").exists }, "The reader did not dismiss after swipe-up.")
         try require(app.tabBars.firstMatch.waitForExistence(timeout: 30), "The main tabs did not reappear after exiting the reader.")
     }
