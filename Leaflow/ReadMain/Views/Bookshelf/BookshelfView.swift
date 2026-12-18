@@ -277,6 +277,10 @@ struct BookshelfView: View {
                     Label("导入测试 EPUB", systemImage: "book.closed")
                 }
                 .accessibilityIdentifier("bookshelf.import.epubFixture")
+                Button(action: { importUITestLocalBook(fileName: "《UI PDF Book》作者：Fixture.pdf") }) {
+                    Label("导入测试 PDF", systemImage: "doc.richtext")
+                }
+                .accessibilityIdentifier("bookshelf.import.pdfFixture")
             }
 
             if showGroupFilter {
@@ -328,6 +332,8 @@ struct BookshelfView: View {
                         .accessibilityIdentifier("bookshelf.import.localFixture")
                     Button("导入测试 EPUB") { importUITestLocalBook(fileName: "《UI EPUB Book》作者：Fixture.epub") }
                         .accessibilityIdentifier("bookshelf.import.epubFixture")
+                    Button("导入测试 PDF") { importUITestLocalBook(fileName: "《UI PDF Book》作者：Fixture.pdf") }
+                        .accessibilityIdentifier("bookshelf.import.pdfFixture")
                 } label: {
                     Image(systemName: "plus")
                 }

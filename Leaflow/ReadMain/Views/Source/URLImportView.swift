@@ -74,6 +74,11 @@ struct URLImportView: View {
                 }
             }
         }
+        .onAppear {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow URLImport sheet-visible")
+            }
+        }
         .onDisappear { importTask?.cancel() }
     }
     

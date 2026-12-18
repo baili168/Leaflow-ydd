@@ -390,6 +390,25 @@ final class LeaflowUIFlowTests: XCTestCase {
         checkpoint("bookshelf-edit-delete-network-book")
     }
 
+    func test11LocalPdfFileImportOpensPdfReader() throws {
+        try tap(app.tabBars.buttons["tab.bookshelf"])
+        try tap(identifier: "bookshelf.import")
+        try tap(identifier: "bookshelf.import.pdfFixture")
+        try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real PDF import editor did not open.")
+        try require(app.textFields["localBook.import.title"].value as? String == "UI PDF Book", "The PDF filename did not provide its suggested title.")
+        try tap(identifier: "localBook.import.submit", timeout: 60)
+        let pdfBook = element(identifier: "bookshelf.book.UI PDF Book")
+        try require(pdfBook.waitForExistence(timeout: 60), "The PDF file was not added to the bookshelf.")
+        try tap(pdfBook)
+        let reader = element(identifier: "localPDF.reader.root")
+        try require(reader.waitForExistence(timeout: 60), "The PDF reader did not present.")
+        try tap(reader)
+        try require(app.staticTexts["UI PDF Book"].waitForExistence(timeout: 15), "The PDF reader did not expose its toolbar/title after the page tap.")
+        checkpoint("local-pdf-imported-and-reader-presented")
+        try tap(identifier: "reader.localPDF.dismiss")
+        try require(pdfBook.waitForExistence(timeout: 30), "Closing the PDF reader did not return to the bookshelf.")
+    }
+
     private func launchApp() {
         app.launch()
     }

@@ -5,7 +5,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 
-def prepare(destination: Path) -> tuple[Path, Path]:
+def prepare(destination: Path) -> tuple[Path, Path, Path]:
     destination.mkdir(parents=True, exist_ok=True)
     root = Path(__file__).resolve().parent
     txt_target = destination / "《Local UI Book》作者：Fixture.txt"
@@ -42,7 +42,31 @@ def prepare(destination: Path) -> tuple[Path, Path]:
         archive.writestr("OEBPS/content.opf", opf, compress_type=ZIP_DEFLATED)
         for name, text in chapters.items():
             archive.writestr(name, text, compress_type=ZIP_DEFLATED)
-    return txt_target, epub_target
+
+    pdf_target = destination / "《UI PDF Book》作者：Fixture.pdf"
+    text_stream = b"BT /F1 18 Tf 72 720 Td (PDF LOCAL READER SENTINEL) Tj 0 -32 Td (Local PDF UI fixture page 1) Tj ET\n"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length " + str(len(text_stream)).encode("ascii") + b" >>\nstream\n" + text_stream + b"endstream",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = [0]
+    for index, obj in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf.extend(f"{index} 0 obj\n".encode("ascii"))
+        pdf.extend(obj)
+        pdf.extend(b"\nendobj\n")
+    xref_offset = len(pdf)
+    pdf.extend(f"xref\n0 {len(offsets)}\n".encode("ascii"))
+    pdf.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        pdf.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    pdf.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode("ascii"))
+    pdf_target.write_bytes(pdf)
+    return txt_target, epub_target, pdf_target
 
 
 if __name__ == "__main__":

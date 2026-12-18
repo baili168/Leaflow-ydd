@@ -44,6 +44,7 @@ struct LocalPDFReaderView: View {
                     menuOverlay(geometry: geometry)
                 }
             }
+            .accessibilityIdentifier("localPDF.reader.root")
         }
         .navigationBarHidden(true)
         .preferredColorScheme(.dark)
@@ -191,6 +192,8 @@ struct LocalPDFReaderView: View {
                             .frame(height: 40)
                     }
                     .readerToolbarCard(cornerRadius: 24)
+                    .accessibilityLabel("返回书架")
+                    .accessibilityIdentifier("reader.localPDF.dismiss")
 
                     Button { showChapterList = true } label: {
                         Image(systemName: "list.bullet")
@@ -212,6 +215,7 @@ struct LocalPDFReaderView: View {
                     .buttonStyle(.plain)
                     .appThemeTint(.primary)
                     .accessibilityLabel("更多")
+                    .accessibilityIdentifier("reader.localPDF.more")
                 }
             }
             .padding(.horizontal, 20)

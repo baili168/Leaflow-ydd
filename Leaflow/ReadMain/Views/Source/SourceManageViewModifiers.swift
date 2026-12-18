@@ -42,6 +42,11 @@ private struct SourceManagePresentationsModifier<SheetContent: View>: ViewModifi
         content
             .sheet(item: $activeSheet) { sheet in
                 sheetContent(sheet)
+                    .onAppear {
+                        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                            NSLog("LeaflowUIFlow SourceManage sheet-visible id=%@", sheet.id)
+                        }
+                    }
             }
             .copiedFileImporter(
                 isPresented: $showFileImporter,

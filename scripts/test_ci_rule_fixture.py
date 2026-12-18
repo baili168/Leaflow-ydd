@@ -12,6 +12,7 @@ import urllib.error
 import urllib.request
 import wave
 from pathlib import Path
+from zipfile import ZipFile
 from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location('rule_fixture', Path(__file__).with_name('ci-rule-fixture.py'))
@@ -72,6 +73,29 @@ class FixtureTests(unittest.TestCase):
             self.assertEqual(audio.getnchannels(), 1)
             self.assertEqual(audio.getsampwidth(), 2)
             self.assertGreaterEqual(audio.getnframes(), audio.getframerate() * 4)
+
+    def test_deterministic_local_book_fixtures_are_complete(self):
+        prepare_spec = importlib.util.spec_from_file_location(
+            'prepare_local_books', Path(__file__).with_name('prepare-ui-local-books.py')
+        )
+        prepare = importlib.util.module_from_spec(prepare_spec)
+        prepare_spec.loader.exec_module(prepare)
+        with tempfile.TemporaryDirectory() as directory:
+            txt, epub, pdf = prepare.prepare(Path(directory))
+            txt_data = txt.read_text(encoding='utf-8')
+            self.assertIn('LOCAL_BOOK_CHAPTER_ONE', txt_data)
+            self.assertIn('LOCAL_BOOK_CHAPTER_TWO', txt_data)
+
+            with ZipFile(epub) as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertEqual(archive.read('mimetype'), b'application/epub+zip')
+                self.assertIn(b'EPUB_CHAPTER_ONE_SENTINEL', archive.read('OEBPS/chapter1.xhtml'))
+                self.assertIn(b'EPUB_CHAPTER_TWO_SENTINEL', archive.read('OEBPS/chapter2.xhtml'))
+
+            pdf_data = pdf.read_bytes()
+            self.assertTrue(pdf_data.startswith(b'%PDF-1.4'))
+            self.assertIn(b'PDF LOCAL READER SENTINEL', pdf_data)
+            self.assertIn(b'startxref', pdf_data)
 
     def test_reader_fixtures_have_multiple_pages_and_distinct_sentinels(self):
         for number, sentinel in [(1, 'SIMULATOR_CHAPTER_ONE'), (2, 'SIMULATOR_CHAPTER_TWO')]:

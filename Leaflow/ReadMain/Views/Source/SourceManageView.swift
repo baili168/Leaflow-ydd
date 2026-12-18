@@ -645,7 +645,9 @@ struct SourceManageView: View {
                 Menu {
                     Section("新建配置") {
                         Button {
-                            activeSheet = .createSource
+                            scheduleContextMenuAction(delayNanoseconds: 350_000_000) {
+                                activeSheet = .createSource
+                            }
                         } label: {
                             Label("新建配置", systemImage: "plus")
                         }
@@ -653,20 +655,26 @@ struct SourceManageView: View {
                     
                     Section("导入配置文件") {
                         Button {
-                            activeSheet = .importSource
+                            scheduleContextMenuAction(delayNanoseconds: 350_000_000) {
+                                activeSheet = .importSource
+                            }
                         } label: {
                             Label("文本导入", systemImage: "doc.text")
                         }
                         .accessibilityIdentifier("sources.import.text")
 
                         Button {
-                            showFileImporter = true
+                            scheduleContextMenuAction(delayNanoseconds: 350_000_000) {
+                                showFileImporter = true
+                            }
                         } label: {
                             Label("本地文件导入", systemImage: "folder")
                         }
                         
                         Button {
-                            activeSheet = .urlImport
+                            scheduleContextMenuAction(delayNanoseconds: 350_000_000) {
+                                activeSheet = .urlImport
+                            }
                         } label: {
                             Label("URL 导入", systemImage: "link")
                         }
@@ -681,8 +689,10 @@ struct SourceManageView: View {
                     
                     Section("导出") {
                         Button {
-                            sourcesToExport = Array(sourceService.bookSources)
-                            activeSheet = .exportSource
+                            scheduleContextMenuAction(delayNanoseconds: 350_000_000) {
+                                sourcesToExport = Array(sourceService.bookSources)
+                                activeSheet = .exportSource
+                            }
                         } label: {
                             Label("导出配置文件", systemImage: "square.and.arrow.up")
                         }
@@ -690,7 +700,9 @@ struct SourceManageView: View {
                     
                     Section("更多") {
                         Button {
-                            activeSheet = .batchTest
+                            scheduleContextMenuAction(delayNanoseconds: 350_000_000) {
+                                activeSheet = .batchTest
+                            }
                         } label: {
                             Label("批量测试", systemImage: "testtube.2")
                         }
