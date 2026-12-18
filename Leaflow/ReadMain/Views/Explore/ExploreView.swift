@@ -510,6 +510,7 @@ struct ExploreView: View {
             Image(systemName: "plus")
         }
         .accessibilityLabel("添加站点")
+        .accessibilityIdentifier("explore.addSite")
     }
 
     /// 一级页面布局切换：列表 ↔ 网格
@@ -764,10 +765,12 @@ struct AddBrowserSiteSheet: View {
             Form {
                 Section {
                     TextField("名称", text: $name)
+                        .accessibilityIdentifier("explore.site.name")
                     TextField("网址", text: $url)
                         .textInputAutocapitalization(.never)
                         .disableAutocorrection(true)
                         .keyboardType(.URL)
+                        .accessibilityIdentifier("explore.site.url")
                 }
             }
             .navigationTitle("添加站点")
@@ -781,6 +784,7 @@ struct AddBrowserSiteSheet: View {
                         onAdd(name, url)
                         dismiss()
                     }
+                    .accessibilityIdentifier("explore.site.save")
                     .disabled(!canSave)
                 }
             }

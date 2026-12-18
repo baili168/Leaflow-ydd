@@ -57,7 +57,11 @@ install_legacy() (
   set -e
   mount=$(mktemp -d)
   dmg="$RUNNER_TEMP/ios15.dmg"
-  curl --max-time 450 --retry 1 -fLsS -o "$dmg" https://devimages-cdn.apple.com/downloads/xcode/simulators/com.apple.pkg.iPhoneSimulatorSDK15_2-15.2.1.1643410298.dmg
+  # Apple CDN occasionally resets long legacy-runtime downloads on hosted
+  # runners. Retry connection resets as well as HTTP failures instead of
+  # converting a transient download failure into a false UI-test failure.
+  curl --max-time 450 --retry 4 --retry-delay 10 --retry-max-time 1800 --retry-all-errors \
+    -fLsS -o "$dmg" https://devimages-cdn.apple.com/downloads/xcode/simulators/com.apple.pkg.iPhoneSimulatorSDK15_2-15.2.1.1643410298.dmg
   hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
   trap 'hdiutil detach "$mount" || true' EXIT
   pkg=$(find "$mount" -name '*.pkg' -maxdepth 2 -print -quit)

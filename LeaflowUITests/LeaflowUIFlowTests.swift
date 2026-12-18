@@ -155,6 +155,23 @@ final class LeaflowUIFlowTests: XCTestCase {
 
             try tap(tabs["tab.explore"])
             try require(app.navigationBars["浏览器"].waitForExistence(timeout: 30), "Explore/Browser tab did not open.")
+            try tap(identifier: "explore.addSite")
+            try require(app.navigationBars["添加站点"].waitForExistence(timeout: 30), "The add-site form did not open.")
+            let siteName = app.textFields["explore.site.name"]
+            let siteURL = app.textFields["explore.site.url"]
+            try tap(siteName)
+            siteName.typeText("UI Local Browser")
+            try tap(siteURL)
+            siteURL.typeText(fixtureBase.appendingPathComponent("book").absoluteString)
+            try tap(identifier: "explore.site.save")
+            try require(app.staticTexts["UI Local Browser"].waitForExistence(timeout: 30), "The locally hosted browser site was not saved.")
+            try tap(app.staticTexts["UI Local Browser"])
+            try require(wait(timeout: 60) {
+                self.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", self.bookTitle)).firstMatch.exists
+            }, "The in-app browser did not render the loopback fixture page.")
+            try tap(app.buttons["添加书签"])
+            try tap(app.buttons["关闭"])
+            try require(app.navigationBars["浏览器"].waitForExistence(timeout: 30), "The in-app browser did not return to its site list.")
 
             try tap(tabs["tab.settings"])
             try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings tab did not open.")
