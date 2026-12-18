@@ -18,6 +18,11 @@ nonisolated struct ReadAloudVoice: Identifiable, Hashable, Sendable {
 final class ReadAloudPreferences: ObservableObject {
     static let shared = ReadAloudPreferences()
 
+    // The default Combine publisher reflects over @Published storage at first
+    // access. Newer Swift reflection metadata can resolve to a weak symbol on
+    // iOS 15; provide the publisher directly for this startup-critical singleton.
+    let objectWillChange = ObservableObjectPublisher()
+
     private enum Key {
         static let selectedSourceID = "ReadAloudSelectedHttpSourceID"
         static let legacySelectedSourceName = "CurrentHttpTts"
@@ -52,6 +57,9 @@ final class ReadAloudPreferences: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow ReadAloudPreferences init")
+        }
         availableSystemVoices = AVSpeechSynthesisVoice.speechVoices()
             .filter {
                 $0.language.hasPrefix("zh")

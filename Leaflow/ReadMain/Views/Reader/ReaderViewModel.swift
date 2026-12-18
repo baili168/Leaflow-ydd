@@ -429,6 +429,9 @@ class ReaderViewModel: ObservableObject {
             from: [bookService.objectWillChange, sourceService.objectWillChange, settings.objectWillChange, replaceService.objectWillChange, chapterCache.objectWillChange, readAloudCoordinator.objectWillChange, chapterStore.objectWillChange, changeSourceCache.objectWillChange, ReadAloudPreferences.shared.objectWillChange, HttpTtsSourceRepository.shared.objectWillChange],
             to: objectWillChange
         )
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow ReaderViewModel observations-ready")
+        }
     }
     
     deinit {

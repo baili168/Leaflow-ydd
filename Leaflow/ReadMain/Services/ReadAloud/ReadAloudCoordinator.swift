@@ -3,6 +3,9 @@ import Combine
 
 @MainActor
 final class ReadAloudCoordinator: ObservableObject {
+    // Keep ObservableObject observation independent of the reflection-based
+    // default publisher on older Swift runtimes (notably iOS 15.2).
+    let objectWillChange = ObservableObjectPublisher()
     private var childObservations: Set<AnyCancellable> = []
 
     static let shared = ReadAloudCoordinator(
@@ -64,10 +67,16 @@ final class ReadAloudCoordinator: ObservableObject {
         self.errorPresenter = errorPresenter
         self.buildQueue = buildQueue
 
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow ReadAloudCoordinator init-start")
+        }
         childObservations = forwardObservableChanges(
             from: [preferences.objectWillChange],
             to: objectWillChange
         )
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow ReadAloudCoordinator init-finished")
+        }
     }
 
     func toggle(owner: any ReadAloudSessionOwner) {
