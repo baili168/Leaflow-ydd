@@ -747,7 +747,6 @@ struct BrowserSiteRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .glassListCardStyle()
-        .accessibilityIdentifier("explore.source.\(source.bookSourceName)")
     }
 }
 
@@ -855,6 +854,7 @@ struct ExploreSourceRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .glassListCardStyle()
+        .accessibilityIdentifier("explore.source.\(source.bookSourceName)")
     }
     
     private func simplifiedUrl(_ url: String) -> String {
