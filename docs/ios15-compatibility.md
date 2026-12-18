@@ -39,6 +39,9 @@ Build 11 [50007485066](https://github.com/baili168/Leaflow-ydd/actions/runs/5000
 - [50128539110](https://github.com/baili168/Leaflow-ydd/actions/runs/50128539110) 的设备 job 成功产出 **Build 11** 未签名 ARM64 IPA（内部大小 66,760,519 字节，SHA-256 `9210e3c018bba03f6a7f971120af463abf4b627cd0f34909890a110edb0095e8`）。包内 App 和引擎均为 ARM64 / iOS platform 2，最低系统 15.0，未发现强制 `libswiftWebKit.dylib` 依赖。该包属于候选构建；虽然静态验包通过，但完整 UI 回归未通过、iOS 15.3.1 ARM64 真机未验证，**不得作为已验收修复包推荐**。
 - [50189190085](https://github.com/baili168/Leaflow-ydd/actions/runs/50189190085) 的 iOS 18.5 对照确认两章正文都从 fixture 返回 HTTP 200，第一章 sentinel 在实际 WKWebView 可见；8 次 XCTest 翻页操作未能让第二章 sentinel 可见。证据将问题缩小至模拟器 UI 手势/分页推进，而不是 source 或章节 HTTP 取数；没有应用崩溃报告。改为显式快速水平拖动后，当前 iOS 15.2 runner 启动阶段却超时于加载 Accessibility，0 个用例执行，故拖动修复尚未被该模拟器验证。
 - [50167049171](https://github.com/baili168/Leaflow-ydd/actions/runs/50167049171) 加入的 URL 导入阶段诊断在当前修订上未能运行：iOS 15.2 XCTest 再次于 Accessibility 初始化超时，0 个用例；没有新 `/sources.json` 记录，因此仍不能判断那几轮较新系统 URL sheet 未关闭的最后阶段。
+- [50177981812](https://github.com/baili168/Leaflow-ydd/actions/runs/50177981812) 的 iOS 18.5 对照已到达第一章真实渲染及第二章加载链路，但章节下一页的 XCTest 操作仍未使第二章 sentinel 可见；无 app crash。随后替换为 iOS 15 page-curl 控制器所用的右侧点击翻页区域，并将 fixture content rule 简化为无 JS 的 HTML 抽取，以便隔离识别翻页推进与规则执行影响。
+- [50200634043](https://github.com/baili168/Leaflow-ydd/actions/runs/50200634043) 最新 UI run 在 iOS 15.2 runner 初始化期 `Timed out while loading Accessibility`，0 用例执行；iOS 18.5 诊断进入真实 URL 导入流程，但在导入 sheet 完成/关闭断言失败，fixture 收到 `/sources.json`，没有后续 search 路由。另一路径将 checkpoint 改为不截屏以避免模拟器截图超时，后续需先取得用例运行证据再判断。
+- 当前结论：即使章节 HTTP 请求成功并看见第一章，完整的下一章可见、退出、书架重启恢复仍未有一次通过；iOS 15 UI runner 也仍未建立稳定执行环境。诊断提交中的 URL fetch/parse/write/dismiss 阶段日志尚待一次实际用例才能回答导入未关闭位置。上述均是未解决的测试/交互验证阻塞，不等同 app 已崩溃或已修复验收；Build 11 仍只是静态核验通过的未签名 ARM64 候选包。
 
 ## Build 10 历史设备安装包（用户已反馈操作闪退）
 
