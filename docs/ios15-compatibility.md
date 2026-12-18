@@ -43,6 +43,9 @@ Build 11 [50007485066](https://github.com/baili168/Leaflow-ydd/actions/runs/5000
 - [50177981812](https://github.com/baili168/Leaflow-ydd/actions/runs/50177981812) 的 iOS 18.5 对照已到达第一章真实渲染及第二章加载链路，但章节下一页的 XCTest 操作仍未使第二章 sentinel 可见；无 app crash。随后替换为 iOS 15 page-curl 控制器所用的右侧点击翻页区域，并将 fixture content rule 简化为无 JS 的 HTML 抽取，以便隔离识别翻页推进与规则执行影响。
 - [50200634043](https://github.com/baili168/Leaflow-ydd/actions/runs/50200634043) 最新 UI run 在 iOS 15.2 runner 初始化期 `Timed out while loading Accessibility`，0 用例执行；iOS 18.5 诊断进入真实 URL 导入流程，但在导入 sheet 完成/关闭断言失败，fixture 收到 `/sources.json`，没有后续 search 路由。另一路径将 checkpoint 改为不截屏以避免模拟器截图超时，后续需先取得用例运行证据再判断。
 - 当前结论：即使章节 HTTP 请求成功并看见第一章，完整的第二章可见、退出、书架重启恢复仍未有一次通过；iOS 15 UI runner 也仍未建立稳定执行环境。URL 导入的 fetch/parse/write/success/dismiss 阶段已在 iOS 18.5 对照完整观测，但 iOS 15.2 runner 与后续 UI 的其它 AX/手势检查仍阻塞。上述均不是 app 崩溃栈，不等同 app 已验收；Build 11 仍只是静态核验通过的未签名 ARM64 候选包。
+- [50253542214](https://github.com/baili168/Leaflow-ydd/actions/runs/50253542214) 的 iOS 18.5 诊断确认 URL 导入阶段完整完成（fetch、parse、SQLite write、success、dismiss），随后导入 sheet 关闭；但继续搜索时 `book.detail.addShelf` 的 AX 查询超时。iOS 15.2 侧仍为 runner/Accessibility 问题，不能将此轮当作完整用户流程通过。
+- [50269916005](https://github.com/baili168/Leaflow-ydd/actions/runs/50269916005) 的 iOS 18.5 诊断在 URL 导入之后继续到搜索/详情，但 `book.detail.addShelf` 相关 UI 查询再次超时；没有进入阅读器，fixture 没有 chapter 路由，也没有应用 crash。`8a9e560` 的直接按钮查询降低了查询范围，但尚未解决旧模拟器 AX 超时。
+- [50213481957](https://github.com/baili168/Leaflow-ydd/actions/runs/50213481957) 的 iOS 18.5 诊断失败于阅读器上滑退出；说明章节请求和第一章显示并不等于退出/恢复流程可验收。后续将退出 swipe 起点调整到生产代码规定的底部触发区，但当前仍未形成完整通过证据。
 
 ## Build 10 历史设备安装包（用户已反馈操作闪退）
 
