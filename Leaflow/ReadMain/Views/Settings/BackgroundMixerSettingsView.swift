@@ -358,6 +358,9 @@ struct AppThemeSettingsView: View {
                 .lineLimit(1)
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(theme.name)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("appTheme.theme.\(theme.id)")
         .accessibilityValue(isSelected ? "selected" : "not selected")
         .onTapGesture {
