@@ -1990,31 +1990,62 @@ private struct ReaderTopMoreInnerSurface: ViewModifier {
 struct ReaderUITestMenuTrigger: View {
     @Binding var isPresented: Bool
     let identifier: String
+    let actions: [ReaderUITestAction]
+
+    init(isPresented: Binding<Bool>, identifier: String, actions: [ReaderUITestAction] = []) {
+        _isPresented = isPresented
+        self.identifier = identifier
+        self.actions = actions
+    }
 
     var body: some View {
-        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" && !isPresented {
-            Button {
-                // Defer until the triggering tap has fully left the responder
-                // chain. Otherwise the newly inserted transparent menu
-                // backdrop receives the same UITouch and immediately closes it.
-                NSLog("LeaflowUIFlow ReaderUITestMenuTrigger dispatched identifier=%@", identifier)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    withAnimation(.easeInOut(duration: 0.2)) { isPresented = true }
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            VStack(alignment: .trailing, spacing: 6) {
+                if isPresented {
+                    ForEach(actions) { action in
+                        Button(action: action.action) {
+                            Text(action.title)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 10)
+                                .frame(height: 36)
+                                .background(Color.blue, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier(action.id)
+                    }
+                } else if !isPresented {
+                    Button {
+                        // Defer until the triggering tap has fully left the responder
+                        // chain. Otherwise the newly inserted transparent menu
+                        // backdrop receives the same UITouch and immediately closes it.
+                        NSLog("LeaflowUIFlow ReaderUITestMenuTrigger dispatched identifier=%@", identifier)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            withAnimation(.easeInOut(duration: 0.2)) { isPresented = true }
+                        }
+                    } label: {
+                        Text("测试菜单")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 10)
+                            .frame(height: 36)
+                            .background(Color.blue, in: Capsule())
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("显示阅读工具栏")
+                    .accessibilityIdentifier(identifier)
                 }
-            } label: {
-                Text("测试菜单")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 10)
-                    .frame(height: 36)
-                    .background(Color.blue, in: Capsule())
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("显示阅读工具栏")
-            .accessibilityIdentifier(identifier)
+            .accessibilityElement(children: .contain)
         }
     }
+}
+
+struct ReaderUITestAction: Identifiable {
+    let id: String
+    let title: String
+    let action: () -> Void
 }
 
 private struct ReaderTopMoreActionIconForeground: ViewModifier {

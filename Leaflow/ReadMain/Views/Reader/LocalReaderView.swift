@@ -46,6 +46,25 @@ struct LocalReaderView: View {
     private var readerColorScheme: ColorScheme {
         vm.settings.isDarkMode ? .dark : .light
     }
+
+    private var localReaderUITestActions: [ReaderUITestAction] {
+        guard ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" else { return [] }
+        return [
+            ReaderUITestAction(id: "reader.test.addBookmark", title: "测试添加书签") {
+                let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
+                _ = BookmarkService.shared.addBookmark(
+                    bookKey: vm.book.id,
+                    bookUrl: vm.book.filePath.absoluteString,
+                    name: chapterName,
+                    chapterIndex: vm.currentChapterIndex,
+                    position: 0
+                )
+            },
+            ReaderUITestAction(id: "reader.test.bookmarkList", title: "测试打开书签") {
+                showBookmarkList = true
+            }
+        ]
+    }
     
     init(book: LocalBook) {
         _vm = StateObject(wrappedValue: LocalReaderViewModel(book: book))
@@ -179,6 +198,13 @@ struct LocalReaderView: View {
                             } bottomBar: {
                                 bottomMenuArea(safeAreaBottom: geometry.safeAreaInsets.bottom)
                             }
+                            ReaderUITestMenuTrigger(
+                                isPresented: $showMenu,
+                                identifier: "reader.local.test.showMenu",
+                                actions: localReaderUITestActions
+                            )
+                            .padding(.top, geometry.safeAreaInsets.top + 8)
+                            .padding(.trailing, 8)
                         } else {
                             ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.local.test.showMenu")
                                 .padding(.top, 8)
@@ -303,7 +329,9 @@ struct LocalReaderView: View {
                 )
             }
             widgetEditOverlayIfNeeded
-            readerMenuLayer(geometry: geometry)
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] != "1" {
+                readerMenuLayer(geometry: geometry)
+            }
         })
     }
 

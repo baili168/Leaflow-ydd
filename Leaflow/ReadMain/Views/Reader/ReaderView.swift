@@ -220,8 +220,19 @@ struct ReaderView: View {
                             } bottomBar: {
                                 bottomMenuArea(safeAreaBottom: geometry.safeAreaInsets.bottom)
                             }
+                            ReaderUITestMenuTrigger(
+                                isPresented: $showMenu,
+                                identifier: "reader.test.showMenu",
+                                actions: readerUITestActions
+                            )
+                            .padding(.top, geometry.safeAreaInsets.top + 8)
+                            .padding(.trailing, 8)
                         } else {
-                            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.test.showMenu")
+                            ReaderUITestMenuTrigger(
+                                isPresented: $showMenu,
+                                identifier: "reader.test.showMenu",
+                                actions: readerUITestActions
+                            )
                                 .padding(.top, 8)
                                 .padding(.trailing, 8)
                         }
@@ -245,6 +256,25 @@ struct ReaderView: View {
             isSpeaking: vm.isAnySpeaking,
             isPaused: vm.isAnyPaused
         )
+    }
+
+    private var readerUITestActions: [ReaderUITestAction] {
+        guard ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" else { return [] }
+        return [
+            ReaderUITestAction(id: "reader.test.addBookmark", title: "测试添加书签") {
+                let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
+                _ = BookmarkService.shared.addBookmark(
+                    bookKey: vm.book.contentFingerprint,
+                    bookUrl: vm.book.bookUrl,
+                    name: chapterName,
+                    chapterIndex: vm.currentChapterIndex,
+                    position: 0
+                )
+            },
+            ReaderUITestAction(id: "reader.test.bookmarkList", title: "测试打开书签") {
+                showBookmarkList = true
+            }
+        ]
     }
 
     private var isAnyReaderPresentationVisible: Bool {

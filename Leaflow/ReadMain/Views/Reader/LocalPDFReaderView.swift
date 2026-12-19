@@ -40,7 +40,7 @@ struct LocalPDFReaderView: View {
                         .ignoresSafeArea()
                 }
 
-                if showMenu {
+                if showMenu && ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] != "1" {
                     menuOverlay(geometry: geometry)
                 }
             }
@@ -56,6 +56,12 @@ struct LocalPDFReaderView: View {
                             } bottomBar: {
                                 bottomBar(safeAreaBottom: geometry.safeAreaInsets.bottom)
                             }
+                            ReaderUITestMenuTrigger(
+                                isPresented: $showMenu,
+                                identifier: "reader.pdf.test.showMenu"
+                            )
+                            .padding(.top, geometry.safeAreaInsets.top + 8)
+                            .padding(.trailing, 8)
                         } else {
                             ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.pdf.test.showMenu")
                                 .padding(.top, 8)
