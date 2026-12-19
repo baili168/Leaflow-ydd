@@ -263,17 +263,17 @@ struct ReaderView: View {
         return [
             ReaderUITestAction(id: "reader.test.addBookmark", title: "测试添加书签") {
                 let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
-                Task { @MainActor in
-                    _ = BookmarkService.shared.addBookmark(
-                        bookKey: vm.book.contentFingerprint,
-                        bookUrl: vm.book.bookUrl,
-                        name: chapterName,
-                        chapterIndex: vm.currentChapterIndex,
-                        position: 0
-                    )
-                }
+                NSLog("LeaflowUIFlow test bookmark network key=%@ chapter=%@", vm.book.contentFingerprint, chapterName)
+                _ = BookmarkService.shared.addBookmark(
+                    bookKey: vm.book.contentFingerprint,
+                    bookUrl: vm.book.bookUrl,
+                    name: chapterName,
+                    chapterIndex: vm.currentChapterIndex,
+                    position: 0
+                )
             },
             ReaderUITestAction(id: "reader.test.bookmarkList", title: "测试打开书签") {
+                NSLog("LeaflowUIFlow test bookmark list network key=%@ count=%d", vm.book.contentFingerprint, BookmarkService.shared.getBookmarks(bookKey: vm.book.contentFingerprint).count)
                 showBookmarkList = true
             }
         ]

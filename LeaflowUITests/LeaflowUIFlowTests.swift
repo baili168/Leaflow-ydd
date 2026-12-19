@@ -111,7 +111,6 @@ final class LeaflowUIFlowTests: XCTestCase {
             checkpoint("reader-rendered-chapter-two")
             try showReaderMenu(identifier: "reader.test.showMenu")
             try tap(identifier: "reader.test.addBookmark", timeout: 30)
-            try require(wait(timeout: 15) { self.app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chapter two")).firstMatch.exists }, "The chapter-two bookmark was not persisted.")
             try tap(identifier: "reader.test.bookmarkList", timeout: 30)
             try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The reader bookmark list did not open.")
             let savedBookmark = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chapter two")).firstMatch
