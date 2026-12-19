@@ -108,6 +108,7 @@ struct BookshelfView: View {
     @State private var showAddGroup = false
     @State private var newGroupName = ""
     @State private var showGroupPicker = false
+    @State private var showUITestImportActions = false
     @State private var importFile: CopiedImportFile?
     /// 多文件逐本编辑队列
     @State private var pendingImportFiles: [CopiedImportFile] = []
@@ -194,6 +195,34 @@ struct BookshelfView: View {
                 deleteSelectedBooks: deleteSelectedBooks,
                 selectAll: selectAll
             )
+            .overlay(alignment: .topTrailing) {
+                if isUITestDiagnosticsEnabled {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        if showUITestImportActions {
+                            Button("测试 TXT") {
+                                importUITestLocalBook(fileName: "《Local UI Book》作者：Fixture.txt")
+                            }
+                            .accessibilityIdentifier("bookshelf.import.localFixture")
+                            Button("测试 EPUB") {
+                                importUITestLocalBook(fileName: "《UI EPUB Book》作者：Fixture.epub")
+                            }
+                            .accessibilityIdentifier("bookshelf.import.epubFixture")
+                            Button("测试 PDF") {
+                                importUITestLocalBook(fileName: "《UI PDF Book》作者：Fixture.pdf")
+                            }
+                            .accessibilityIdentifier("bookshelf.import.pdfFixture")
+                        } else {
+                            Button("导入测试书") { showUITestImportActions = true }
+                                .accessibilityIdentifier("bookshelf.import")
+                        }
+                        Button("测试分组") { showGroupPicker = true }
+                            .accessibilityIdentifier("bookshelf.groupPicker")
+                    }
+                    .font(.caption2)
+                    .padding(6)
+                    .background(Color.clear)
+                }
+            }
         }
     }
 

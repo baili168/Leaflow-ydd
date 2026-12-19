@@ -183,7 +183,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(savedSite.waitForExistence(timeout: 30), "The locally hosted browser site was not saved.")
             try tap(savedSite)
             try require(wait(timeout: 60) {
-                self.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", self.bookTitle)).firstMatch.exists
+                self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", self.bookTitle)).firstMatch.exists
             }, "The in-app browser did not render the loopback fixture page.")
             try tap(app.buttons["添加书签"])
             try tap(app.buttons["关闭"])
