@@ -516,7 +516,31 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     private func element(identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        // Prefer a typed query: app.descendants(.any) forces a complete AX
+        // snapshot and can monopolize the legacy simulator's main run loop.
+        if identifier == "reader.surface"
+            || identifier == "localPDF.reader.root"
+            || identifier == "reader.settings.categories"
+            || identifier == "tts.player.status" {
+            return app.otherElements.matching(identifier: identifier).firstMatch
+        }
+        if identifier.hasPrefix("source.enabled.") || identifier == "reader.settings.dismissSwipe" {
+            return app.switches.matching(identifier: identifier).firstMatch
+        }
+        if identifier == "localBook.import.title" || identifier == "localBook.import.author"
+            || identifier == "explore.site.name" || identifier == "explore.site.url"
+            || identifier == "import.url.field" {
+            return app.textFields.matching(identifier: identifier).firstMatch
+        }
+        if identifier.hasPrefix("reader.raster.") {
+            return app.images.matching(identifier: identifier).firstMatch
+        }
+        if identifier.hasPrefix("bookshelf.book.") || identifier.hasPrefix("explore.site.") {
+            let button = app.buttons.matching(identifier: identifier).firstMatch
+            if button.exists { return button }
+            return app.otherElements.matching(identifier: identifier).firstMatch
+        }
+        return app.buttons.matching(identifier: identifier).firstMatch
     }
 
     private func tap(identifier: String, timeout: TimeInterval = 90) throws {
