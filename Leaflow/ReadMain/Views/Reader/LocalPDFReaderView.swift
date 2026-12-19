@@ -43,9 +43,13 @@ struct LocalPDFReaderView: View {
                 if showMenu {
                     menuOverlay(geometry: geometry)
                 }
-                ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.pdf.test.showMenu")
             }
             .accessibilityIdentifier("localPDF.reader.root")
+        }
+        .overlay(alignment: .topTrailing) {
+            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.pdf.test.showMenu")
+                .padding(.top, 8)
+                .padding(.trailing, 8)
         }
         .navigationBarHidden(true)
         .preferredColorScheme(.dark)

@@ -403,6 +403,8 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(pdfBook)
         let reader = element(identifier: "localPDF.reader.root")
         try require(reader.waitForExistence(timeout: 60), "The PDF reader did not present.")
+        let renderedPDFPage = element(identifier: "reader.raster.page")
+        try require(wait(timeout: 60) { (renderedPDFPage.value as? String) == "loaded" }, "The imported PDF page never rendered as a raster reader page.")
         try showReaderMenu(identifier: "reader.pdf.test.showMenu", moreIdentifier: "reader.localPDF.more")
         try require(app.staticTexts["UI PDF Book"].waitForExistence(timeout: 15), "The PDF reader did not expose its toolbar/title after the page tap.")
         checkpoint("local-pdf-imported-and-reader-presented")

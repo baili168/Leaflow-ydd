@@ -169,6 +169,11 @@ struct LocalReaderView: View {
                 colorVersion += 1
             }
         }
+        .overlay(alignment: .topTrailing) {
+            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.local.test.showMenu")
+                .padding(.top, 8)
+                .padding(.trailing, 8)
+        }
     }
 
     private var volumeButtonPageTurnEligibilityState: VolumeButtonPageTurnEligibilityState {
@@ -284,7 +289,6 @@ struct LocalReaderView: View {
             }
             widgetEditOverlayIfNeeded
             readerMenuLayer(geometry: geometry)
-            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.local.test.showMenu")
         })
     }
 

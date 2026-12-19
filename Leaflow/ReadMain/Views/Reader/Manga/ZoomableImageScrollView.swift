@@ -35,6 +35,9 @@ class ZoomableImageScrollView: UIScrollView, UIScrollViewDelegate {
 
         imageView.contentMode = .scaleAspectFit
         imageView.clipsToBounds = true
+        imageView.isAccessibilityElement = true
+        imageView.accessibilityIdentifier = "reader.raster.page"
+        imageView.accessibilityLabel = "阅读器图片页"
         addSubview(imageView)
         addGestureRecognizer(doubleTapGesture)
     }
@@ -42,6 +45,7 @@ class ZoomableImageScrollView: UIScrollView, UIScrollViewDelegate {
     /// 设置图片并更新布局
     func setImage(_ image: UIImage?) {
         imageView.image = image
+        imageView.accessibilityValue = image == nil ? "loading" : "loaded"
         guard let image else { return }
 
         let imageSize = image.size

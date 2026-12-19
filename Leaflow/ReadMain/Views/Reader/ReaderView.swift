@@ -210,6 +210,11 @@ struct ReaderView: View {
         ) { direction in
             handleVolumeButtonPageTurn(direction)
         }
+        .overlay(alignment: .topTrailing) {
+            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.test.showMenu")
+                .padding(.top, 8)
+                .padding(.trailing, 8)
+        }
     }
 
     private var volumeButtonPageTurnEligibilityState: VolumeButtonPageTurnEligibilityState {

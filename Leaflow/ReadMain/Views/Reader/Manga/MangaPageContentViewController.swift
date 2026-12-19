@@ -115,6 +115,7 @@ class MangaPageContentViewController: UIViewController {
     func configure(page: MangaPage, totalPages: Int) {
         self.page = page
         pageLabel.text = "\(page.pageIndex + 1) / \(totalPages)"
+        zoomView.imageView.accessibilityLabel = "第\(page.pageIndex + 1)页，共\(totalPages)页"
 
         // 如果已有缓存图片直接显示
         if let cached = MangaImageCacheService.shared.getCachedImage(
