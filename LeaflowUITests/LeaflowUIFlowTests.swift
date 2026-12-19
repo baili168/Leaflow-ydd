@@ -110,8 +110,10 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(wait(timeout: 30) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained visible after the fixture chapter turn.")
             checkpoint("reader-rendered-chapter-two")
             try showReaderMenu(identifier: "reader.test.showMenu")
+            try openReaderMoreActions(identifier: "reader.test.showMenu")
             try tap(identifier: "reader.action.add-bookmark", timeout: 30)
             try showReaderMenu(identifier: "reader.test.showMenu")
+            try openReaderMoreActions(identifier: "reader.test.showMenu")
             try tap(identifier: "reader.action.bookmarks", timeout: 30)
             try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The reader bookmark list did not open.")
             let savedBookmark = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Chapter two")).firstMatch
@@ -119,6 +121,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(savedBookmark)
             try assertVisibleWebText(chapterTwo)
             try showReaderMenu(identifier: "reader.test.showMenu")
+            try openReaderMoreActions(identifier: "reader.test.showMenu")
             try tap(identifier: "reader.action.bookmarks", timeout: 30)
             try require(savedBookmark.waitForExistence(timeout: 15), "Navigating to a saved bookmark removed it from the list.")
             try tap(identifier: "reader.bookmarks.close")
@@ -329,8 +332,10 @@ final class LeaflowUIFlowTests: XCTestCase {
         try assertVisibleWebText("LOCAL_BOOK_CHAPTER_ONE")
         checkpoint("local-txt-import-rendered-reader")
         try showReaderMenu(identifier: "reader.local.test.showMenu", moreIdentifier: "reader.local.more")
+        try openReaderMoreActions(identifier: "reader.local.test.showMenu", moreIdentifier: "reader.local.more")
         try tap(identifier: "reader.action.add-bookmark", timeout: 30)
         try showReaderMenu(identifier: "reader.local.test.showMenu", moreIdentifier: "reader.local.more")
+        try openReaderMoreActions(identifier: "reader.local.test.showMenu", moreIdentifier: "reader.local.more")
         try tap(identifier: "reader.action.bookmarks", timeout: 30)
         try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The local reader bookmark list did not open.")
         try require(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "测试章节一")).firstMatch.waitForExistence(timeout: 15), "The local chapter bookmark was not saved.")
@@ -478,6 +483,17 @@ final class LeaflowUIFlowTests: XCTestCase {
         if more.exists { return }
         try tap(element(identifier: identifier), timeout: 30)
         try require(wait(timeout: 20) { more.exists }, "The reader test menu trigger did not expose the toolbar.", file: file, line: line)
+    }
+
+    private func openReaderMoreActions(
+        identifier: String = "reader.test.showMenu",
+        moreIdentifier: String = "reader.more",
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        try showReaderMenu(identifier: identifier, moreIdentifier: moreIdentifier, file: file, line: line)
+        try tap(identifier: moreIdentifier)
+        try require(wait(timeout: 20) { self.element(identifier: "reader.action.add-bookmark").exists }, "The reader's More action panel did not open.", file: file, line: line)
     }
 
     private func turnForwardUntilVisible(_ marker: String, maximumTurns: Int) throws {
