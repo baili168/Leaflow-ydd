@@ -55,7 +55,7 @@ struct ReaderContentSurface<MenuOverlay: View, WidgetOverlay: View>: View {
 
                 widgetEditOverlay()
 
-                if showMenu {
+                if showMenu && ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] != "1" {
                     menuOverlay(geometry)
                 }
 
