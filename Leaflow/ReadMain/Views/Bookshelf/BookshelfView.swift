@@ -109,6 +109,7 @@ struct BookshelfView: View {
     @State private var newGroupName = ""
     @State private var showGroupPicker = false
     @State private var showUITestImportActions = false
+    @State private var uiTestImportFile: CopiedImportFile?
     @State private var importFile: CopiedImportFile?
     /// 多文件逐本编辑队列
     @State private var pendingImportFiles: [CopiedImportFile] = []
@@ -195,9 +196,15 @@ struct BookshelfView: View {
                 deleteSelectedBooks: deleteSelectedBooks,
                 selectAll: selectAll
             )
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: .bottomTrailing) {
                 if isUITestDiagnosticsEnabled {
                     VStack(alignment: .trailing, spacing: 4) {
+                        Button("测试切换网格") { isGridMode.toggle() }
+                            .accessibilityIdentifier("bookshelf.toggleGrid")
+                            .accessibilityValue(isGridMode ? "grid" : "list")
+                        Button("测试选中新分组") { selectedGroup = "UI regression group" }
+                            .accessibilityIdentifier("bookshelf.test.selectGroup")
+                            .accessibilityValue(selectedGroup)
                         if showUITestImportActions {
                             Button("测试 TXT") {
                                 importUITestLocalBook(fileName: "《Local UI Book》作者：Fixture.txt")
@@ -219,9 +226,19 @@ struct BookshelfView: View {
                             .accessibilityIdentifier("bookshelf.groupPicker")
                     }
                     .font(.caption2)
+                    .buttonStyle(.borderedProminent)
                     .padding(6)
-                    .background(Color.clear)
+                    .padding(.bottom, 72)
+                    .padding(.trailing, 8)
+                    .background(Color(uiColor: .secondarySystemBackground).opacity(0.95), in: RoundedRectangle(cornerRadius: 10))
                 }
+            }
+            .sheet(item: $uiTestImportFile) { file in
+                let _ = NSLog("LeaflowUIFlow presenting diagnostic local editor path=%@", file.url.path)
+                LocalBookImportView(mode: .importFile(file)) {
+                    vm.invalidateCache()
+                }
+                .environmentObject(localBookService)
             }
         }
     }
@@ -288,7 +305,7 @@ struct BookshelfView: View {
             } label: {
                 Label(isGridMode ? "切换列表" : "切换网格", systemImage: isGridMode ? "list.bullet" : "square.grid.2x2")
             }
-            .accessibilityIdentifier("bookshelf.toggleGrid")
+            .accessibilityIdentifier(isUITestDiagnosticsEnabled ? "bookshelf.toggleGrid.menuAction" : "bookshelf.toggleGrid")
 
             Button {
                 showingImport = true
@@ -351,7 +368,7 @@ struct BookshelfView: View {
                 Image(systemName: isGridMode ? "list.bullet" : "square.grid.2x2")
             }
             .accessibilityLabel(isGridMode ? "切换列表" : "切换网格")
-            .accessibilityIdentifier("bookshelf.toggleGrid")
+            .accessibilityIdentifier(isUITestDiagnosticsEnabled ? "bookshelf.toggleGrid.toolbar" : "bookshelf.toggleGrid")
 
             if isUITestDiagnosticsEnabled {
                 Menu {
@@ -400,7 +417,7 @@ struct BookshelfView: View {
             }
         }
         .accessibilityLabel("当前分组：\(selectedGroup)")
-        .accessibilityIdentifier("bookshelf.groupPicker")
+        .accessibilityIdentifier(isUITestDiagnosticsEnabled ? "bookshelf.groupPicker.menu" : "bookshelf.groupPicker")
     }
 
     @ViewBuilder
@@ -478,7 +495,8 @@ struct BookshelfView: View {
             AppErrorPresenter.shared.error("本地 TXT UI fixture 不存在")
             return
         }
-        importFile = CopiedImportFile(pickerCopy: fixture)
+        NSLog("LeaflowUIFlow test local import fixture=%@ exists=%d", fileName, FileManager.default.fileExists(atPath: fixture.path) ? 1 : 0)
+        uiTestImportFile = CopiedImportFile(pickerCopy: fixture)
     }
 
     // MARK: - 书架内容

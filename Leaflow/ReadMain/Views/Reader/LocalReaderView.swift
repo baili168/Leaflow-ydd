@@ -51,21 +51,30 @@ struct LocalReaderView: View {
         guard ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" else { return [] }
         return [
             ReaderUITestAction(id: "reader.test.addBookmark", title: "测试添加书签") {
-                let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
-                NSLog("LeaflowUIFlow test bookmark local key=%@ chapter=%@", vm.book.id, chapterName)
-                _ = BookmarkService.shared.addBookmark(
-                    bookKey: vm.book.id,
-                    bookUrl: vm.book.filePath.absoluteString,
-                    name: chapterName,
-                    chapterIndex: vm.currentChapterIndex,
-                    position: 0
-                )
+                NSLog("LeaflowUIFlow test bookmark local action dispatched")
+                addCurrentBookmark()
             },
             ReaderUITestAction(id: "reader.test.bookmarkList", title: "测试打开书签") {
                 NSLog("LeaflowUIFlow test bookmark list local key=%@ count=%d", vm.book.id, BookmarkService.shared.getBookmarks(bookKey: vm.book.id).count)
                 showBookmarkList = true
             }
         ]
+    }
+
+    private func addCurrentBookmark() {
+        let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
+        let created = BookmarkService.shared.addBookmark(
+            bookKey: vm.book.id,
+            bookUrl: vm.book.filePath.absoluteString,
+            name: chapterName,
+            chapterIndex: vm.currentChapterIndex,
+            position: 0
+        )
+        if created {
+            AppErrorPresenter.shared.success("已添加书签")
+        } else {
+            AppErrorPresenter.shared.error("添加书签失败")
+        }
     }
     
     init(book: LocalBook) {
@@ -205,8 +214,7 @@ struct LocalReaderView: View {
                                 identifier: "reader.local.test.showMenu",
                                 actions: localReaderUITestActions
                             )
-                            .padding(.top, geometry.safeAreaInsets.top + 8)
-                            .padding(.trailing, 8)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                         } else {
                             ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.local.test.showMenu")
                                 .padding(.top, 8)
@@ -698,19 +706,7 @@ struct LocalReaderView: View {
                 title: "添加书签",
                 systemImage: "bookmark.badge.plus"
             ) {
-                let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
-                let created = BookmarkService.shared.addBookmark(
-                    bookKey: vm.book.id,
-                    bookUrl: vm.book.filePath.absoluteString,
-                    name: chapterName,
-                    chapterIndex: vm.currentChapterIndex,
-                    position: 0
-                )
-                if created {
-                    AppErrorPresenter.shared.success("已添加书签")
-                } else {
-                    AppErrorPresenter.shared.error("添加书签失败")
-                }
+                addCurrentBookmark()
             }
         ]
 

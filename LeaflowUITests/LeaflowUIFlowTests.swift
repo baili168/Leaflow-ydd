@@ -43,7 +43,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             throw FlowError.missingPrecondition("invalid fixture URL")
         }
         fixtureBase = url
-        launchApp()
+        try launchApp()
     }
 
     override func tearDownWithError() throws {
@@ -221,7 +221,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             let tabs = element(identifier: "reader.settings.categories")
             try require(tabs.waitForExistence(timeout: 30), "Reader settings category picker is missing.")
             try tap(identifier: "reader.settings.displayTab")
-            try require(app.switches["上滑退出阅读"].waitForExistence(timeout: 30), "Reader display settings did not load.")
+            try require(element(identifier: "reader.settings.dismissSwipe").waitForExistence(timeout: 30), "Reader display settings did not load.")
             try tap(identifier: "reader.settings.speechTab")
             try require(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "朗读")).firstMatch.waitForExistence(timeout: 30), "Reader speech settings did not load.")
             try tap(app.buttons["完成"])
@@ -300,10 +300,10 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(alert.buttons["创建"])
 
         try require(book.waitForExistence(timeout: 30), "Assigning the group removed the saved book from the bookshelf.")
-        let groupMenu = element(identifier: "bookshelf.groupPicker")
-        try tap(groupMenu)
-        try tap(element(identifier: "bookshelf.group.UI regression group"))
-        try require(wait(timeout: 15) { groupMenu.label.contains("UI regression group") }, "The newly created group was not selected in the bookshelf filter.")
+        let groupMenu = element(identifier: "bookshelf.groupPicker.menu")
+        try tap(identifier: "bookshelf.test.selectGroup")
+        let selectedGroup = element(identifier: "bookshelf.test.selectGroup")
+        try require(wait(timeout: 15) { (selectedGroup.value as? String) == "UI regression group" }, "The newly created group was not selected in the bookshelf filter.")
         try require(book.waitForExistence(timeout: 30), "The book is not visible in its assigned group.")
         try tap(groupMenu)
         try tap(app.buttons["全部"])
@@ -341,7 +341,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     func test08HttpTtsPlayerUsesLoopbackSynthesis() throws {
         app.terminate()
         app.launchArguments.append(contentsOf: ["-ttsPlayerMode", "player"])
-        launchApp()
+        try launchApp()
         try require(app.wait(for: .runningForeground, timeout: 60), "The app did not relaunch for the TTS playback smoke test.")
         try tap(app.tabBars.buttons["书架"])
         try tap(identifier: "bookshelf.book." + bookTitle, timeout: 60)
@@ -411,8 +411,15 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(pdfBook.waitForExistence(timeout: 30), "Closing the PDF reader did not return to the bookshelf.")
     }
 
-    private func launchApp() {
-        app.launch()
+    private func launchApp() throws {
+        for attempt in 1...3 {
+            app.launch()
+            if app.wait(for: .runningForeground, timeout: 60) { return }
+            if app.state != .notRunning { app.terminate() }
+            Thread.sleep(forTimeInterval: 2)
+            NSLog("LeaflowUIFlow app launch retry=%d", attempt)
+        }
+        throw FlowError.missingPrecondition("The simulator did not bring the app to the foreground after three launch attempts.")
     }
 
     private func relaunchApp() throws {
@@ -424,7 +431,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         }, "The app did not enter the background before relaunch.")
         app.terminate()
         try require(app.wait(for: .notRunning, timeout: 15), "The app did not terminate.")
-        launchApp()
+        try launchApp()
         try require(app.wait(for: .runningForeground, timeout: 60), "The app did not relaunch in the foreground.")
     }
 
@@ -496,8 +503,12 @@ final class LeaflowUIFlowTests: XCTestCase {
         // visible renderer. Search only visible WebViews and all matching text
         // nodes so a hidden preload cannot shadow the actual chapter marker.
         let matchingText = NSPredicate(format: "label CONTAINS %@", marker)
-        let text = app.staticTexts.matching(matchingText).firstMatch
-        return text.exists && !text.frame.isEmpty
+        let text = app.webViews
+            .matching(NSPredicate(format: "hittable == true"))
+            .descendants(matching: .staticText)
+            .matching(matchingText)
+            .firstMatch
+        return text.exists && text.isHittable && !text.frame.isEmpty
     }
 
     private func assertVisibleWebText(_ marker: String) throws {

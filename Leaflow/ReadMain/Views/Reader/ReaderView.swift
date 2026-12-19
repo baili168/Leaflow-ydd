@@ -225,8 +225,7 @@ struct ReaderView: View {
                                 identifier: "reader.test.showMenu",
                                 actions: readerUITestActions
                             )
-                            .padding(.top, geometry.safeAreaInsets.top + 8)
-                            .padding(.trailing, 8)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                         } else {
                             ReaderUITestMenuTrigger(
                                 isPresented: $showMenu,
@@ -262,21 +261,30 @@ struct ReaderView: View {
         guard ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" else { return [] }
         return [
             ReaderUITestAction(id: "reader.test.addBookmark", title: "测试添加书签") {
-                let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
-                NSLog("LeaflowUIFlow test bookmark network key=%@ chapter=%@", vm.book.contentFingerprint, chapterName)
-                _ = BookmarkService.shared.addBookmark(
-                    bookKey: vm.book.contentFingerprint,
-                    bookUrl: vm.book.bookUrl,
-                    name: chapterName,
-                    chapterIndex: vm.currentChapterIndex,
-                    position: 0
-                )
+                NSLog("LeaflowUIFlow test bookmark network action dispatched")
+                addCurrentBookmark()
             },
             ReaderUITestAction(id: "reader.test.bookmarkList", title: "测试打开书签") {
                 NSLog("LeaflowUIFlow test bookmark list network key=%@ count=%d", vm.book.contentFingerprint, BookmarkService.shared.getBookmarks(bookKey: vm.book.contentFingerprint).count)
                 showBookmarkList = true
             }
         ]
+    }
+
+    private func addCurrentBookmark() {
+        let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
+        let created = BookmarkService.shared.addBookmark(
+            bookKey: vm.book.contentFingerprint,
+            bookUrl: vm.book.bookUrl,
+            name: chapterName,
+            chapterIndex: vm.currentChapterIndex,
+            position: 0
+        )
+        if created {
+            AppErrorPresenter.shared.success("已添加书签")
+        } else {
+            AppErrorPresenter.shared.error("添加书签失败")
+        }
     }
 
     private var isAnyReaderPresentationVisible: Bool {
@@ -749,19 +757,7 @@ struct ReaderView: View {
                 title: "添加书签",
                 systemImage: "bookmark.badge.plus"
             ) {
-                let chapterName = vm.chapters[safe: vm.currentChapterIndex]?.displayTitle ?? "第\(vm.currentChapterIndex + 1)章"
-                let created = BookmarkService.shared.addBookmark(
-                    bookKey: vm.book.contentFingerprint,
-                    bookUrl: vm.book.bookUrl,
-                    name: chapterName,
-                    chapterIndex: vm.currentChapterIndex,
-                    position: 0
-                )
-                if created {
-                    AppErrorPresenter.shared.success("已添加书签")
-                } else {
-                    AppErrorPresenter.shared.error("添加书签失败")
-                }
+                addCurrentBookmark()
             },
             ReaderMoreActionItem(
                 id: "replace-rule",

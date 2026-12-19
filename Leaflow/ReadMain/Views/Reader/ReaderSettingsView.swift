@@ -116,17 +116,21 @@ private struct ReaderSettingsContentView: View {
                 .accessibilityIdentifier("reader.settings.categories")
             }
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .bottomTrailing) {
             if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
                 HStack(spacing: 4) {
                     Button("显示") { selectedTab = 1 }
                         .accessibilityIdentifier("reader.settings.displayTab")
+                        .buttonStyle(.borderedProminent)
                     Button("朗读") { selectedTab = 2 }
                         .accessibilityIdentifier("reader.settings.speechTab")
+                        .buttonStyle(.borderedProminent)
                 }
                 .font(.caption2)
                 .padding(4)
-                .background(Color.clear)
+                .padding(.bottom, 60)
+                .padding(.trailing, 8)
+                .background(Color(uiColor: .secondarySystemBackground).opacity(0.95), in: Capsule())
             }
         }
         .lfNavigationDestination(item: $pushedRoute) { route in
@@ -560,6 +564,7 @@ private struct ReaderThemeNavigationSections: View {
 
         settingsCardRow(topGap: SettingsCardMetrics.groupTopGap) {
             Toggle("上滑退出阅读", isOn: $settings.swipeUpToDismissEnabled)
+                .accessibilityIdentifier("reader.settings.dismissSwipe")
         }
 
         settingsCardRow {
