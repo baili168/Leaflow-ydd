@@ -224,7 +224,6 @@ command = [
     '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
     '-default-test-execution-time-allowance', '1500',
     '-maximum-test-execution-time-allowance', '1800',
-    '-only-testing:LeaflowUITests/LeaflowUIFlowTests/test01URLImportSearchReadAndRelaunch',
 ]
 try:
     result = subprocess.run(command, timeout=2400)
