@@ -46,10 +46,25 @@ struct LocalPDFReaderView: View {
             }
             .accessibilityIdentifier("localPDF.reader.root")
         }
-        .overlay(alignment: .topTrailing) {
-            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.pdf.test.showMenu")
-                .padding(.top, 8)
-                .padding(.trailing, 8)
+        .overlay {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                GeometryReader { geometry in
+                    ZStack(alignment: .topTrailing) {
+                        if showMenu {
+                            ReaderMenuOverlay(showMenu: $showMenu, onDismissRequest: resetMenuOverlayTransientState) {
+                                topBar(safeAreaTop: geometry.safeAreaInsets.top)
+                            } bottomBar: {
+                                bottomBar(safeAreaBottom: geometry.safeAreaInsets.bottom)
+                            }
+                        } else {
+                            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.pdf.test.showMenu")
+                                .padding(.top, 8)
+                                .padding(.trailing, 8)
+                        }
+                    }
+                }
+                .ignoresSafeArea()
+            }
         }
         .navigationBarHidden(true)
         .preferredColorScheme(.dark)

@@ -210,10 +210,30 @@ struct ReaderView: View {
         ) { direction in
             handleVolumeButtonPageTurn(direction)
         }
-        .overlay(alignment: .topTrailing) {
-            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.test.showMenu")
-                .padding(.top, 8)
-                .padding(.trailing, 8)
+        .overlay {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                GeometryReader { geometry in
+                    ZStack(alignment: .topTrailing) {
+                        if showMenu {
+                            ReaderMenuOverlay(showMenu: $showMenu, onDismissRequest: resetMenuOverlayTransientState) {
+                                topMenuBar(safeAreaTop: geometry.safeAreaInsets.top)
+                            } bottomBar: {
+                                bottomMenuArea(safeAreaBottom: geometry.safeAreaInsets.bottom)
+                            }
+                        } else {
+                            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.test.showMenu")
+                                .padding(.top, 8)
+                                .padding(.trailing, 8)
+                        }
+                    }
+                }
+                .ignoresSafeArea()
+            }
+        }
+        .lfOnChange(of: showMenu) { _, isShowing in
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow ReaderView test/real menu state=%d", isShowing ? 1 : 0)
+            }
         }
     }
 

@@ -169,10 +169,25 @@ struct LocalReaderView: View {
                 colorVersion += 1
             }
         }
-        .overlay(alignment: .topTrailing) {
-            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.local.test.showMenu")
-                .padding(.top, 8)
-                .padding(.trailing, 8)
+        .overlay {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                GeometryReader { geometry in
+                    ZStack(alignment: .topTrailing) {
+                        if showMenu {
+                            ReaderMenuOverlay(showMenu: $showMenu, onDismissRequest: resetMenuOverlayTransientState) {
+                                topMenuBar(safeAreaTop: geometry.safeAreaInsets.top)
+                            } bottomBar: {
+                                bottomMenuArea(safeAreaBottom: geometry.safeAreaInsets.bottom)
+                            }
+                        } else {
+                            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.local.test.showMenu")
+                                .padding(.top, 8)
+                                .padding(.trailing, 8)
+                        }
+                    }
+                }
+                .ignoresSafeArea()
+            }
         }
     }
 

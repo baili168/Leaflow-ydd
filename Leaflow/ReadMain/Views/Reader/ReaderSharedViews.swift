@@ -1994,12 +1994,20 @@ struct ReaderUITestMenuTrigger: View {
     var body: some View {
         if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" && !isPresented {
             Button {
-                withAnimation(.easeInOut(duration: 0.2)) { isPresented = true }
+                // Defer until the triggering tap has fully left the responder
+                // chain. Otherwise the newly inserted transparent menu
+                // backdrop receives the same UITouch and immediately closes it.
+                NSLog("LeaflowUIFlow ReaderUITestMenuTrigger dispatched identifier=%@", identifier)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    withAnimation(.easeInOut(duration: 0.2)) { isPresented = true }
+                }
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 18))
-                    .foregroundColor(.clear)
-                    .frame(width: 52, height: 52)
+                Text("测试菜单")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 36)
+                    .background(Color.blue, in: Capsule())
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
