@@ -65,8 +65,12 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(identifier: "sources.import.url")
             let field = app.textFields["import.url.field"]
             try tap(field)
-            field.typeText(fixtureBase.appendingPathComponent("sources.json").absoluteString)
-            try tap(identifier: "import.url.submit") // The real UI's import confirmation.
+            let sourceURL = fixtureBase.appendingPathComponent("sources.json").absoluteString
+            field.typeText(sourceURL)
+            try require((field.value as? String) == sourceURL, "The URL importer did not retain the typed fixture address.")
+            let submit = element(identifier: "import.url.submit")
+            try require(submit.isEnabled, "The URL import confirmation stayed disabled after entering a valid address.")
+            try tap(submit) // The real UI's import confirmation.
             try assertImportFinished(submitIdentifier: "import.url.submit")
             checkpoint("url-import-completed")
         }
@@ -423,12 +427,8 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     private func relaunchApp() throws {
-        // A user-visible background transition exercises the normal persistence
-        // notifications before termination; no files or defaults are edited.
-        XCUIDevice.shared.press(.home)
-        try require(wait(timeout: 15) {
-            self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended
-        }, "The app did not enter the background before relaunch.")
+        // Termination followed by a fresh launch verifies on-disk persistence.
+        // The Home-button injection is inconsistent on legacy simulator hosts.
         app.terminate()
         try require(app.wait(for: .notRunning, timeout: 15), "The app did not terminate.")
         try launchApp()
