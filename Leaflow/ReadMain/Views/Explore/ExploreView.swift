@@ -568,6 +568,7 @@ struct ExploreView: View {
                         .onTapGesture {
                             openBrowserSite(site)
                         }
+                        .accessibilityIdentifier("explore.site.\(site.name)")
                         .accessibilityAddTraits(.isButton)
                         .contextMenu {
                             Button(role: .destructive) {

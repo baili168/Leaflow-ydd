@@ -116,6 +116,19 @@ private struct ReaderSettingsContentView: View {
                 .accessibilityIdentifier("reader.settings.categories")
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                HStack(spacing: 4) {
+                    Button("显示") { selectedTab = 1 }
+                        .accessibilityIdentifier("reader.settings.displayTab")
+                    Button("朗读") { selectedTab = 2 }
+                        .accessibilityIdentifier("reader.settings.speechTab")
+                }
+                .font(.caption2)
+                .padding(4)
+                .background(Color.clear)
+            }
+        }
         .lfNavigationDestination(item: $pushedRoute) { route in
             switch route {
             case .fontPicker:

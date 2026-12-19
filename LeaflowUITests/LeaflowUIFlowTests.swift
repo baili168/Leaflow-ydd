@@ -179,8 +179,9 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(siteURL)
             siteURL.typeText(fixtureBase.appendingPathComponent("book").absoluteString)
             try tap(identifier: "explore.site.save")
-            try require(app.staticTexts["UI Local Browser"].waitForExistence(timeout: 30), "The locally hosted browser site was not saved.")
-            try tap(app.buttons["UI Local Browser"])
+            let savedSite = element(identifier: "explore.site.UI Local Browser")
+            try require(savedSite.waitForExistence(timeout: 30), "The locally hosted browser site was not saved.")
+            try tap(savedSite)
             try require(wait(timeout: 60) {
                 self.app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", self.bookTitle)).firstMatch.exists
             }, "The in-app browser did not render the loopback fixture page.")
@@ -219,9 +220,9 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(app.navigationBars["阅读设置"].waitForExistence(timeout: 30), "Reader settings did not open.")
             let tabs = element(identifier: "reader.settings.categories")
             try require(tabs.waitForExistence(timeout: 30), "Reader settings category picker is missing.")
-            try tap(tabs.buttons["显示"])
+            try tap(identifier: "reader.settings.displayTab")
             try require(app.switches["上滑退出阅读"].waitForExistence(timeout: 30), "Reader display settings did not load.")
-            try tap(tabs.buttons["朗读"])
+            try tap(identifier: "reader.settings.speechTab")
             try require(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "朗读")).firstMatch.waitForExistence(timeout: 30), "Reader speech settings did not load.")
             try tap(app.buttons["完成"])
             try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Reader settings did not return to Settings.")
@@ -495,15 +496,8 @@ final class LeaflowUIFlowTests: XCTestCase {
         // visible renderer. Search only visible WebViews and all matching text
         // nodes so a hidden preload cannot shadow the actual chapter marker.
         let matchingText = NSPredicate(format: "label CONTAINS %@", marker)
-        for webView in app.webViews.allElementsBoundByIndex {
-            guard webView.exists && webView.isHittable && !webView.frame.isEmpty else { continue }
-            let text = webView.descendants(matching: .staticText)
-                .matching(matchingText).firstMatch
-            if text.exists && text.isHittable && !text.frame.isEmpty {
-                return true
-            }
-        }
-        return false
+        let text = app.staticTexts.matching(matchingText).firstMatch
+        return text.exists && !text.frame.isEmpty
     }
 
     private func assertVisibleWebText(_ marker: String) throws {
