@@ -234,8 +234,15 @@ class BookService: ObservableObject {
     }
 
     func addBook(_ book: Book, useReplaceRule: Bool = true, preferredCoverUrl: String? = nil) -> Bool {
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow addBook request bookname=%@ url=%@ origin=%@ originKey=%@ currentCount=%d",
+                  book.bookname, book.bookUrl, book.bookSourceUrl ?? "", book.originKey, bookshelf.count)
+        }
         guard !book.bookUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !book.bookname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow addBook rejected for empty URL or title")
+            }
             return false
         }
         var bookToAdd = book
@@ -247,7 +254,12 @@ class BookService: ObservableObject {
            (book.coverUrl?.isEmpty ?? true), (book.customCoverUrl?.isEmpty ?? true) {
             bookToAdd.customCoverUrl = preferred
         }
-        if bookshelf.contains(where: { $0.originKey == bookToAdd.originKey }) { return false }
+        if bookshelf.contains(where: { $0.originKey == bookToAdd.originKey }) {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow addBook found duplicate title=%@ originKey=%@", bookToAdd.bookname, bookToAdd.originKey)
+            }
+            return false
+        }
         bookToAdd.lastReadTime = bookToAdd.lastReadTime ?? Date()
         bookshelf.insert(bookToAdd, at: 0)
         readTimesVersion &+= 1
@@ -261,6 +273,10 @@ class BookService: ObservableObject {
         }
         LegadoHostEntityStore.updateBooks(bookshelf)
         fireShelfCallback(event: "addBookShelf", book: bookToAdd)
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            NSLog("LeaflowUIFlow addBook accepted title=%@ normalizedId=%@ originKey=%@ newCount=%d",
+                  bookToAdd.bookname, bookToAdd.id, bookToAdd.originKey, bookshelf.count)
+        }
         return true
     }
 
