@@ -85,7 +85,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             let search = app.searchFields["书名或作者"]
             try tap(search)
             search.typeText(bookTitle + "\n")
-            try tap(identifier: "search.result." + bookTitle, timeout: 120)
+            try tapSearchResult(bookTitle)
             let readButton = app.buttons["book.detail.read"]
             let shelfButton = app.buttons["book.detail.addShelf"]
             try require(readButton.waitForExistence(timeout: 90), "Book detail never appeared.")
@@ -470,7 +470,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         let search = app.searchFields["书名或作者"]
         try tap(search, timeout: 30)
         search.typeText(bookTitle + "\n")
-        try tap(identifier: "search.result." + bookTitle, timeout: 120)
+        try tapSearchResult(bookTitle)
         let shelfButton = app.buttons["book.detail.addShelf"]
         try require(shelfButton.waitForExistence(timeout: 90), "Book detail never appeared while establishing the network-book precondition.")
         if shelfButton.isEnabled { try tap(shelfButton) }
@@ -493,6 +493,19 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(submit)
             try require(wait(timeout: 180) { !submit.exists }, "The URL importer did not dismiss while establishing the network-book precondition.")
             try require(source.waitForExistence(timeout: 30), "The fixture source did not appear while establishing the network-book precondition.")
+        }
+    }
+
+    private func tapSearchResult(_ title: String) throws {
+        let result = element(identifier: "search.result." + title)
+        let visibleTitle = app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        try require(wait(timeout: 120) {
+            (result.exists && !result.frame.isEmpty) || (visibleTitle.exists && !visibleTitle.frame.isEmpty)
+        }, "Search result \(title) did not render in the result list.")
+        if result.exists && !result.frame.isEmpty {
+            try tap(result, timeout: 15)
+        } else {
+            try tap(visibleTitle, timeout: 15)
         }
     }
 

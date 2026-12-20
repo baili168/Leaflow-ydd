@@ -263,9 +263,10 @@ class SearchViewModel: ObservableObject {
                     self.searchCoalescer?.flushNowOnMainActor()
                     self.finishSearchPage(summary: summary, keyword: keyword)
                     if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
-                        NSLog("LeaflowUIFlow search finish keyword=%@ total=%d searched=%d failed=%d empty=%d results=%d first=%@ error=%@",
+                        NSLog("LeaflowUIFlow search finish keyword=%@ total=%d searched=%d failed=%d empty=%d exact=%d aggregate=%d results=%d filtered=%d first=%@ error=%@",
                               keyword, summary.totalCount ?? -1, summary.searchedCount ?? -1,
-                              summary.failedCount ?? -1, summary.isEmpty ? 1 : 0, self.searchResults.count,
+                              summary.failedCount ?? -1, summary.isEmpty ? 1 : 0, self.exactSearch ? 1 : 0,
+                              self.aggregateResults ? 1 : 0, self.searchResults.count, self.filteredResults.count,
                               self.searchResults.first?.bookname ?? "",
                               summary.error ?? "")
                     }
