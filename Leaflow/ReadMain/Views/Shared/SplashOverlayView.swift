@@ -60,6 +60,10 @@ struct SplashOverlayView: View {
     /// 顺序游标直接读写 UserDefaults，避免依赖 @AppStorage 的视图更新时机。
     @MainActor
     private static func resolveSplash() -> (image: UIImage, duration: Double)? {
+        // UI automation validates the app's interactive first frame and must
+        // not let a user-configured launch image mask the controls or consume
+        // the first tap. This is confined to the diagnostic UI-test launch.
+        guard ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] != "1" else { return nil }
         guard !hasShownThisLaunch else { return nil }
 
         let themeManager = AppThemeManager.shared

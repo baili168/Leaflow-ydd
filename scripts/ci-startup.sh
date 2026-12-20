@@ -147,6 +147,38 @@ if [[ ${LEAFLOW_UI_FLOW:-0} == 1 ]]; then
     --predicate 'process == "Leaflow" OR process CONTAINS[c] "LeaflowUITests" OR process == "xctestd" OR process == "testmanagerd"' \
     > "$dir/ui-device.log" 2>&1 &
   ui_log_pid=$!
+  # The first XCTest launch after installing iOS 15 can race SpringBoard's
+  # LaunchServices registration and the app's first JVM boot. Warm that exact
+  # installed app once, wait for its own responsiveness/JVM probes, then
+  # terminate it before XCTest. This creates no imported records and removes
+  # cold launch latency from the first real UI query.
+  prewarm_output=$(SIMCTL_CHILD_LEAFLOW_UI_DIAGNOSTICS=1 \
+    xcrun simctl launch --terminate-running-process "$udid" "$bundle")
+  printf 'UI prewarm launch: %s\n' "$prewarm_output"
+  prewarm_pid=$(printf '%s\n' "$prewarm_output" | awk -F': ' '/com\.leaflow\.app:/ {print $NF; exit}')
+  if [[ ! "$prewarm_pid" =~ ^[0-9]+$ ]]; then
+    echo 'UI prewarm did not return an app process id.'
+    exit 1
+  fi
+  prewarm_ready() {
+    for marker in shelf responsive jvm-ready; do
+      [[ -f "$container/tmp/leaflow-$marker" ]] || return 1
+      [[ $(cat "$container/tmp/leaflow-$marker") == "$prewarm_pid" ]] || return 1
+    done
+    return 0
+  }
+  for i in {1..240}; do
+    prewarm_ready && break
+    sleep 1
+  done
+  if ! prewarm_ready; then
+    echo 'UI prewarm failed to reach shelf/responsive/JVM-ready probes.'
+    xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process == "Leaflow"' \
+      > "$dir/ui-prewarm-device.log" || true
+    exit 1
+  fi
+  echo "UI prewarm complete for app pid $prewarm_pid."
+  xcrun simctl terminate "$udid" "$bundle"
   set +e
   python3 - "$udid" "$dir" <<'PY'
 import subprocess, sys
