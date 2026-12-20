@@ -548,16 +548,18 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     private func hasVisibleWebText(_ marker: String) -> Bool {
-        // Legacy iOS frequently times out while traversing WKWebView AX trees.
-        // The production reader exposes this value only in diagnostics mode,
-        // sourced from the chapter actually loaded by its view model.
-        let sentinel = app.otherElements.matching(identifier: "reader.test.chapterMarker").firstMatch
-        if sentinel.exists, let value = sentinel.value as? String, value.contains(marker) { return true }
-        return false
+        // Loaded view-model text is diagnostic evidence only, not proof that
+        // WebKit rendered the current page. Keep acceptance on visible content.
+        let text = app.webViews
+            .matching(NSPredicate(format: "hittable == true"))
+            .descendants(matching: .staticText)
+            .matching(NSPredicate(format: "label CONTAINS %@", marker))
+            .firstMatch
+        return text.exists && text.isHittable && !text.frame.isEmpty
     }
 
     private func assertVisibleWebText(_ marker: String) throws {
-        try require(wait(timeout: 120) { self.hasVisibleWebText(marker) }, "The loaded reader chapter did not expose marker \(marker).")
+        try require(wait(timeout: 120) { self.hasVisibleWebText(marker) }, "No visible actual WKWebView text contained \(marker).")
     }
 
     private func element(identifier: String) -> XCUIElement {
