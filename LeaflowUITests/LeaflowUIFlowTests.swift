@@ -225,9 +225,12 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(app.navigationBars["阅读设置"].waitForExistence(timeout: 30), "Reader settings did not open.")
             // The production segmented Picker is not consistently exposed as a
             // stable AX control on iOS 15; diagnostics provide independent buttons.
-            try tap(identifier: "reader.settings.displayTab")
-            try require(element(identifier: "reader.settings.dismissSwipe").waitForExistence(timeout: 30), "Reader display settings did not load.")
+            let displayTab = element(identifier: "reader.settings.displayTab")
+            try tap(displayTab)
+            try require(wait(timeout: 15) { (displayTab.value as? String) == "selected" }, "Reader display tab did not become selected.")
             try tap(identifier: "reader.settings.speechTab")
+            let speechTab = element(identifier: "reader.settings.speechTab")
+            try require(wait(timeout: 15) { (speechTab.value as? String) == "selected" }, "Reader speech tab did not become selected.")
             try require(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "朗读")).firstMatch.waitForExistence(timeout: 30), "Reader speech settings did not load.")
             try tap(app.buttons["完成"])
             try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Reader settings did not return to Settings.")
@@ -330,7 +333,8 @@ final class LeaflowUIFlowTests: XCTestCase {
 
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real local TXT import editor did not open.")
         try require(app.textFields["localBook.import.title"].value as? String == "Local UI Book", "The imported TXT filename did not provide its book title.")
-        try tap(identifier: "localBook.import.submit", timeout: 60)
+        try tapEnabled(identifier: "localBook.import.submit", timeout: 60)
+        try require(wait(timeout: 60) { !self.app.navigationBars["导入书籍"].exists }, "The TXT import editor did not dismiss after saving; inspect the local-import diagnostic log.")
         try require(element(identifier: "bookshelf.book.Local UI Book").waitForExistence(timeout: 60), "The local TXT import did not return to the bookshelf.")
         try tap(identifier: "bookshelf.book.Local UI Book", timeout: 60)
         try assertVisibleWebText("LOCAL_BOOK_CHAPTER_ONE")
@@ -376,7 +380,8 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(identifier: "bookshelf.testControl.import.epubFixture")
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real EPUB import editor did not open.")
         try require(app.textFields["localBook.import.title"].value as? String == "UI EPUB Book", "The EPUB metadata title was not parsed by the local import UI.")
-        try tap(identifier: "localBook.import.submit", timeout: 60)
+        try tapEnabled(identifier: "localBook.import.submit", timeout: 60)
+        try require(wait(timeout: 60) { !self.app.navigationBars["导入书籍"].exists }, "The EPUB import editor did not dismiss after saving; inspect the local-import diagnostic log.")
         try require(element(identifier: "bookshelf.book.UI EPUB Book").waitForExistence(timeout: 60), "The imported EPUB was not added to the bookshelf.")
         try tap(identifier: "bookshelf.book.UI EPUB Book", timeout: 30)
         try assertVisibleWebText("EPUB_CHAPTER_ONE_SENTINEL")
@@ -405,7 +410,8 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(identifier: "bookshelf.testControl.import.pdfFixture")
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real PDF import editor did not open.")
         try require(app.textFields["localBook.import.title"].value as? String == "UI PDF Book", "The PDF filename did not provide its suggested title.")
-        try tap(identifier: "localBook.import.submit", timeout: 60)
+        try tapEnabled(identifier: "localBook.import.submit", timeout: 60)
+        try require(wait(timeout: 60) { !self.app.navigationBars["导入书籍"].exists }, "The PDF import editor did not dismiss after saving; inspect the local-import diagnostic log.")
         let pdfBook = element(identifier: "bookshelf.book.UI PDF Book")
         try require(pdfBook.waitForExistence(timeout: 60), "The PDF file was not added to the bookshelf.")
         try tap(pdfBook)
@@ -597,6 +603,12 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     private func tap(identifier: String, timeout: TimeInterval = 90) throws {
         try tap(element(identifier: identifier), timeout: timeout)
+    }
+
+    private func tapEnabled(identifier: String, timeout: TimeInterval = 90) throws {
+        let target = element(identifier: identifier)
+        try require(wait(timeout: timeout) { target.exists && target.isEnabled }, "Element did not become enabled: \(target).")
+        try tap(target, timeout: 15)
     }
 
     private func tap(_ element: XCUIElement, timeout: TimeInterval = 90) throws {

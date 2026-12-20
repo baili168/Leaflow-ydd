@@ -121,9 +121,11 @@ private struct ReaderSettingsContentView: View {
                 HStack(spacing: 4) {
                     Button("显示") { selectedTab = 1 }
                         .accessibilityIdentifier("reader.settings.displayTab")
+                        .accessibilityValue(selectedTab == 1 ? "selected" : "unselected")
                         .buttonStyle(.borderedProminent)
                     Button("朗读") { selectedTab = 2 }
                         .accessibilityIdentifier("reader.settings.speechTab")
+                        .accessibilityValue(selectedTab == 2 ? "selected" : "unselected")
                         .buttonStyle(.borderedProminent)
                 }
                 .font(.caption2)

@@ -376,6 +376,11 @@ struct LocalBookImportView: View {
                     chapterPattern: selectedPattern
                 )
                 success = book != nil
+                if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                    NSLog("LeaflowUIFlow local import completed type=%@ file=%@ success=%d title=%@",
+                          file.url.pathExtension.lowercased(), file.url.lastPathComponent,
+                          success ? 1 : 0, trimmedTitle)
+                }
 
             case .edit(let book):
                 let updated = await localBookService.updateLocalBook(
@@ -390,6 +395,9 @@ struct LocalBookImportView: View {
             }
 
             isSaving = false
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow local import sheet result success=%d", success ? 1 : 0)
+            }
             if success {
                 onDone()
                 dismiss()

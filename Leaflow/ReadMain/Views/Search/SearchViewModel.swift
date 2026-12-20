@@ -199,6 +199,10 @@ class SearchViewModel: ObservableObject {
             selectedGroups: selectedGroups,
             singleSource: singleSource
         )
+        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+            let selected = sources.map { "\($0.bookSourceName)=\($0.bookSourceUrl)" }.joined(separator: ";")
+            NSLog("LeaflowUIFlow search start keyword=%@ sourceCount=%d sources=%@", keyword, sources.count, selected)
+        }
         let scopeSpec = buildScopeSpec()
         let sourceLookup = Dictionary(
             sources.map { ($0.bookSourceUrl, $0) },
@@ -258,6 +262,13 @@ class SearchViewModel: ObservableObject {
                     guard let self, self.searchId == mySearchId else { return }
                     self.searchCoalescer?.flushNowOnMainActor()
                     self.finishSearchPage(summary: summary, keyword: keyword)
+                    if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                        NSLog("LeaflowUIFlow search finish keyword=%@ total=%d searched=%d failed=%d empty=%d results=%d first=%@ error=%@",
+                              keyword, summary.totalCount ?? -1, summary.searchedCount ?? -1,
+                              summary.failedCount ?? -1, summary.isEmpty ? 1 : 0, self.searchResults.count,
+                              self.searchResults.first?.bookname ?? "",
+                              summary.error ?? "")
+                    }
                 }
             } catch is CancellationError {
                 return
