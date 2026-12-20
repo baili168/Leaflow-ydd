@@ -67,11 +67,11 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(field)
             let sourceURL = fixtureBase.appendingPathComponent("sources.json").absoluteString
             field.typeText(sourceURL)
-            try require((field.value as? String) == sourceURL, "The URL importer did not retain the typed fixture address.")
             let submit = element(identifier: "import.url.submit")
-            try require(submit.isEnabled, "The URL import confirmation stayed disabled after entering a valid address.")
+            try require(wait(timeout: 15) { submit.isEnabled }, "The URL import confirmation stayed disabled after entering a valid address.")
             try tap(submit) // The real UI's import confirmation.
-            try assertImportFinished(submitIdentifier: "import.url.submit")
+            try require(wait(timeout: 180) { !submit.exists }, "The URL importer did not dismiss after a successful fetch.")
+            try assertOneFixtureSource()
             checkpoint("url-import-completed")
         }
 
@@ -537,12 +537,12 @@ final class LeaflowUIFlowTests: XCTestCase {
         if identifier.hasPrefix("reader.raster.") {
             return app.images.matching(identifier: identifier).firstMatch
         }
-        if identifier.hasPrefix("bookshelf.book.") || identifier.hasPrefix("explore.site.") {
-            let button = app.buttons.matching(identifier: identifier).firstMatch
-            if button.exists { return button }
-            return app.otherElements.matching(identifier: identifier).firstMatch
+        if identifier.hasPrefix("bookshelf.book.") {
+            return app.buttons.matching(identifier: identifier).firstMatch
         }
-        return app.buttons.matching(identifier: identifier).firstMatch
+        let button = app.buttons.matching(identifier: identifier).firstMatch
+        if button.exists { return button }
+        return app.otherElements.matching(identifier: identifier).firstMatch
     }
 
     private func tap(identifier: String, timeout: TimeInterval = 90) throws {

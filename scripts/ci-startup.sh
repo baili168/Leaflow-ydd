@@ -227,15 +227,39 @@ is_runner_handshake = (
 raise SystemExit(0 if is_runner_handshake else 1)
 PY
     then
-      echo 'iOS 15 XCTest runner did not establish its initial connection; retrying the full suite once on the same prewarmed simulator.'
-      mv "$dir/UIFlow.xcresult" "$dir/UIFlow-handshake-attempt.xcresult"
-      xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
-      xcrun simctl spawn "$udid" log stream --style compact --level debug \
-        --predicate 'process == "Leaflow" OR process CONTAINS[c] "LeaflowUITests" OR process == "xctestd" OR process == "testmanagerd"' \
-        >> "$dir/ui-device.log" 2>&1 &
-      ui_log_pid=$!
-      set +e
-      python3 - "$udid" "$dir" <<'PY'
+        echo 'iOS 15 XCTest runner did not establish its initial connection; retrying once with a fresh simulator and a fresh test bundle.'
+        mv "$dir/UIFlow.xcresult" "$dir/UIFlow-handshake-attempt.xcresult"
+        xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+        xcrun simctl shutdown "$udid" 2>/dev/null || true
+        xcrun simctl delete "$udid" 2>/dev/null || true
+        if ! boot_ios15 "$runtime"; then
+          echo 'Fresh iOS 15 simulator could not be prepared for the handshake-only retry.'
+          ui_result=1
+        else
+          echo "Retrying the full suite on fresh iOS 15 simulator $udid."
+          xcrun simctl install "$udid" "$app"
+          container=$(xcrun simctl get_app_container "$udid" "$bundle" data)
+          python3 scripts/prepare-ui-local-books.py "$container/Documents"
+          retry_output=$(SIMCTL_CHILD_LEAFLOW_UI_DIAGNOSTICS=1 \
+            xcrun simctl launch --terminate-running-process "$udid" "$bundle") || retry_output=''
+          printf 'UI retry prewarm launch: %s\n' "$retry_output"
+          retry_pid=$(printf '%s\n' "$retry_output" | awk -F': ' '/com\.leaflow\.app:/ {print $NF; exit}')
+          if [[ "$retry_pid" =~ ^[0-9]+$ ]]; then
+            retry_prewarm_ready() {
+              for marker in shelf responsive jvm-ready; do
+                [[ -f "$container/tmp/leaflow-$marker" ]] || return 1
+                [[ $(cat "$container/tmp/leaflow-$marker") == "$retry_pid" ]] || return 1
+              done
+              return 0
+            }
+            for i in {1..240}; do
+              retry_prewarm_ready && break
+              sleep 1
+            done
+            if retry_prewarm_ready; then
+              xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+              set +e
+              python3 - "$udid" "$dir" <<'PY'
 import subprocess, sys
 udid, directory = sys.argv[1:]
 command = [
@@ -251,22 +275,28 @@ try:
     result = subprocess.run(command, timeout=4800)
     raise SystemExit(result.returncode)
 except subprocess.TimeoutExpired:
-    print('iOS 15 XCTest retry timed out; not a passing user-flow test.', flush=True)
+    print('Fresh-simulator iOS 15 XCTest retry timed out; not a passing user-flow test.', flush=True)
     raise SystemExit(124)
 PY
-      retry_result=$?
-      set -e
-      kill "$ui_log_pid" 2>/dev/null || true
-      wait "$ui_log_pid" 2>/dev/null || true
-      ui_log_pid=''
-      if [[ $retry_result -eq 0 ]]; then
-        echo 'iOS 15 XCTest retry passed the full user-flow suite.'
-        ui_result=0
-      else
-        echo "iOS 15 XCTest retry failed with exit $retry_result."
-        ui_result=$retry_result
+              retry_result=$?
+              set -e
+              if [[ $retry_result -eq 0 ]]; then
+                echo 'iOS 15 fresh-simulator retry passed the full user-flow suite.'
+                ui_result=0
+              else
+                echo "iOS 15 fresh-simulator retry failed with exit $retry_result."
+                ui_result=$retry_result
+              fi
+            else
+              echo 'Fresh-simulator prewarm did not reach shelf/responsive/JVM-ready probes.'
+              ui_result=1
+            fi
+          else
+            echo 'Fresh-simulator retry launch did not return an app process id.'
+            ui_result=1
+          fi
+        fi
       fi
-    fi
   fi
   if [[ -f "$dir/fixture.log" ]]; then
     set +e

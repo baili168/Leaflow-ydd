@@ -102,6 +102,9 @@ struct URLImportView: View {
                 }
                 if let json = String(data: data, encoding: .utf8) {
                     if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                        NSLog("LeaflowUIFlow URLImport utf8-bytes=%ld", json.utf8.count)
+                    }
+                    if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
                         NSLog("LeaflowUIFlow URLImport smart-import-start")
                     }
                     if let result = await SmartImportService.smartImport(from: json) {
