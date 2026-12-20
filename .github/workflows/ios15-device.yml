@@ -3,6 +3,11 @@ on:
   push:
     branches: [ci/ios15-device]
   workflow_dispatch:
+    inputs:
+      ui_test_filter:
+        description: 'Comma-separated XCTest paths; for example LeaflowUITests/LeaflowUIFlowTests/test06BookshelfGroupAssignmentAndFiltering'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -46,7 +51,7 @@ jobs:
           for i in range(0,len(data),8): print('::notice::'+'%0A'.join(s[:550].replace('%','%25') for s in data[i:i+8]))
           PY
   startup:
-    if: "!contains(github.event.head_commit.message, '[read-smoke]') && !contains(github.event.head_commit.message, '[device-only]')"
+    if: github.event_name == 'workflow_dispatch' || (!contains(github.event.head_commit.message, '[read-smoke]') && !contains(github.event.head_commit.message, '[device-only]'))
     runs-on: macos-15-intel
     timeout-minutes: 180
     defaults:
@@ -107,7 +112,7 @@ jobs:
         run: |
           scheme=Leaflow
           action=build
-          if [[ '${{ contains(github.event.head_commit.message, '[ui-flow]') }}' == true ]]; then
+          if [[ '${{ contains(github.event.head_commit.message, '[ui-flow]') || (github.event_name == 'workflow_dispatch' && inputs.ui_test_filter != '') }}' == true ]]; then
             scheme=LeaflowUIFlow
             action=build-for-testing
           fi
@@ -119,12 +124,13 @@ jobs:
           fi
       - name: Run actual iOS 15 application regression
         env:
-          LEAFLOW_UI_FLOW: ${{ contains(github.event.head_commit.message, '[ui-flow]') && '1' || '0' }}
+          LEAFLOW_UI_FLOW: ${{ (contains(github.event.head_commit.message, '[ui-flow]') || (github.event_name == 'workflow_dispatch' && inputs.ui_test_filter != '')) && '1' || '0' }}
+          LEAFLOW_UI_TEST_FILTER: ${{ inputs.ui_test_filter }}
         run: |
           python3 scripts/check-ios-loads.py build/Sim/Build/Products/Release-iphonesimulator/Leaflow.app/Leaflow
           bash scripts/ci-startup.sh 2>&1 | tee build/smoke/launch.log
       - name: Export UI results and retained screenshots
-        if: always() && contains(github.event.head_commit.message, '[ui-flow]')
+        if: always() && (contains(github.event.head_commit.message, '[ui-flow]') || (github.event_name == 'workflow_dispatch' && inputs.ui_test_filter != ''))
         run: |
           shopt -s nullglob
           for result in build/smoke/UIFlow*.xcresult; do

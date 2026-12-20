@@ -183,7 +183,7 @@ if [[ ${LEAFLOW_UI_FLOW:-0} == 1 ]]; then
   prewarm_ui_app || exit 1
   set +e
   python3 - "$udid" "$dir" <<'PY'
-import subprocess, sys
+import os, subprocess, sys
 udid, directory = sys.argv[1:]
 command = [
     'xcodebuild', 'test-without-building', '-project', 'Leaflow.xcodeproj',
@@ -194,6 +194,10 @@ command = [
     '-default-test-execution-time-allowance', '1800',
     '-maximum-test-execution-time-allowance', '2100',
 ]
+filters = [value.strip() for value in os.environ.get('LEAFLOW_UI_TEST_FILTER', '').split(',') if value.strip()]
+command.extend('-only-testing:' + value for value in filters)
+if filters:
+    print('Running focused XCTest selection:', ', '.join(filters), flush=True)
 try:
     result = subprocess.run(command, timeout=4800)
     raise SystemExit(result.returncode)
@@ -260,7 +264,7 @@ PY
               xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
               set +e
               python3 - "$udid" "$dir" <<'PY'
-import subprocess, sys
+import os, subprocess, sys
 udid, directory = sys.argv[1:]
 command = [
     'xcodebuild', 'test-without-building', '-project', 'Leaflow.xcodeproj',
@@ -271,6 +275,10 @@ command = [
     '-default-test-execution-time-allowance', '1800',
     '-maximum-test-execution-time-allowance', '2100',
 ]
+filters = [value.strip() for value in os.environ.get('LEAFLOW_UI_TEST_FILTER', '').split(',') if value.strip()]
+command.extend('-only-testing:' + value for value in filters)
+if filters:
+    print('Retrying focused XCTest selection:', ', '.join(filters), flush=True)
 try:
     result = subprocess.run(command, timeout=4800)
     raise SystemExit(result.returncode)
