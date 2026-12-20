@@ -198,6 +198,9 @@ struct BookshelfView: View {
             .overlay(alignment: .bottomTrailing) {
                 if isUITestDiagnosticsEnabled {
                     VStack(alignment: .trailing, spacing: 4) {
+                        Text("Books: \(bookService.bookshelf.count) / visible: \(allBookshelfItems.count)")
+                            .accessibilityIdentifier("bookshelf.testControl.counts")
+                            .accessibilityValue("\(bookService.bookshelf.count)|\(allBookshelfItems.count)|\(selectedGroup)")
                         Button("测试切换网格") { isGridMode.toggle() }
                             .accessibilityIdentifier("bookshelf.testControl.toggleGrid")
                             .accessibilityValue(isGridMode ? "grid" : "list")

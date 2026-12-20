@@ -476,6 +476,10 @@ final class LeaflowUIFlowTests: XCTestCase {
         if shelfButton.isEnabled { try tap(shelfButton) }
         try require(wait(timeout: 30) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "The network book could not be added to the bookshelf precondition.")
         try tap(app.tabBars.buttons["书架"], timeout: 90)
+        let shelfCounts = element(identifier: "bookshelf.testControl.counts")
+        if wait(timeout: 15) { shelfCounts.exists } {
+            NSLog("LeaflowUIFlow test saw bookshelf diagnostic counts=%@", shelfCounts.value as? String ?? "")
+        }
         try require(book.waitForExistence(timeout: 60), "The network book is still missing after the independent precondition flow.")
     }
 
