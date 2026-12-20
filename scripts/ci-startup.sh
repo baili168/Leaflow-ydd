@@ -332,7 +332,7 @@ PY
     set -e
     if [[ $route_result -ne 0 ]]; then ui_result=$route_result; fi
   fi
-  if [[ $ui_result -ne 0 ]]; then
+  if [[ $ui_result -ne 0 && -z ${LEAFLOW_UI_TEST_FILTER:-} ]]; then
     # A newer simulator distinguishes an iOS 15 runner handshake issue from
     # an app/UI failure. This diagnostic can never turn the iOS 15 run green.
     diagnostic_runtime=$(xcrun simctl list -j runtimes | python3 -c 'import json,sys
@@ -405,6 +405,8 @@ PY
       echo 'iOS 18.5 runtime unavailable; no newer-runtime XCTest handshake diagnostic ran.' \
         | tee "$dir/ui-ios18-diagnostic.log"
     fi
+  elif [[ $ui_result -ne 0 ]]; then
+    echo 'Focused XCTest failed; skipping the broad iOS 18.5 suite diagnostic to preserve a fast, actionable result.'
   fi
   find "$HOME/Library/Logs/DiagnosticReports" -name '*Leaflow*' -type f -exec cp {} "$dir/" \; || true
   find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data" \
