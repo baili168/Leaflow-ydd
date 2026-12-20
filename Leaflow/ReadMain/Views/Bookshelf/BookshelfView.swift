@@ -200,30 +200,31 @@ struct BookshelfView: View {
                 if isUITestDiagnosticsEnabled {
                     VStack(alignment: .trailing, spacing: 4) {
                         Button("测试切换网格") { isGridMode.toggle() }
-                            .accessibilityIdentifier("bookshelf.toggleGrid")
+                            .accessibilityIdentifier("bookshelf.testControl.toggleGrid")
                             .accessibilityValue(isGridMode ? "grid" : "list")
                         Button("测试选中新分组") { selectedGroup = "UI regression group" }
-                            .accessibilityIdentifier("bookshelf.test.selectGroup")
+                            .accessibilityIdentifier("bookshelf.testControl.selectGroup")
                             .accessibilityValue(selectedGroup)
                         if showUITestImportActions {
                             Button("测试 TXT") {
+                                NSLog("LeaflowUIFlow diagnostic import button TXT dispatched")
                                 importUITestLocalBook(fileName: "《Local UI Book》作者：Fixture.txt")
                             }
-                            .accessibilityIdentifier("bookshelf.import.localFixture")
+                            .accessibilityIdentifier("bookshelf.testControl.import.localFixture")
                             Button("测试 EPUB") {
+                                NSLog("LeaflowUIFlow diagnostic import button EPUB dispatched")
                                 importUITestLocalBook(fileName: "《UI EPUB Book》作者：Fixture.epub")
                             }
-                            .accessibilityIdentifier("bookshelf.import.epubFixture")
+                            .accessibilityIdentifier("bookshelf.testControl.import.epubFixture")
                             Button("测试 PDF") {
+                                NSLog("LeaflowUIFlow diagnostic import button PDF dispatched")
                                 importUITestLocalBook(fileName: "《UI PDF Book》作者：Fixture.pdf")
                             }
-                            .accessibilityIdentifier("bookshelf.import.pdfFixture")
+                            .accessibilityIdentifier("bookshelf.testControl.import.pdfFixture")
                         } else {
                             Button("导入测试书") { showUITestImportActions = true }
-                                .accessibilityIdentifier("bookshelf.import")
+                                .accessibilityIdentifier("bookshelf.testControl.import")
                         }
-                        Button("测试分组") { showGroupPicker = true }
-                            .accessibilityIdentifier("bookshelf.groupPicker")
                     }
                     .font(.caption2)
                     .buttonStyle(.borderedProminent)

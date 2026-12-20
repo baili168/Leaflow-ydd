@@ -206,10 +206,10 @@ final class LeaflowUIFlowTests: XCTestCase {
 
             try tap(tabs["书架"])
             try require(element(identifier: "bookshelf.book." + bookTitle).waitForExistence(timeout: 30), "The imported network book is not shown on the bookshelf.")
-            let layoutButton = element(identifier: "bookshelf.toggleGrid")
+            let layoutButton = element(identifier: "bookshelf.testControl.toggleGrid")
             try tap(layoutButton)
             try require(element(identifier: "bookshelf.book." + bookTitle).waitForExistence(timeout: 30), "Switching the bookshelf layout lost the book row.")
-            try tap(element(identifier: "bookshelf.toggleGrid"))
+            try tap(element(identifier: "bookshelf.testControl.toggleGrid"))
             try require(element(identifier: "bookshelf.book." + bookTitle).waitForExistence(timeout: 30), "Switching back the bookshelf layout lost the book row.")
             checkpoint("primary-tabs-and-bookshelf-layout")
         }
@@ -305,8 +305,8 @@ final class LeaflowUIFlowTests: XCTestCase {
 
         try require(book.waitForExistence(timeout: 30), "Assigning the group removed the saved book from the bookshelf.")
         let groupMenu = element(identifier: "bookshelf.groupPicker.menu")
-        try tap(identifier: "bookshelf.test.selectGroup")
-        let selectedGroup = element(identifier: "bookshelf.test.selectGroup")
+        try tap(identifier: "bookshelf.testControl.selectGroup")
+        let selectedGroup = element(identifier: "bookshelf.testControl.selectGroup")
         try require(wait(timeout: 15) { (selectedGroup.value as? String) == "UI regression group" }, "The newly created group was not selected in the bookshelf filter.")
         try require(book.waitForExistence(timeout: 30), "The book is not visible in its assigned group.")
         try tap(groupMenu)
@@ -317,13 +317,13 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     func test07LocalTxtFilePickerImportAndReading() throws {
         try tap(app.tabBars.buttons["书架"])
-        try tap(identifier: "bookshelf.import")
+        try tap(identifier: "bookshelf.testControl.import")
 
         // The UI-only action supplies a file already present in the test
         // sandbox to the production LocalBookImportView. It deliberately avoids
         // enabling global Files document sharing just to navigate Apple's
         // localized system picker UI in CI; import/edit/parse/read are real flows.
-        try tap(identifier: "bookshelf.import.localFixture")
+        try tap(identifier: "bookshelf.testControl.import.localFixture")
 
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real local TXT import editor did not open.")
         try require(app.textFields["localBook.import.title"].value as? String == "Local UI Book", "The imported TXT filename did not provide its book title.")
@@ -368,8 +368,8 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     func test09LocalEpubFileImportAndReading() throws {
         try tap(app.tabBars.buttons["书架"])
-        try tap(identifier: "bookshelf.import")
-        try tap(identifier: "bookshelf.import.epubFixture")
+        try tap(identifier: "bookshelf.testControl.import")
+        try tap(identifier: "bookshelf.testControl.import.epubFixture")
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real EPUB import editor did not open.")
         try require(app.textFields["localBook.import.title"].value as? String == "UI EPUB Book", "The EPUB metadata title was not parsed by the local import UI.")
         try tap(identifier: "localBook.import.submit", timeout: 60)
@@ -396,8 +396,8 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     func test11LocalPdfFileImportOpensPdfReader() throws {
         try tap(app.tabBars.buttons["书架"])
-        try tap(identifier: "bookshelf.import")
-        try tap(identifier: "bookshelf.import.pdfFixture")
+        try tap(identifier: "bookshelf.testControl.import")
+        try tap(identifier: "bookshelf.testControl.import.pdfFixture")
         try require(app.navigationBars["导入书籍"].waitForExistence(timeout: 30), "The real PDF import editor did not open.")
         try require(app.textFields["localBook.import.title"].value as? String == "UI PDF Book", "The PDF filename did not provide its suggested title.")
         try tap(identifier: "localBook.import.submit", timeout: 60)
@@ -520,9 +520,11 @@ final class LeaflowUIFlowTests: XCTestCase {
         // snapshot and can monopolize the legacy simulator's main run loop.
         if identifier == "reader.surface"
             || identifier == "localPDF.reader.root"
-            || identifier == "reader.settings.categories"
             || identifier == "tts.player.status" {
             return app.otherElements.matching(identifier: identifier).firstMatch
+        }
+        if identifier == "reader.settings.categories" {
+            return app.segmentedControls.matching(identifier: identifier).firstMatch
         }
         if identifier.hasPrefix("source.enabled.") || identifier == "reader.settings.dismissSwipe" {
             return app.switches.matching(identifier: identifier).firstMatch
