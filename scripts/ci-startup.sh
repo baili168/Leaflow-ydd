@@ -105,6 +105,34 @@ boot_ios15() {
   return 1
 }
 
+prewarm_ui_app() {
+  local output pid attempt
+  output=$(SIMCTL_CHILD_LEAFLOW_UI_DIAGNOSTICS=1 \
+    xcrun simctl launch --terminate-running-process "$udid" "$bundle") || return 1
+  printf 'UI prewarm launch: %s\n' "$output"
+  pid=$(printf '%s\n' "$output" | awk -F': ' '/com\.leaflow\.app:/ {print $NF; exit}')
+  [[ "$pid" =~ ^[0-9]+$ ]] || { echo 'UI prewarm did not return an app process id.'; return 1; }
+  for attempt in {1..240}; do
+    local ready=1
+    for marker in shelf responsive jvm-ready; do
+      if [[ ! -f "$container/tmp/leaflow-$marker" || $(cat "$container/tmp/leaflow-$marker") != "$pid" ]]; then
+        ready=0
+        break
+      fi
+    done
+    if [[ $ready == 1 ]]; then
+      echo "UI prewarm complete for app pid $pid."
+      xcrun simctl terminate "$udid" "$bundle" || true
+      return 0
+    fi
+    sleep 1
+  done
+  echo 'UI prewarm failed to reach shelf/responsive/JVM-ready probes.'
+  xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process == "Leaflow"' \
+    > "$dir/ui-prewarm-device.log" || true
+  return 1
+}
+
 if ! xcrun simctl list runtimes | grep -q 'iOS 15\.'; then
   set +e
   install_legacy > "$dir/legacy-install.log" 2>&1
@@ -152,33 +180,7 @@ if [[ ${LEAFLOW_UI_FLOW:-0} == 1 ]]; then
   # installed app once, wait for its own responsiveness/JVM probes, then
   # terminate it before XCTest. This creates no imported records and removes
   # cold launch latency from the first real UI query.
-  prewarm_output=$(SIMCTL_CHILD_LEAFLOW_UI_DIAGNOSTICS=1 \
-    xcrun simctl launch --terminate-running-process "$udid" "$bundle")
-  printf 'UI prewarm launch: %s\n' "$prewarm_output"
-  prewarm_pid=$(printf '%s\n' "$prewarm_output" | awk -F': ' '/com\.leaflow\.app:/ {print $NF; exit}')
-  if [[ ! "$prewarm_pid" =~ ^[0-9]+$ ]]; then
-    echo 'UI prewarm did not return an app process id.'
-    exit 1
-  fi
-  prewarm_ready() {
-    for marker in shelf responsive jvm-ready; do
-      [[ -f "$container/tmp/leaflow-$marker" ]] || return 1
-      [[ $(cat "$container/tmp/leaflow-$marker") == "$prewarm_pid" ]] || return 1
-    done
-    return 0
-  }
-  for i in {1..240}; do
-    prewarm_ready && break
-    sleep 1
-  done
-  if ! prewarm_ready; then
-    echo 'UI prewarm failed to reach shelf/responsive/JVM-ready probes.'
-    xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process == "Leaflow"' \
-      > "$dir/ui-prewarm-device.log" || true
-    exit 1
-  fi
-  echo "UI prewarm complete for app pid $prewarm_pid."
-  xcrun simctl terminate "$udid" "$bundle"
+  prewarm_ui_app || exit 1
   set +e
   python3 - "$udid" "$dir" <<'PY'
 import subprocess, sys
@@ -204,6 +206,68 @@ PY
   kill "$ui_log_pid" 2>/dev/null || true
   wait "$ui_log_pid" 2>/dev/null || true
   ui_log_pid=''
+  if [[ $ui_result -ne 0 && -d "$dir/UIFlow.xcresult" ]]; then
+    if python3 - "$dir/UIFlow.xcresult" <<'PY'
+import json, subprocess, sys
+try:
+    output = subprocess.check_output(
+        ['xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', sys.argv[1]],
+        text=True,
+    )
+    summary = json.loads(output)
+except Exception:
+    raise SystemExit(1)
+failures = summary.get('testFailures', [])
+is_runner_handshake = (
+    int(summary.get('totalTestCount', -1)) == 1
+    and int(summary.get('passedTests', -1)) == 0
+    and len(failures) == 1
+    and 'runner hung before establishing connection' in failures[0].get('failureText', '').lower()
+)
+raise SystemExit(0 if is_runner_handshake else 1)
+PY
+    then
+      echo 'iOS 15 XCTest runner did not establish its initial connection; retrying the full suite once on the same prewarmed simulator.'
+      mv "$dir/UIFlow.xcresult" "$dir/UIFlow-handshake-attempt.xcresult"
+      xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+      xcrun simctl spawn "$udid" log stream --style compact --level debug \
+        --predicate 'process == "Leaflow" OR process CONTAINS[c] "LeaflowUITests" OR process == "xctestd" OR process == "testmanagerd"' \
+        >> "$dir/ui-device.log" 2>&1 &
+      ui_log_pid=$!
+      set +e
+      python3 - "$udid" "$dir" <<'PY'
+import subprocess, sys
+udid, directory = sys.argv[1:]
+command = [
+    'xcodebuild', 'test-without-building', '-project', 'Leaflow.xcodeproj',
+    '-scheme', 'LeaflowUIFlow', '-configuration', 'Release',
+    '-destination', 'platform=iOS Simulator,id=' + udid,
+    '-derivedDataPath', 'build/Sim', '-resultBundlePath', directory + '/UIFlow.xcresult',
+    '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
+    '-default-test-execution-time-allowance', '1800',
+    '-maximum-test-execution-time-allowance', '2100',
+]
+try:
+    result = subprocess.run(command, timeout=4800)
+    raise SystemExit(result.returncode)
+except subprocess.TimeoutExpired:
+    print('iOS 15 XCTest retry timed out; not a passing user-flow test.', flush=True)
+    raise SystemExit(124)
+PY
+      retry_result=$?
+      set -e
+      kill "$ui_log_pid" 2>/dev/null || true
+      wait "$ui_log_pid" 2>/dev/null || true
+      ui_log_pid=''
+      if [[ $retry_result -eq 0 ]]; then
+        echo 'iOS 15 XCTest retry passed the full user-flow suite.'
+        ui_result=0
+      else
+        echo "iOS 15 XCTest retry failed with exit $retry_result."
+        ui_result=$retry_result
+      fi
+    fi
+  fi
   if [[ -f "$dir/fixture.log" ]]; then
     set +e
     python3 - "$dir/fixture.log" "$dir/ui-fixture-routes.json" "$ui_result" <<'PY'
