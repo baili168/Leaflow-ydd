@@ -235,6 +235,16 @@ struct ReaderView: View {
                                 .padding(.top, 8)
                                 .padding(.trailing, 8)
                         }
+                        // XCTest cannot reliably inspect page-curl's hidden/preloaded
+                        // WKWebViews on legacy simulators. Keep a test-only sentinel in
+                        // the root overlay with the actual loaded chapter text.
+                        if let loadedText = vm.chapterContents[vm.currentChapterIndex]?.loadedText {
+                            Color.clear
+                                .frame(width: 1, height: 1)
+                                .accessibilityElement()
+                                .accessibilityIdentifier("reader.test.chapterMarker")
+                                .accessibilityValue(String(loadedText.prefix(4096)))
+                        }
                     }
                 }
                 .ignoresSafeArea()

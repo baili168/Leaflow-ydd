@@ -220,6 +220,14 @@ struct LocalReaderView: View {
                                 .padding(.top, 8)
                                 .padding(.trailing, 8)
                         }
+                        if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1",
+                           let loadedText = vm.chapterContents[vm.currentChapterIndex] {
+                            Color.clear
+                                .frame(width: 1, height: 1)
+                                .accessibilityElement()
+                                .accessibilityIdentifier("reader.test.chapterMarker")
+                                .accessibilityValue(String(loadedText.prefix(4096)))
+                        }
                     }
                 }
                 .ignoresSafeArea()

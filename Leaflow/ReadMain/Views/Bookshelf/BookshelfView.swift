@@ -109,7 +109,6 @@ struct BookshelfView: View {
     @State private var newGroupName = ""
     @State private var showGroupPicker = false
     @State private var showUITestImportActions = false
-    @State private var uiTestImportFile: CopiedImportFile?
     @State private var importFile: CopiedImportFile?
     /// 多文件逐本编辑队列
     @State private var pendingImportFiles: [CopiedImportFile] = []
@@ -233,13 +232,6 @@ struct BookshelfView: View {
                     .padding(.trailing, 8)
                     .background(Color(uiColor: .secondarySystemBackground).opacity(0.95), in: RoundedRectangle(cornerRadius: 10))
                 }
-            }
-            .sheet(item: $uiTestImportFile) { file in
-                let _ = NSLog("LeaflowUIFlow presenting diagnostic local editor path=%@", file.url.path)
-                LocalBookImportView(mode: .importFile(file)) {
-                    vm.invalidateCache()
-                }
-                .environmentObject(localBookService)
             }
         }
     }
@@ -497,7 +489,10 @@ struct BookshelfView: View {
             return
         }
         NSLog("LeaflowUIFlow test local import fixture=%@ exists=%d", fileName, FileManager.default.fileExists(atPath: fixture.path) ? 1 : 0)
-        uiTestImportFile = CopiedImportFile(pickerCopy: fixture)
+        // Reuse the production importFile binding so diagnostics cannot compete
+        // with the real LocalBookImportView sheet presentation.
+        NSLog("LeaflowUIFlow dispatching production local editor path=%@", fixture.path)
+        importFile = CopiedImportFile(pickerCopy: fixture)
     }
 
     // MARK: - 书架内容
