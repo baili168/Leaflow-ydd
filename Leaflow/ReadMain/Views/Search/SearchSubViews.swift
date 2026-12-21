@@ -271,10 +271,6 @@ struct SearchResultCard: View, Equatable {
             .appThemeContentCardHitShape()
         }
         .buttonStyle(.plain)
-        // iOS 15 sometimes exposes the card's descendants but drops the
-        // identifier attached to the Button itself. Collapse the content into
-        // one accessible control so XCTest can invoke the real card action.
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("search.result." + book.bookname)
     }
 }

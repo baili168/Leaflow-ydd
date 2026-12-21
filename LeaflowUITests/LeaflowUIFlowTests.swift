@@ -508,10 +508,14 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(wait(timeout: 120) {
             (result.exists && !result.frame.isEmpty) || (visibleTitle.exists && !visibleTitle.frame.isEmpty)
         }, "Search result \(title) did not render in the result list.")
-        if result.exists && !result.frame.isEmpty {
-            try tap(result, timeout: 15)
+        // On legacy iOS the SwiftUI Button wrapper often appears as a generic
+        // `Other` accessibility element without an invokable button action.
+        // Tap its actual visible title text first; this route was observed to
+        // open detail successfully on the iOS 15 simulator.
+        if visibleTitle.exists && !visibleTitle.frame.isEmpty {
+            visibleTitle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         } else {
-            try tap(visibleTitle, timeout: 15)
+            try tap(result, timeout: 15)
         }
         // On iOS 15 a SwiftUI Button's static-text descendant can receive the
         // first synthesized tap without invoking the card action. Re-observe
