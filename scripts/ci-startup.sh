@@ -308,20 +308,32 @@ PY
   fi
   if [[ -f "$dir/fixture.log" ]]; then
     set +e
-    python3 - "$dir/fixture.log" "$dir/ui-fixture-routes.json" "$ui_result" <<'PY'
+    python3 - "$dir/fixture.log" "$dir/ui-fixture-routes.json" "$ui_result" "${LEAFLOW_UI_TEST_FILTER:-}" <<'PY'
 import json, re, sys
 from pathlib import Path
 
 log, report, result = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+selected = [value.strip().split('/')[-1] for value in sys.argv[4].split(',') if value.strip()]
 routes = {}
 for line in log.read_text(errors='replace').splitlines():
     match = re.search(r'"GET ([^ ]+) HTTP/1\.1" (\d{3})', line)
     if match:
         path = match.group(1).split('?', 1)[0]
         routes.setdefault(path, []).append(int(match.group(2)))
-required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts-source.json', '/tts']
+full_required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts-source.json', '/tts']
+per_test = {
+    'test01ImportSearchReaderAndBookmarkFlow': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2'],
+    'test03PrimaryTabsAndDiscoveryBrowser': ['/sources.json', '/search', '/book'],
+    'test06BookshelfGroupAssignmentAndFiltering': ['/sources.json', '/search', '/book', '/toc'],
+    'test08HttpTtsSourcePlayback': ['/sources.json', '/search', '/book', '/toc', '/tts-source.json', '/tts'],
+    'test10DeleteNetworkBookFromBookshelfEditMode': ['/sources.json', '/search', '/book', '/toc'],
+}
+required = sorted(set(path for name in selected for path in per_test.get(name, []))) if selected else full_required
+if selected and not required:
+    # A selected flow that never uses fixture HTTP endpoints needs only the server health check.
+    required = []
 missing = [path for path in required if 200 not in routes.get(path, [])]
-evidence = {'routes': routes, 'requiredHTTP200': required, 'missingHTTP200': missing}
+evidence = {'selectedTests': selected, 'routes': routes, 'requiredHTTP200': required, 'missingHTTP200': missing}
 report.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 print('UI fixture route evidence:', json.dumps(evidence, sort_keys=True), flush=True)
 if result == 0 and missing:
