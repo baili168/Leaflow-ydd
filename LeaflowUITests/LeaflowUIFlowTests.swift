@@ -473,7 +473,13 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tapSearchResult(bookTitle)
         let shelfButton = app.buttons["book.detail.addShelf"]
         try require(shelfButton.waitForExistence(timeout: 90), "Book detail never appeared while establishing the network-book precondition.")
-        if shelfButton.isEnabled { try tap(shelfButton) }
+        let detailShelfState = app.staticTexts.matching(identifier: "book.detail.testShelfState").firstMatch
+        if wait(timeout: 15) { detailShelfState.exists } {
+            NSLog("LeaflowUIFlow detail pre-add state=%@ enabled=%d label=%@",
+                  detailShelfState.value as? String ?? "", shelfButton.isEnabled ? 1 : 0, shelfButton.label)
+        }
+        try require(shelfButton.isEnabled, "Search result incorrectly appears already in bookshelf before the test add action.")
+        try tap(shelfButton)
         try require(wait(timeout: 30) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "The network book could not be added to the bookshelf precondition.")
         try tap(app.tabBars.buttons["书架"], timeout: 90)
         let shelfCounts = element(identifier: "bookshelf.testControl.counts")
