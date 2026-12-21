@@ -4,6 +4,10 @@ import Combine
 @MainActor
 class BookService: ObservableObject {
     private var childObservations: Set<AnyCancellable> = []
+    /// True once a user-visible mutation happened before the asynchronous
+    /// initial DB load completed. The old loader could overwrite that in-memory
+    /// book with its stale empty snapshot on iOS 15.
+    private var hasInMemoryMutation = false
 
     static let shared = BookService()
 
@@ -95,7 +99,7 @@ class BookService: ObservableObject {
         var uniqueBooks: [Book] = []
         var needsResave = false
         // Preserve any in-memory books mutated before initial startup load finished.
-        if !replaceMemory && !self.bookshelf.isEmpty {
+        if !replaceMemory && (self.hasInMemoryMutation || !self.bookshelf.isEmpty) {
             for var existing in self.bookshelf {
                 if existing.normalizeBookIdIfNeeded() { needsResave = true }
                 if seenIds.insert(existing.id).inserted {
@@ -234,6 +238,7 @@ class BookService: ObservableObject {
     }
 
     func addBook(_ book: Book, useReplaceRule: Bool = true, preferredCoverUrl: String? = nil) -> Bool {
+        hasInMemoryMutation = true
         if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
             NSLog("LeaflowUIFlow addBook request service=%@ bookname=%@ url=%@ origin=%@ originKey=%@ currentCount=%d",
                   String(describing: ObjectIdentifier(self)), book.bookname, book.bookUrl, book.bookSourceUrl ?? "", book.originKey, bookshelf.count)
@@ -284,6 +289,7 @@ class BookService: ObservableObject {
     }
 
     func deleteBook(_ book: Book) -> Bool {
+        hasInMemoryMutation = true
         let removed = bookshelf.filter { $0.matchesBookshelfIdentity(as: book) }
         bookshelf.removeAll { $0.matchesBookshelfIdentity(as: book) }
         let remainingFingerprints = Set(bookshelf.map(\.contentFingerprint))
@@ -314,6 +320,7 @@ class BookService: ObservableObject {
     }
 
     func deleteBooks(_ bookIds: [String]) -> Bool {
+        hasInMemoryMutation = true
         let idSet = Set(bookIds)
         let removed = bookshelf.filter { idSet.contains($0.id) }
         bookshelf.removeAll { idSet.contains($0.id) }
