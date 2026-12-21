@@ -114,6 +114,7 @@ struct BookshelfView: View {
     @State private var pendingImportFiles: [CopiedImportFile] = []
     @State private var showMultiImportChoice = false
     @State private var searchText = ""
+    @State private var shelfRefreshToken = 0
     @EnvironmentObject private var tabSelection: TabSelection
 
     private var resolvedGridColumnCount: Int {
@@ -160,6 +161,7 @@ struct BookshelfView: View {
     var body: some View {
         LFNavigationStack {
             bookshelfChrome
+            .id(shelfRefreshToken)
             #if targetEnvironment(simulator)
             .onAppear {
                 LaunchProbe.record("shelf")
@@ -174,6 +176,13 @@ struct BookshelfView: View {
             }
             #endif
             .background { ColorMixedBackground(tabPage: .bookshelf).ignoresSafeArea() }
+            .onReceive(bookService.$bookshelf) { _ in
+                Task { @MainActor in
+                    await Task.yield()
+                    vm.invalidateCache()
+                    shelfRefreshToken &+= 1
+                }
+            }
             .bookshelfPresentations(
                 vm: vm,
                 bookService: bookService,
