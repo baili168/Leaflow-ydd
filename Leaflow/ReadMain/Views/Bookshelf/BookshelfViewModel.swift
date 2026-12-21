@@ -8,6 +8,7 @@ import Combine
 @MainActor
 final class BookshelfViewModel: ObservableObject {
     private var childObservations: Set<AnyCancellable> = []
+    private var postMutationRefreshObservations: Set<AnyCancellable> = []
 
     private enum CachedItemIdentity: Hashable {
         case network(String)
@@ -53,6 +54,38 @@ final class BookshelfViewModel: ObservableObject {
         childObservations = forwardObservableChanges(
             from: [bookService.objectWillChange, localBookService.objectWillChange],
             to: objectWillChange
+        )
+
+        // ObservableObject / @Published invalidation is sent from willSet. On
+        // iOS 15 SwiftUI can evaluate this view before the service's array has
+        // been replaced, cache the empty ordering, and receive no later event.
+        // Re-invalidate after the mutation has landed, then publish a second
+        // coalescible update so the bookshelf materializes the committed item.
+        postMutationRefreshObservations.insert(
+            bookService.$bookshelf.dropFirst().sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await Task.yield()
+                    guard let self else { return }
+                    self.invalidateCache()
+                    self.objectWillChange.send()
+                    if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                        NSLog("LeaflowUIFlow bookshelf post-mutation refresh networkCount=%d", self.bookService.bookshelf.count)
+                    }
+                }
+            }
+        )
+        postMutationRefreshObservations.insert(
+            localBookService.$localBooks.dropFirst().sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await Task.yield()
+                    guard let self else { return }
+                    self.invalidateCache()
+                    self.objectWillChange.send()
+                    if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                        NSLog("LeaflowUIFlow bookshelf post-mutation refresh localCount=%d", self.localBookService.localBooks.count)
+                    }
+                }
+            }
         )
     }
     
