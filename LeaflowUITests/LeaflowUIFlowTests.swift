@@ -626,12 +626,11 @@ final class LeaflowUIFlowTests: XCTestCase {
             return app.images.matching(identifier: identifier).firstMatch
         }
         if identifier.hasPrefix("bookshelf.book.") {
-            // SwiftUI row identifiers on iOS 15 are propagated to child
-            // StaticText/Image snapshots while the enclosing Button is
-            // reported without that identifier. Match the visible title node.
-            let title = app.staticTexts.matching(identifier: identifier).firstMatch
-            if title.exists { return title }
-            return app.cells.matching(identifier: identifier).firstMatch
+            // SwiftUI row identifiers on iOS 15 are propagated to the child
+            // StaticText while the enclosing Button/Cell has no identifier.
+            // Keep this query typed even when it is initially absent: callers
+            // may hold it across the real add-to-shelf mutation.
+            return app.staticTexts.matching(identifier: identifier).firstMatch
         }
         let button = app.buttons.matching(identifier: identifier).firstMatch
         if button.exists { return button }
