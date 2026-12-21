@@ -474,19 +474,18 @@ final class LeaflowUIFlowTests: XCTestCase {
         let shelfButton = app.buttons["book.detail.addShelf"]
         try require(shelfButton.waitForExistence(timeout: 90), "Book detail never appeared while establishing the network-book precondition.")
         let detailShelfState = app.staticTexts.matching(identifier: "book.detail.testShelfState").firstMatch
+        var initialDetailShelfState = "missing"
         if wait(timeout: 15) { detailShelfState.exists } {
-            NSLog("LeaflowUIFlow detail pre-add state=%@ enabled=%d label=%@",
-                  detailShelfState.value as? String ?? "", shelfButton.isEnabled ? 1 : 0, shelfButton.label)
+            initialDetailShelfState = detailShelfState.value as? String ?? "no-value"
         }
         try require(shelfButton.isEnabled, "Search result incorrectly appears already in bookshelf before the test add action.")
         try tap(shelfButton)
         try require(wait(timeout: 30) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "The network book could not be added to the bookshelf precondition.")
         try tap(app.tabBars.buttons["书架"], timeout: 90)
         let shelfCounts = element(identifier: "bookshelf.testControl.counts")
-        if wait(timeout: 15) { shelfCounts.exists } {
-            NSLog("LeaflowUIFlow test saw bookshelf diagnostic counts=%@", shelfCounts.value as? String ?? "")
-        }
-        try require(book.waitForExistence(timeout: 60), "The network book is still missing after the independent precondition flow.")
+        _ = wait(timeout: 15) { shelfCounts.exists }
+        let finalShelfCounts = shelfCounts.value as? String ?? "unavailable"
+        try require(book.waitForExistence(timeout: 60), "The network book is still missing after the independent precondition flow. Detail service pre-add state=\(initialDetailShelfState); detail button label=\(shelfButton.label); shelf diagnostic counts=\(finalShelfCounts).")
     }
 
     private func ensureFixtureSourceImported() throws {
