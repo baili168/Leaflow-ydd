@@ -473,19 +473,14 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tapSearchResult(bookTitle)
         let shelfButton = app.buttons["book.detail.addShelf"]
         try require(shelfButton.waitForExistence(timeout: 90), "Book detail never appeared while establishing the network-book precondition.")
-        let detailShelfState = app.staticTexts.matching(identifier: "book.detail.testShelfState").firstMatch
-        var initialDetailShelfState = "missing"
-        if wait(timeout: 15) { detailShelfState.exists } {
-            initialDetailShelfState = detailShelfState.value as? String ?? "no-value"
-        }
-        try require(shelfButton.isEnabled, "Search result incorrectly appears already in bookshelf before the test add action.")
+        let initialButtonLabel = shelfButton.label
+        let initialButtonEnabled = shelfButton.isEnabled
+        NSLog("LeaflowUIFlow test pre-add button enabled=%d label=%@", initialButtonEnabled ? 1 : 0, initialButtonLabel)
+        try require(initialButtonEnabled, "Search result incorrectly appears already in bookshelf before the test add action. button label=\(initialButtonLabel)")
         try tap(shelfButton)
-        try require(wait(timeout: 30) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "The network book could not be added to the bookshelf precondition.")
+        try require(wait(timeout: 30) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "The network book could not be added to the bookshelf precondition. initial=\(initialButtonLabel), final=\(shelfButton.label), enabled=\(shelfButton.isEnabled ? 1 : 0)")
         try tap(app.tabBars.buttons["书架"], timeout: 90)
-        let shelfCounts = element(identifier: "bookshelf.testControl.counts")
-        _ = wait(timeout: 15) { shelfCounts.exists }
-        let finalShelfCounts = shelfCounts.value as? String ?? "unavailable"
-        try require(book.waitForExistence(timeout: 60), "The network book is still missing after the independent precondition flow. Detail service pre-add state=\(initialDetailShelfState); detail button label=\(shelfButton.label); shelf diagnostic counts=\(finalShelfCounts).")
+        try require(book.waitForExistence(timeout: 60), "The network book is still missing after the independent precondition flow. detail initial=\(initialButtonLabel), detail final=\(shelfButton.label), enabled=\(shelfButton.isEnabled ? 1 : 0).")
     }
 
     private func ensureFixtureSourceImported() throws {
@@ -593,11 +588,6 @@ final class LeaflowUIFlowTests: XCTestCase {
     private func element(identifier: String) -> XCUIElement {
         // Prefer a typed query: app.descendants(.any) forces a complete AX
         // snapshot and can monopolize the legacy simulator's main run loop.
-        if identifier == "bookshelf.testControl.counts" {
-            // SwiftUI Text can surface as Other on iOS 15 when it carries an
-            // accessibility identifier; do not force a StaticText query here.
-            return app.otherElements.matching(identifier: identifier).firstMatch
-        }
         if identifier == "reader.surface"
             || identifier == "localPDF.reader.root"
             || identifier == "tts.player.status" {

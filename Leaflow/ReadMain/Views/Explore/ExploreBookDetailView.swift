@@ -232,6 +232,13 @@ struct BookDetailView: View {
             }
         }
         .modifier(GlassSheetBackground())
+        .onAppear {
+            if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                NSLog("LeaflowUIFlow detail appeared service=%@ count=%d inBookshelf=%d addedState=%d book=%@ key=%@",
+                      String(describing: ObjectIdentifier(bookService)), bookService.bookshelf.count,
+                      isInBookshelf ? 1 : 0, addedToShelf ? 1 : 0, displayBook.bookname, displayBook.originKey)
+            }
+        }
         .sourceLogin(source: $loginSource)
         .sheet(isPresented: $showVariableEditor) {
             variableEditorSheet
