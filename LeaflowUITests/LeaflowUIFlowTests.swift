@@ -479,6 +479,8 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(initialButtonEnabled, "Search result incorrectly appears already in bookshelf before the test add action. button label=\(initialButtonLabel)")
         try tap(shelfButton)
         try require(wait(timeout: 30) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "The network book could not be added to the bookshelf precondition. initial=\(initialButtonLabel), final=\(shelfButton.label), enabled=\(shelfButton.isEnabled ? 1 : 0)")
+        try tap(identifier: "book.detail.close", timeout: 30)
+        try require(wait(timeout: 30) { !self.app.buttons["book.detail.addShelf"].exists }, "The real Book Detail sheet did not close before the bookshelf precondition check.")
         try tap(app.tabBars.buttons["书架"], timeout: 90)
         try require(book.waitForExistence(timeout: 60), "The network book is still missing after the independent precondition flow. detail initial=\(initialButtonLabel), detail final=\(shelfButton.label), enabled=\(shelfButton.isEnabled ? 1 : 0).")
     }

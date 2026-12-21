@@ -70,12 +70,14 @@ struct BookDetailView: View {
 
     private var displayBook: Book { refreshedBook ?? book }
 
+    private var shelfService: BookService { .shared }
+
     private var bookshelfBook: Book? {
-        bookService.bookshelf.first { $0.originKey == displayBook.originKey }
+        shelfService.bookshelf.first { $0.originKey == displayBook.originKey }
     }
 
     private var isInBookshelf: Bool {
-        addedToShelf || bookService.bookshelf.contains { $0.originKey == displayBook.originKey }
+        addedToShelf || shelfService.bookshelf.contains { $0.originKey == displayBook.originKey }
     }
 
     private var bookshelfGroupPickerTitle: String {
@@ -188,9 +190,9 @@ struct BookDetailView: View {
                     headerSection
                     actionButtonsRow
                     if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
-                    Text("In bookshelf: \(isInBookshelf ? "yes" : "no") · count: \(bookService.bookshelf.count)")
+                    Text("In bookshelf: \(isInBookshelf ? "yes" : "no") · count: \(shelfService.bookshelf.count)")
                         .accessibilityIdentifier("book.detail.testShelfState")
-                        .accessibilityValue("\(isInBookshelf ? 1 : 0)|\(bookService.bookshelf.count)|\(displayBook.originKey)|\(String(describing: ObjectIdentifier(bookService)))")
+                        .accessibilityValue("\(isInBookshelf ? 1 : 0)|\(shelfService.bookshelf.count)|\(displayBook.originKey)|\(String(describing: ObjectIdentifier(shelfService)))")
                     }
 
                     metadataBar
@@ -225,6 +227,7 @@ struct BookDetailView: View {
                             .font(.system(size: 17, weight: .semibold))
                             .appThemeText(.secondary)
                     }
+                    .accessibilityIdentifier("book.detail.close")
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     moreMenu
@@ -235,7 +238,7 @@ struct BookDetailView: View {
         .onAppear {
             if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
                 NSLog("LeaflowUIFlow detail appeared service=%@ count=%d inBookshelf=%d addedState=%d book=%@ key=%@",
-                      String(describing: ObjectIdentifier(bookService)), bookService.bookshelf.count,
+                          String(describing: ObjectIdentifier(shelfService)), shelfService.bookshelf.count,
                       isInBookshelf ? 1 : 0, addedToShelf ? 1 : 0, displayBook.bookname, displayBook.originKey)
             }
         }
@@ -511,13 +514,13 @@ struct BookDetailView: View {
                 if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
                     NSLog("LeaflowUIFlow detail addShelf tapped inBookshelf=%d book=%@ originKey=%@ service=%@",
                           isInBookshelf ? 1 : 0, displayBook.bookname, displayBook.originKey,
-                          String(describing: ObjectIdentifier(bookService)))
+                          String(describing: ObjectIdentifier(shelfService)))
                 }
                 if !isInBookshelf {
-                    addedToShelf = bookService.addBook(displayBook)
+                    addedToShelf = shelfService.addBook(displayBook)
                     if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
                         NSLog("LeaflowUIFlow detail addShelf result=%d count=%d",
-                              addedToShelf ? 1 : 0, bookService.bookshelf.count)
+                              addedToShelf ? 1 : 0, shelfService.bookshelf.count)
                     }
                 }
             } label: {
