@@ -261,7 +261,10 @@ class BookService: ObservableObject {
             return false
         }
         bookToAdd.lastReadTime = bookToAdd.lastReadTime ?? Date()
-        bookshelf.insert(bookToAdd, at: 0)
+        // Assign a new published value rather than mutating the wrapped array
+        // in place. SwiftUI 15 may otherwise miss the @Published writeback and
+        // keep the bookshelf VM's cached empty ordering visible.
+        bookshelf = [bookToAdd] + bookshelf
         readTimesVersion &+= 1
         let snapshot = bookshelf
         database.enqueueWrite { db in
