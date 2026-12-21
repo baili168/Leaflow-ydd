@@ -819,6 +819,9 @@ struct BookshelfView: View {
 
     /// 混合书架项（网络书籍 + 本地书籍，按最近阅读排序，支持搜索过滤）
     private var allBookshelfItems: [BookshelfItem] {
+        // Read the explicit redraw token so iOS 15 invalidates this computed
+        // view even when nested @Published delivery races with a list snapshot.
+        let _ = vm.shelfRevision
         let items = vm.allBookshelfItems(for: selectedGroup)
         guard bookshelfUsesSearchHeader else { return items }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

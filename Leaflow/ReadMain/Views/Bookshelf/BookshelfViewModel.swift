@@ -35,6 +35,8 @@ final class BookshelfViewModel: ObservableObject {
     @Published var isRefreshing = false
     @Published var refreshProgress: Int = 0
     @Published var refreshTotal: Int = 0
+    /// Explicit post-mutation redraw token for legacy SwiftUI observation.
+    @Published private(set) var shelfRevision: Int = 0
     
     /// 上次刷新时间戳（URL → Date），避免短时间内重复刷新
     private var lastRefreshTimes: [String: Date] = [:]
@@ -67,7 +69,7 @@ final class BookshelfViewModel: ObservableObject {
                     await Task.yield()
                     guard let self else { return }
                     self.invalidateCache()
-                    self.objectWillChange.send()
+                    self.shelfRevision &+= 1
                     if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
                         NSLog("LeaflowUIFlow bookshelf post-mutation refresh networkCount=%d", self.bookService.bookshelf.count)
                     }
@@ -80,7 +82,7 @@ final class BookshelfViewModel: ObservableObject {
                     await Task.yield()
                     guard let self else { return }
                     self.invalidateCache()
-                    self.objectWillChange.send()
+                    self.shelfRevision &+= 1
                     if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
                         NSLog("LeaflowUIFlow bookshelf post-mutation refresh localCount=%d", self.localBookService.localBooks.count)
                     }
