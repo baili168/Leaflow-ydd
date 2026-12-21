@@ -235,8 +235,8 @@ class BookService: ObservableObject {
 
     func addBook(_ book: Book, useReplaceRule: Bool = true, preferredCoverUrl: String? = nil) -> Bool {
         if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
-            NSLog("LeaflowUIFlow addBook request bookname=%@ url=%@ origin=%@ originKey=%@ currentCount=%d",
-                  book.bookname, book.bookUrl, book.bookSourceUrl ?? "", book.originKey, bookshelf.count)
+            NSLog("LeaflowUIFlow addBook request service=%@ bookname=%@ url=%@ origin=%@ originKey=%@ currentCount=%d",
+                  String(describing: ObjectIdentifier(self)), book.bookname, book.bookUrl, book.bookSourceUrl ?? "", book.originKey, bookshelf.count)
         }
         guard !book.bookUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !book.bookname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

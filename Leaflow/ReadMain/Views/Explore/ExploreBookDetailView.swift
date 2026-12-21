@@ -188,9 +188,9 @@ struct BookDetailView: View {
                     headerSection
                     actionButtonsRow
                     if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
-                        Text("In bookshelf: \(isInBookshelf ? "yes" : "no") · count: \(bookService.bookshelf.count)")
-                            .accessibilityIdentifier("book.detail.testShelfState")
-                            .accessibilityValue("\(isInBookshelf ? 1 : 0)|\(bookService.bookshelf.count)|\(displayBook.originKey)")
+                    Text("In bookshelf: \(isInBookshelf ? "yes" : "no") · count: \(bookService.bookshelf.count)")
+                        .accessibilityIdentifier("book.detail.testShelfState")
+                        .accessibilityValue("\(isInBookshelf ? 1 : 0)|\(bookService.bookshelf.count)|\(displayBook.originKey)|\(String(describing: ObjectIdentifier(bookService)))")
                     }
 
                     metadataBar
