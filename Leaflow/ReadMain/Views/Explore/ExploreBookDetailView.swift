@@ -529,6 +529,8 @@ struct BookDetailView: View {
                         .font(.system(size: 13, weight: .semibold))
                     Text(isInBookshelf ? "已在书架" : "加入书架")
                         .font(.themed(.subheadline).weight(.medium))
+                        .accessibilityIdentifier("book.detail.addShelf.label")
+                        .accessibilityValue(isInBookshelf ? "in-bookshelf" : "not-in-bookshelf")
                 }
                 .appThemeText(isInBookshelf ? .secondary : .primary)
                 .frame(maxWidth: .infinity)

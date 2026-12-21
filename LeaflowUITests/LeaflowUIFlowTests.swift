@@ -471,20 +471,19 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(search, timeout: 30)
         search.typeText(bookTitle + "\n")
         try tapSearchResult(bookTitle)
-        let shelfButton = app.buttons["book.detail.addShelf"]
-        try require(shelfButton.waitForExistence(timeout: 90), "Book detail never appeared while establishing the network-book precondition.")
-        let initialButtonLabel = shelfButton.label
-        let initialButtonEnabled = shelfButton.isEnabled
-        NSLog("LeaflowUIFlow test pre-add button enabled=%d label=%@", initialButtonEnabled ? 1 : 0, initialButtonLabel)
-        try require(initialButtonEnabled, "Search result incorrectly appears already in bookshelf before the test add action. button label=\(initialButtonLabel)")
-        try tap(shelfButton)
-        try require(wait(timeout: 30) { !shelfButton.isEnabled && shelfButton.label.contains("已在书架") }, "The network book could not be added to the bookshelf precondition. initial=\(initialButtonLabel), final=\(shelfButton.label), enabled=\(shelfButton.isEnabled ? 1 : 0)")
+        let shelfButtonLabel = app.staticTexts["book.detail.addShelf.label"]
+        try require(shelfButtonLabel.waitForExistence(timeout: 90), "Book detail never exposed its real Add to Shelf label.")
+        let initialButtonState = shelfButtonLabel.value as? String ?? "unknown"
+        try require(initialButtonState == "not-in-bookshelf", "Search result was unexpectedly marked in bookshelf before Add. State=\(initialButtonState).")
+        try tap(shelfButtonLabel, timeout: 30)
+        try require(wait(timeout: 30) { (shelfButtonLabel.value as? String) == "in-bookshelf" }, "The network book could not be added to the bookshelf precondition. label=\(shelfButtonLabel.label) value=\(shelfButtonLabel.value ?? "nil")")
+        let initialButtonLabel = shelfButtonLabel.label
         try tap(identifier: "book.detail.close", timeout: 30)
         // Avoid querying the just-dismissed sheet's button: iOS 15 can emit a
         // malformed automation snapshot during that transition. A successful
         // tab activation is the real user-facing close/return confirmation.
         try tap(app.tabBars.buttons["书架"], timeout: 90)
-        try require(book.waitForExistence(timeout: 60), "The network book is still missing after the independent precondition flow. detail initial=\(initialButtonLabel), detail final=\(shelfButton.label), enabled=\(shelfButton.isEnabled ? 1 : 0).")
+        try require(book.waitForExistence(timeout: 60), "The network book is still missing after the independent precondition flow. detail initial=\(initialButtonState), detail final=\(initialButtonLabel).")
     }
 
     private func ensureFixtureSourceImported() throws {
@@ -522,11 +521,11 @@ final class LeaflowUIFlowTests: XCTestCase {
         // first synthesized tap without invoking the card action. Re-observe
         // the real detail control and retry the same visible card coordinate
         // once before declaring the search-to-detail journey broken.
-        let detailShelf = app.buttons["book.detail.addShelf"]
-        if !detailShelf.waitForExistence(timeout: 12), visibleTitle.exists && !visibleTitle.frame.isEmpty {
+        let detailTitle = app.staticTexts["作品详情"]
+        if !detailTitle.waitForExistence(timeout: 12), visibleTitle.exists && !visibleTitle.frame.isEmpty {
             visibleTitle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
-        try require(detailShelf.waitForExistence(timeout: 90), "Search result \(title) did not open the real book detail view.")
+        try require(detailTitle.waitForExistence(timeout: 90), "Search result \(title) did not open the real book detail view.")
     }
 
     private func assertImportFinished(submitIdentifier: String) throws {
