@@ -513,6 +513,15 @@ final class LeaflowUIFlowTests: XCTestCase {
         } else {
             try tap(visibleTitle, timeout: 15)
         }
+        // On iOS 15 a SwiftUI Button's static-text descendant can receive the
+        // first synthesized tap without invoking the card action. Re-observe
+        // the real detail control and retry the same visible card coordinate
+        // once before declaring the search-to-detail journey broken.
+        let detailShelf = app.buttons["book.detail.addShelf"]
+        if !detailShelf.waitForExistence(timeout: 12), visibleTitle.exists && !visibleTitle.frame.isEmpty {
+            visibleTitle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        try require(detailShelf.waitForExistence(timeout: 90), "Search result \(title) did not open the real book detail view.")
     }
 
     private func assertImportFinished(submitIdentifier: String) throws {
