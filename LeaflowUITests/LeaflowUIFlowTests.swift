@@ -588,6 +588,9 @@ final class LeaflowUIFlowTests: XCTestCase {
     private func element(identifier: String) -> XCUIElement {
         // Prefer a typed query: app.descendants(.any) forces a complete AX
         // snapshot and can monopolize the legacy simulator's main run loop.
+        if identifier == "bookshelf.testControl.counts" {
+            return app.staticTexts.matching(identifier: identifier).firstMatch
+        }
         if identifier == "reader.surface"
             || identifier == "localPDF.reader.root"
             || identifier == "tts.player.status" {

@@ -163,6 +163,11 @@ struct BookshelfView: View {
             #if targetEnvironment(simulator)
             .onAppear {
                 LaunchProbe.record("shelf")
+                if isUITestDiagnosticsEnabled {
+                    NSLog("LeaflowUIFlow bookshelf appear service=%@ count=%d visible=%d",
+                          String(describing: ObjectIdentifier(bookService)), bookService.bookshelf.count,
+                          allBookshelfItems.count)
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     LaunchProbe.record("responsive")
                 }

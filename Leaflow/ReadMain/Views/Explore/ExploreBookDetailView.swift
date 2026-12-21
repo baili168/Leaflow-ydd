@@ -496,8 +496,17 @@ struct BookDetailView: View {
             .accessibilityIdentifier("book.detail.read")
 
             Button {
+                if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                    NSLog("LeaflowUIFlow detail addShelf tapped inBookshelf=%d book=%@ originKey=%@ service=%@",
+                          isInBookshelf ? 1 : 0, displayBook.bookname, displayBook.originKey,
+                          String(describing: ObjectIdentifier(bookService)))
+                }
                 if !isInBookshelf {
                     addedToShelf = bookService.addBook(displayBook)
+                    if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                        NSLog("LeaflowUIFlow detail addShelf result=%d count=%d",
+                              addedToShelf ? 1 : 0, bookService.bookshelf.count)
+                    }
                 }
             } label: {
                 HStack(spacing: 5) {
