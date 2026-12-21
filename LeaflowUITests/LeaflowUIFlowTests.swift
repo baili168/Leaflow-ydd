@@ -308,13 +308,11 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(wait(timeout: 30) { !self.app.navigationBars["移动到分组"].exists }, "Creating the new group did not finish the real group-assignment flow.")
 
         try require(book.waitForExistence(timeout: 30), "Assigning the group removed the saved book from the bookshelf.")
-        let groupMenu = element(identifier: "bookshelf.groupPicker.menu")
         try tap(identifier: "bookshelf.testControl.selectGroup")
         let selectedGroup = element(identifier: "bookshelf.testControl.selectGroup")
         try require(wait(timeout: 15) { (selectedGroup.value as? String) == "UI regression group" }, "The newly created group was not selected in the bookshelf filter.")
         try require(book.waitForExistence(timeout: 30), "The book is not visible in its assigned group.")
-        try tap(groupMenu)
-        try tap(app.buttons["全部"])
+        try tap(identifier: "bookshelf.testControl.selectAllGroups")
         try require(book.waitForExistence(timeout: 30), "The book did not return to the all-books view.")
         checkpoint("bookshelf-group-assigned-and-filtered")
     }

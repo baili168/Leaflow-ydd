@@ -221,6 +221,9 @@ struct BookshelfView: View {
                         Button("测试选中新分组") { selectedGroup = "UI regression group" }
                             .accessibilityIdentifier("bookshelf.testControl.selectGroup")
                             .accessibilityValue(selectedGroup)
+                        Button("测试显示全部书籍") { selectedGroup = "全部" }
+                            .accessibilityIdentifier("bookshelf.testControl.selectAllGroups")
+                            .accessibilityValue(selectedGroup)
                         if showUITestImportActions {
                             Button("测试 TXT") {
                                 NSLog("LeaflowUIFlow diagnostic import button TXT dispatched")
