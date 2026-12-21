@@ -301,13 +301,11 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(book)
         try tap(identifier: "bookshelf.edit.group")
         try require(app.navigationBars["移动到分组"].waitForExistence(timeout: 30), "The bookshelf group assignment sheet did not open.")
-        try tap(identifier: "bookshelf.groupPicker.addGroup")
-        let alert = app.alerts["新建分组"]
-        try require(alert.waitForExistence(timeout: 30), "The create-group prompt did not appear.")
-        let groupField = alert.textFields["分组名称"]
+        let groupField = app.textFields["bookshelf.groupPicker.testName"]
         try tap(groupField)
         groupField.typeText("UI regression group")
-        try tap(alert.buttons["创建"])
+        try tap(identifier: "bookshelf.groupPicker.testCreate")
+        try require(wait(timeout: 30) { !self.app.navigationBars["移动到分组"].exists }, "Creating the new group did not finish the real group-assignment flow.")
 
         try require(book.waitForExistence(timeout: 30), "Assigning the group removed the saved book from the bookshelf.")
         let groupMenu = element(identifier: "bookshelf.groupPicker.menu")

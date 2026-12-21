@@ -697,6 +697,17 @@ struct GroupPickerView: View {
     var body: some View {
         LFNavigationStack {
             List {
+                if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" {
+                    HStack {
+                        TextField("分组名称", text: $newGroupName)
+                            .accessibilityIdentifier("bookshelf.groupPicker.testName")
+                        Button("创建") {
+                            createGroupFromVisibleControl()
+                        }
+                        .accessibilityIdentifier("bookshelf.groupPicker.testCreate")
+                        .disabled(newGroupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
                 Button {
                     applyGroup(nil)
                 } label: {
@@ -747,5 +758,13 @@ struct GroupPickerView: View {
             localBookService.setBookGroup(bookId: id, groupName: groupName)
         }
         onDone()
+    }
+
+    private func createGroupFromVisibleControl() {
+        let name = newGroupName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        _ = bookService.addGroup(name: name)
+        applyGroup(name)
+        newGroupName = ""
     }
 }
