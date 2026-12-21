@@ -594,7 +594,9 @@ final class LeaflowUIFlowTests: XCTestCase {
         // Prefer a typed query: app.descendants(.any) forces a complete AX
         // snapshot and can monopolize the legacy simulator's main run loop.
         if identifier == "bookshelf.testControl.counts" {
-            return app.staticTexts.matching(identifier: identifier).firstMatch
+            // SwiftUI Text can surface as Other on iOS 15 when it carries an
+            // accessibility identifier; do not force a StaticText query here.
+            return app.otherElements.matching(identifier: identifier).firstMatch
         }
         if identifier == "reader.surface"
             || identifier == "localPDF.reader.root"
