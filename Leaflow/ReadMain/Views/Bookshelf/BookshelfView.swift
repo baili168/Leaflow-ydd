@@ -766,6 +766,7 @@ struct BookshelfView: View {
                 onTap: { if isEditing { toggleSelection(displayItem.id) } },
                 onOpenReader: { openReader(item: .local(book)) }
             )
+            .accessibilityIdentifier("bookshelf.book." + book.title)
         }
     }
 
@@ -800,6 +801,7 @@ struct BookshelfView: View {
                 onTap: { if isEditing { toggleSelection(displayItem.id) } },
                 onOpenReader: { openReader(item: .local(book)) }
             )
+            .accessibilityIdentifier("bookshelf.book." + book.title)
         }
     }
 

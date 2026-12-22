@@ -456,6 +456,7 @@ private struct TtsSourceRow: View {
             }
         }
         .accessibilityIdentifier("tts.source.\(source.name)")
+        .accessibilityValue(isSelected ? "selected" : "not-selected")
     }
 }
 

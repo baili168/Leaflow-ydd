@@ -582,14 +582,11 @@ struct ExploreView: View {
                         .listRowBackground(Color.clear)
 
                     case .source(let source):
-                        ZStack {
-                            LFNavigationLink(value: source.id) {
-                                EmptyView()
-                            }
-                            .opacity(0)
-
+                        LFNavigationLink(value: source.id) {
                             ExploreSourceRow(source: source)
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("explore.source.\(source.bookSourceName)")
                         .contextMenu {
                             Button {
                                 bookService.toggleExplorePinned(source)
@@ -855,7 +852,6 @@ struct ExploreSourceRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .glassListCardStyle()
-        .accessibilityIdentifier("explore.source.\(source.bookSourceName)")
     }
     
     private func simplifiedUrl(_ url: String) -> String {

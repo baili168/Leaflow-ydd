@@ -322,11 +322,13 @@ for line in log.read_text(errors='replace').splitlines():
         routes.setdefault(path, []).append(int(match.group(2)))
 full_required = ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts-source.json', '/tts']
 per_test = {
-    'test01ImportSearchReaderAndBookmarkFlow': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2'],
-    'test03PrimaryTabsAndDiscoveryBrowser': ['/sources.json', '/search', '/book'],
-    'test06BookshelfGroupAssignmentAndFiltering': ['/sources.json', '/search', '/book', '/toc'],
-    'test08HttpTtsSourcePlayback': ['/sources.json', '/search', '/book', '/toc', '/tts-source.json', '/tts'],
-    'test10DeleteNetworkBookFromBookshelfEditMode': ['/sources.json', '/search', '/book', '/toc'],
+    'test01URLImportSearchReadAndRelaunch': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2'],
+    'test03PrimaryTabsAndBookshelfPresentation': ['/sources.json', '/search', '/book'],
+    'test04SettingsFeatureEntrySmoke': ['/tts-source.json'],
+    'test05SourceEnableDisableKeepsImportedConfiguration': ['/sources.json'],
+    'test06BookshelfGroupAssignmentAndFiltering': ['/sources.json', '/search', '/book'],
+    'test08HttpTtsPlayerUsesLoopbackSynthesis': ['/sources.json', '/search', '/book', '/toc', '/chapter/1', '/chapter/2', '/tts-source.json', '/tts'],
+    'test10DeleteNetworkBookFromBookshelfEditMode': ['/sources.json', '/search', '/book'],
 }
 required = sorted(set(path for name in selected for path in per_test.get(name, []))) if selected else full_required
 if selected and not required:

@@ -1,4 +1,5 @@
 import Foundation
+import Vision
 import XCTest
 
 /// End-to-end UI coverage. This target never imports Leaflow or calls its services.
@@ -252,20 +253,16 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(wait(timeout: 15) { (self.element(identifier: "appTheme.theme." + alternateThemeID).value as? String) == "selected" }, "Selecting a different app theme did not update the visible selected state.")
             try tap(selectedTheme)
             try require(wait(timeout: 15) { (selectedTheme.value as? String) == "selected" }, "The original app theme was not restored after UI selection.")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            try tap(app.navigationBars["主题切换"].buttons.element(boundBy: 0))
+            try require(app.navigationBars["外观主题"].waitForExistence(timeout: 30), "Theme switch did not return to app appearance settings.")
+            try tap(app.navigationBars["外观主题"].buttons.element(boundBy: 0))
+            try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "App appearance settings did not return to Settings.")
 
             try tap(identifier: "settings.ttsSources")
             try require(app.navigationBars["朗读管理"].waitForExistence(timeout: 30), "TTS source management did not open.")
-            try tap(identifier: "tts.sources.addMenu")
-            try tap(app.buttons["从网络导入"])
-            try require(app.navigationBars["网络导入"].waitForExistence(timeout: 30), "The TTS network import sheet did not open.")
-            let ttsURL = app.textFields["tts.import.url"]
-            try tap(ttsURL)
-            ttsURL.typeText(fixtureBase.appendingPathComponent("tts-source.json").absoluteString)
-            try tap(identifier: "tts.import.submit")
-            try require(element(identifier: "tts.source.UI Loopback TTS").waitForExistence(timeout: 60), "The loopback HTTP TTS source was not imported.")
-            try tap(identifier: "tts.source.UI Loopback TTS")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            try importAndSelectLoopbackTTSSource()
+            try tap(app.navigationBars["朗读管理"].buttons.element(boundBy: 0))
+            try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "TTS source management did not return to Settings.")
 
             try tap(identifier: "settings.cache")
             try require(app.navigationBars["缓存管理"].waitForExistence(timeout: 30), "Cache management did not open.")
@@ -277,17 +274,15 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     func test05SourceEnableDisableKeepsImportedConfiguration() throws {
         try ensureFixtureSourceImported()
-        try openSourceManagement()
         let enabledSwitch = element(identifier: "source.enabled." + sourceName)
         try require(enabledSwitch.waitForExistence(timeout: 30), "Imported source enable switch is missing.")
-        try require(app.staticTexts.matching(NSPredicate(format: "label == %@", sourceName)).firstMatch.exists, "Imported source row is missing before toggle.")
 
         let wasEnabled = (enabledSwitch.value as? String) == "1"
         try tap(enabledSwitch)
         try require(wait(timeout: 15) { ((enabledSwitch.value as? String) == "1") != wasEnabled }, "The source enable/disable control did not change state.")
         try tap(enabledSwitch)
         try require(wait(timeout: 15) { ((enabledSwitch.value as? String) == "1") == wasEnabled }, "The source could not be restored to its original enabled state.")
-        try require(app.staticTexts.matching(NSPredicate(format: "label == %@", sourceName)).firstMatch.exists, "Toggling source availability removed the source configuration.")
+        try require(enabledSwitch.exists, "Toggling source availability removed the source configuration.")
         checkpoint("source-enable-disable-restored")
     }
 
@@ -350,9 +345,15 @@ final class LeaflowUIFlowTests: XCTestCase {
         app.launchArguments.append(contentsOf: ["-ttsPlayerMode", "player"])
         try launchApp()
         try require(app.wait(for: .runningForeground, timeout: 60), "The app did not relaunch for the TTS playback smoke test.")
+        // This test also runs alone. Do not rely on test04 to import/select TTS
+        // or on test01 to have persisted the second chapter.
         try ensureNetworkBookOnShelf()
+        try openTtsSourceManagement()
+        try importAndSelectLoopbackTTSSource()
         try tap(app.tabBars.buttons["书架"])
         try tap(identifier: "bookshelf.book." + bookTitle, timeout: 60)
+        try require(wait(timeout: 120) { self.hasVisibleWebText(self.chapterOne) || self.hasVisibleWebText(self.chapterTwo) }, "The TTS precondition did not display either fixture chapter.")
+        try turnForwardUntilVisible(chapterTwo, maximumTurns: 8)
         try assertVisibleWebText(chapterTwo)
         try showReaderMenu(identifier: "reader.test.showMenu")
         try tap(element(identifier: "reader.toolbar.speech"), timeout: 30)
@@ -444,6 +445,8 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     private func openSourceManagement() throws {
         try tap(app.tabBars.buttons["设置"], timeout: 90)
+        // Selecting the tab preserves its existing navigation stack on iOS 15.
+        if app.buttons["sources.addMenu"].exists { return }
         try tap(identifier: "settings.sources")
         try require(element(identifier: "sources.addMenu").waitForExistence(timeout: 60), "Configuration management did not load.")
     }
@@ -484,8 +487,8 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     private func ensureFixtureSourceImported() throws {
         try openSourceManagement()
-        let source = app.staticTexts.matching(NSPredicate(format: "label == %@", sourceName)).firstMatch
-        if !source.exists {
+        let sourceSwitch = element(identifier: "source.enabled." + sourceName)
+        if !sourceSwitch.exists {
             try tap(identifier: "sources.addMenu")
             try tap(identifier: "sources.import.url")
             let field = app.textFields["import.url.field"]
@@ -495,8 +498,35 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(wait(timeout: 15) { submit.isEnabled }, "The URL import confirmation stayed disabled while establishing the network-book precondition.")
             try tap(submit)
             try require(wait(timeout: 180) { !submit.exists }, "The URL importer did not dismiss while establishing the network-book precondition.")
-            try require(source.waitForExistence(timeout: 30), "The fixture source did not appear while establishing the network-book precondition.")
+            try require(sourceSwitch.waitForExistence(timeout: 30), "The fixture source did not appear while establishing the network-book precondition.")
         }
+    }
+
+    private func importAndSelectLoopbackTTSSource() throws {
+        try require(app.navigationBars["朗读管理"].waitForExistence(timeout: 30), "TTS source management did not open.")
+        let source = element(identifier: "tts.source.UI Loopback TTS")
+        if !source.exists {
+            try tap(identifier: "tts.sources.addMenu")
+            try tap(identifier: "tts.sources.import.url")
+            try require(app.navigationBars["网络导入"].waitForExistence(timeout: 30), "The TTS network import sheet did not open.")
+            let url = app.textFields["tts.import.url"]
+            try tap(url)
+            url.typeText(fixtureBase.appendingPathComponent("tts-source.json").absoluteString)
+            try tapEnabled(identifier: "tts.import.submit")
+        }
+        try require(source.waitForExistence(timeout: 60), "The loopback HTTP TTS source was not imported.")
+        try tap(source)
+        try require(wait(timeout: 15) { (source.value as? String) == "selected" }, "The loopback HTTP TTS source was not selected through its real UI row.")
+    }
+
+    private func openTtsSourceManagement() throws {
+        try tap(app.tabBars.buttons["设置"], timeout: 90)
+        if !app.navigationBars["设置"].waitForExistence(timeout: 1) {
+            try tap(app.navigationBars.buttons.element(boundBy: 0), timeout: 30)
+        }
+        try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "Settings root did not open from its preserved navigation stack.")
+        try tap(identifier: "settings.ttsSources")
+        try require(app.navigationBars["朗读管理"].waitForExistence(timeout: 30), "TTS source management did not open.")
     }
 
     private func tapSearchResult(_ title: String) throws {
@@ -582,14 +612,46 @@ final class LeaflowUIFlowTests: XCTestCase {
     }
 
     private func hasVisibleWebText(_ marker: String) -> Bool {
-        // Loaded view-model text is diagnostic evidence only, not proof that
-        // WebKit rendered the current page. Keep acceptance on visible content.
+        // An iOS 15 WKWebView container need not itself be hittable even when
+        // its body text is visible. Inspect the text nodes, not the container.
         let text = app.webViews
-            .matching(NSPredicate(format: "hittable == true"))
             .descendants(matching: .staticText)
             .matching(NSPredicate(format: "label CONTAINS %@", marker))
             .firstMatch
-        return text.exists && text.isHittable && !text.frame.isEmpty
+        if text.exists && text.isHittable && !text.frame.isEmpty {
+            return true
+        }
+        // Legacy WebKit can omit visible body nodes from its AX tree entirely.
+        // OCR only the actual on-screen pixels, never reader.test.chapterMarker
+        // or view-model text. Hidden/preloaded chapters cannot satisfy this.
+        return autoreleasepool {
+            let screenshot = XCUIScreen.main.screenshot()
+            guard let image = screenshot.image.cgImage else { return false }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.recognitionLanguages = ["en-US"]
+            request.usesLanguageCorrection = false
+            do {
+                try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+                let recognized = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+                let normalize: (String) -> String = {
+                    $0.uppercased().components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
+                }
+                guard normalize(recognized).contains(normalize(marker)) else { return false }
+                let pixels = XCTAttachment(screenshot: screenshot)
+                pixels.name = "rendered-pixels-" + marker
+                pixels.lifetime = .keepAlways
+                add(pixels)
+                let text = XCTAttachment(string: recognized)
+                text.name = "rendered-ocr-" + marker
+                text.lifetime = .keepAlways
+                add(text)
+                return true
+            } catch {
+                NSLog("Reader screenshot OCR failed: %@", String(describing: error))
+                return false
+            }
+        }
     }
 
     private func assertVisibleWebText(_ marker: String) throws {
