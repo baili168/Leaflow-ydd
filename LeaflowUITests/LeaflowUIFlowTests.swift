@@ -368,9 +368,12 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(hint.buttons["确定"])
         }
 
-        let playbackStatus = element(identifier: "tts.player.status")
+        // This launch argument opens the full-screen player, whose stable
+        // playback-state control is distinct from the inline quick-settings
+        // panel. The visible play/pause button reports its real engine state.
+        let playbackStatus = element(identifier: "tts.player.fullscreen.playPause")
         try require(wait(timeout: 90) { (playbackStatus.value as? String) == "playing" }, "The player never entered its audible playing state after HTTP synthesis.")
-        try tap(identifier: "tts.player.stop")
+        try tap(identifier: "tts.player.fullscreen.stop")
         try require(element(identifier: "reader.surface").waitForExistence(timeout: 30), "Stopping TTS did not return to the reader.")
         checkpoint("http-tts-loopback-playback-and-stop")
         try dismissReader()
@@ -530,21 +533,30 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(selection.waitForExistence(timeout: 30), "The TTS current-source picker is missing.")
         let currentLabel = (selection.label + " " + (selection.value as? String ?? "")).lowercased()
         if !currentLabel.contains("ui loopback tts") {
-            try tap(element(identifier: "tts.source.UI Loopback TTS"))
+            let sourceChoice = element(identifier: "tts.source.UI Loopback TTS")
+            try tap(sourceChoice)
             let sourceRow = element(identifier: "tts.source.UI Loopback TTS")
             if !wait(timeout: 10) { (sourceRow.value as? String) == "selected" } {
                 // iOS 15 occasionally dispatches the List row tap without
                 // refreshing its selection value. Use the same visible
                 // current-source Picker as the production fallback, then
                 // re-observe the real row after its state mutation.
+                // The Picker's identifier is duplicated on its label and
+                // control in the iOS 15 AX tree. `element(...)` resolves the
+                // Button above, so this tap opens the menu rather than tapping
+                // the separate StaticText label.
                 try tap(selection)
-                let choice = app.buttons["UI Loopback TTS"].firstMatch
-                if choice.waitForExistence(timeout: 15) {
-                    try tap(choice, timeout: 15)
-                } else {
-                    let textChoice = app.staticTexts["UI Loopback TTS"].firstMatch
-                    try tap(textChoice, timeout: 15)
-                }
+                // Menu options have the exact source name; the source-list
+                // Button also includes its type and URL in its AX label. The
+                // exact Button match therefore targets the menu, not that row.
+                let pickerChoice = app.buttons.matching(
+                    NSPredicate(format: "label == %@", "UI Loopback TTS")
+                ).firstMatch
+                try require(wait(timeout: 10) {
+                    pickerChoice.exists && pickerChoice.isHittable
+                        && pickerChoice.isEnabled && !pickerChoice.frame.isEmpty
+                }, "The current-source Picker did not open a hittable UI Loopback TTS menu option.")
+                try tap(pickerChoice, timeout: 15)
             }
         }
         try require(wait(timeout: 15) {
@@ -729,13 +741,10 @@ final class LeaflowUIFlowTests: XCTestCase {
             return app.segmentedControls.matching(identifier: identifier).firstMatch
         }
         if identifier == "tts.source.selection" {
-            return app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-        }
-        if identifier == "tts.player.status" {
-            // This container can be classified as Other, WebView, or StaticText
-            // across XCTest's legacy/modern AX adapters; avoid pinning the
-            // query to an obsolete element type.
-            return app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+            // iOS 15 exports both the Picker label and the interactive Picker
+            // with this ID. Keep the typed Button query so `.firstMatch`
+            // cannot resolve the adjacent StaticText label.
+            return app.buttons.matching(identifier: identifier).firstMatch
         }
         if identifier.hasPrefix("source.enabled.") || identifier == "reader.settings.dismissSwipe" {
             return app.switches.matching(identifier: identifier).firstMatch

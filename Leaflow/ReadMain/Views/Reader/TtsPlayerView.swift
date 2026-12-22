@@ -357,7 +357,10 @@ struct TtsSkinClassic<VM: TtsPlayable>: View {
                         .foregroundStyle(primaryTextColor.opacity(0.5))
                         .frame(width: 30, height: 30)
                         .background(Circle().fill(primaryTextColor.opacity(0.08)))
-                }.buttonStyle(.plain)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("停止朗读")
+                .accessibilityIdentifier("tts.player.fullscreen.stop")
                 Button { onDismiss() } label: {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 16, weight: .semibold))
@@ -437,6 +440,9 @@ struct TtsSkinClassic<VM: TtsPlayable>: View {
                 .buttonStyle(.plain)
                 .disabled(isPreparing)
                 .frame(maxWidth: .infinity)
+                .accessibilityLabel(isPlaying ? "暂停朗读" : "继续朗读")
+                .accessibilityIdentifier("tts.player.fullscreen.playPause")
+                .accessibilityValue(isPreparing ? "preparing" : (isPlaying ? "playing" : "paused"))
                 skipBtn("forward.fill", fg: primaryTextColor) { ttsNextChapter(vm: vm) }
             }
 
@@ -556,7 +562,10 @@ struct TtsSkinApple<VM: TtsPlayable>: View {
                         .foregroundStyle(.white.opacity(0.5))
                         .frame(width: 30, height: 30)
                         .background(Circle().fill(.white.opacity(0.12)))
-                }.buttonStyle(.plain)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("停止朗读")
+                .accessibilityIdentifier("tts.player.fullscreen.stop")
                 Button { onDismiss() } label: {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 17, weight: .semibold))
@@ -643,6 +652,9 @@ struct TtsSkinApple<VM: TtsPlayable>: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isPreparing)
+                .accessibilityLabel(isPlaying ? "暂停朗读" : "继续朗读")
+                .accessibilityIdentifier("tts.player.fullscreen.playPause")
+                .accessibilityValue(isPreparing ? "preparing" : (isPlaying ? "playing" : "paused"))
 
                 Button { ttsNextChapter(vm: vm) } label: {
                     Image(systemName: "forward.fill")
