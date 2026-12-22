@@ -350,7 +350,9 @@ struct LocalReaderView: View {
             if ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] != "1" {
                 readerMenuLayer(geometry: geometry)
             }
-        })
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("reader.surface"))
     }
 
     @ViewBuilder

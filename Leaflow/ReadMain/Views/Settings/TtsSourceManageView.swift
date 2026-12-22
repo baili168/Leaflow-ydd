@@ -93,6 +93,7 @@ struct TtsSourceManageView: View {
                         }
                     }
                     .pickerStyle(.menu)
+                    .accessibilityIdentifier("tts.source.selection")
                 }
                 
                 // 源列表

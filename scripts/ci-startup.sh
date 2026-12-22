@@ -356,6 +356,9 @@ print(next((r["identifier"] for r in runtimes if r["isAvailable"] and r["version
       diagnostic_udid=$(xcrun simctl create LeaflowXCTestDiagnostic com.apple.CoreSimulator.SimDeviceType.iPhone-13 "$diagnostic_runtime")
       xcrun simctl boot "$diagnostic_udid" 2>/dev/null || true
       if python3 -c 'import subprocess,sys;subprocess.run(["xcrun","simctl","bootstatus",sys.argv[1],"-b"],timeout=420,check=True)' "$diagnostic_udid"; then
+        xcrun simctl install "$diagnostic_udid" "$app"
+        diagnostic_container=$(xcrun simctl get_app_container "$diagnostic_udid" "$bundle" data)
+        python3 scripts/prepare-ui-local-books.py "$diagnostic_container/Documents"
         xcrun simctl spawn "$diagnostic_udid" log stream --style compact --level debug \
           --predicate 'process == "Leaflow" OR process CONTAINS[c] "LeaflowUITests" OR process == "xctestd" OR process == "testmanagerd"' \
           > "$dir/ui-ios18-device.log" 2>&1 &

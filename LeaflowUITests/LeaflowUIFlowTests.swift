@@ -114,7 +114,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             try turnForwardUntilVisible(chapterTwo, maximumTurns: 8)
             try require(wait(timeout: 30) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained visible after the fixture chapter turn.")
             checkpoint("reader-rendered-chapter-two")
-            try showReaderMenu(identifier: "reader.test.showMenu")
+            try showReaderMenu(identifier: "reader.test.showMenu", visibleIdentifier: "reader.test.addBookmark")
             try tap(identifier: "reader.test.addBookmark", timeout: 30)
             try tap(identifier: "reader.test.bookmarkList", timeout: 30)
             try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The reader bookmark list did not open.")
@@ -122,7 +122,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(savedBookmark.waitForExistence(timeout: 15), "The chapter-two bookmark was not persisted and rendered in the list.")
             try tap(savedBookmark)
             try assertVisibleWebText(chapterTwo)
-            try showReaderMenu(identifier: "reader.test.showMenu")
+            try showReaderMenu(identifier: "reader.test.showMenu", visibleIdentifier: "reader.test.addBookmark")
             try tap(identifier: "reader.test.bookmarkList", timeout: 30)
             try require(savedBookmark.waitForExistence(timeout: 15), "Navigating to a saved bookmark removed it from the list.")
             try tap(identifier: "reader.bookmarks.close")
@@ -327,15 +327,20 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tapEnabled(identifier: "localBook.import.submit", timeout: 60)
         try require(wait(timeout: 60) { !self.app.navigationBars["导入书籍"].exists }, "The TXT import editor did not dismiss after saving; inspect the local-import diagnostic log.")
         try require(element(identifier: "bookshelf.book.Local UI Book").waitForExistence(timeout: 60), "The local TXT import did not return to the bookshelf.")
-        try tap(identifier: "bookshelf.book.Local UI Book", timeout: 60)
+        try tapBookshelfBook("Local UI Book", readerIdentifier: "reader.surface")
+        try require(element(identifier: "reader.surface").waitForExistence(timeout: 30), "The local TXT reader did not open.")
+        // Local TXT books begin on their generated title/metadata page; prove
+        // the real chapter body after a normal reader page turn.
+        try turnForwardUntilVisible("LOCAL_BOOK_CHAPTER_ONE", maximumTurns: 8)
         try assertVisibleWebText("LOCAL_BOOK_CHAPTER_ONE")
         checkpoint("local-txt-import-rendered-reader")
-        try showReaderMenu(identifier: "reader.local.test.showMenu", moreIdentifier: "reader.local.more")
+        try showReaderMenu(identifier: "reader.local.test.showMenu", visibleIdentifier: "reader.test.addBookmark")
         try tap(identifier: "reader.test.addBookmark", timeout: 30)
         try tap(identifier: "reader.test.bookmarkList", timeout: 30)
         try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The local reader bookmark list did not open.")
         try require(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "测试章节一")).firstMatch.waitForExistence(timeout: 15), "The local chapter bookmark was not saved.")
         try tap(identifier: "reader.bookmarks.close")
+        try showReaderMenu(identifier: "reader.local.test.showMenu", visibleIdentifier: "reader.test.addBookmark")
         try tap(identifier: "reader.local.dismiss", timeout: 30)
         try require(element(identifier: "bookshelf.book.Local UI Book").waitForExistence(timeout: 30), "Closing the local reader did not return to its bookshelf item.")
     }
@@ -355,7 +360,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(wait(timeout: 120) { self.hasVisibleWebText(self.chapterOne) || self.hasVisibleWebText(self.chapterTwo) }, "The TTS precondition did not display either fixture chapter.")
         try turnForwardUntilVisible(chapterTwo, maximumTurns: 8)
         try assertVisibleWebText(chapterTwo)
-        try showReaderMenu(identifier: "reader.test.showMenu")
+        try showReaderMenu(identifier: "reader.test.showMenu", visibleIdentifier: "reader.test.addBookmark")
         try tap(element(identifier: "reader.toolbar.speech"), timeout: 30)
 
         let hint = app.alerts["朗读提示"]
@@ -383,6 +388,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         try tap(identifier: "bookshelf.book.UI EPUB Book", timeout: 30)
         try assertVisibleWebText("EPUB_CHAPTER_ONE_SENTINEL")
         checkpoint("local-epub-import-rendered-reader")
+        try showReaderMenu(identifier: "reader.local.test.showMenu", visibleIdentifier: "reader.test.addBookmark")
         try tap(identifier: "reader.local.dismiss", timeout: 30)
         try require(element(identifier: "bookshelf.book.UI EPUB Book").waitForExistence(timeout: 30), "Closing the EPUB reader did not return to the bookshelf.")
     }
@@ -416,7 +422,7 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(reader.waitForExistence(timeout: 60), "The PDF reader did not present.")
         let renderedPDFPage = element(identifier: "reader.raster.page")
         try require(wait(timeout: 60) { (renderedPDFPage.value as? String) == "loaded" }, "The imported PDF page never rendered as a raster reader page.")
-        try showReaderMenu(identifier: "reader.pdf.test.showMenu", moreIdentifier: "reader.localPDF.more")
+        try showReaderMenu(identifier: "reader.pdf.test.showMenu", visibleIdentifier: "reader.pdf.test.menuVisible")
         try require(app.staticTexts["UI PDF Book"].waitForExistence(timeout: 15), "The PDF reader did not expose its toolbar/title after the page tap.")
         checkpoint("local-pdf-imported-and-reader-presented")
         try tap(identifier: "reader.localPDF.dismiss")
@@ -504,8 +510,7 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     private func importAndSelectLoopbackTTSSource() throws {
         try require(app.navigationBars["朗读管理"].waitForExistence(timeout: 30), "TTS source management did not open.")
-        let source = element(identifier: "tts.source.UI Loopback TTS")
-        if !source.exists {
+        if !element(identifier: "tts.source.UI Loopback TTS").exists {
             try tap(identifier: "tts.sources.addMenu")
             try tap(identifier: "tts.sources.import.url")
             try require(app.navigationBars["网络导入"].waitForExistence(timeout: 30), "The TTS network import sheet did not open.")
@@ -514,9 +519,37 @@ final class LeaflowUIFlowTests: XCTestCase {
             url.typeText(fixtureBase.appendingPathComponent("tts-source.json").absoluteString)
             try tapEnabled(identifier: "tts.import.submit")
         }
-        try require(source.waitForExistence(timeout: 60), "The loopback HTTP TTS source was not imported.")
-        try tap(source)
-        try require(wait(timeout: 15) { (source.value as? String) == "selected" }, "The loopback HTTP TTS source was not selected through its real UI row.")
+        // XCTestElement is a typed, lazily evaluated query. Before import the
+        // row query resolves as Other on iOS 15; after insertion SwiftUI
+        // exposes it as a Button. Resolve again instead of retaining the stale
+        // pre-import query (which can never find the new row).
+        try require(wait(timeout: 60) { self.element(identifier: "tts.source.UI Loopback TTS").exists }, "The loopback HTTP TTS source was not imported.")
+        // Construct the picker query only after the source row exists; SwiftUI
+        // inserts this Picker lazily with the non-empty source-list section.
+        let selection = element(identifier: "tts.source.selection")
+        try require(selection.waitForExistence(timeout: 30), "The TTS current-source picker is missing.")
+        let currentLabel = (selection.label + " " + (selection.value as? String ?? "")).lowercased()
+        if !currentLabel.contains("ui loopback tts") {
+            try tap(element(identifier: "tts.source.UI Loopback TTS"))
+            let sourceRow = element(identifier: "tts.source.UI Loopback TTS")
+            if !wait(timeout: 10) { (sourceRow.value as? String) == "selected" } {
+                // iOS 15 occasionally dispatches the List row tap without
+                // refreshing its selection value. Use the same visible
+                // current-source Picker as the production fallback, then
+                // re-observe the real row after its state mutation.
+                try tap(selection)
+                let choice = app.buttons[sourceName].firstMatch
+                if choice.waitForExistence(timeout: 15) {
+                    try tap(choice, timeout: 15)
+                } else {
+                    let textChoice = app.staticTexts[sourceName].firstMatch
+                    try tap(textChoice, timeout: 15)
+                }
+            }
+        }
+        try require(wait(timeout: 15) {
+            (self.element(identifier: "tts.source.UI Loopback TTS").value as? String) == "selected"
+        }, "The loopback HTTP TTS source was not selected through the visible UI controls.")
     }
 
     private func openTtsSourceManagement() throws {
@@ -554,6 +587,21 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(detailTitle.waitForExistence(timeout: 90), "Search result \(title) did not open the real book detail view.")
     }
 
+    private func tapBookshelfBook(_ title: String, readerIdentifier: String) throws {
+        let book = element(identifier: "bookshelf.book." + title)
+        try require(book.waitForExistence(timeout: 60), "Bookshelf book did not render: \(title).")
+        try tap(book, timeout: 30)
+        if element(identifier: readerIdentifier).waitForExistence(timeout: 12) { return }
+        // On iOS 15 the identifier may be propagated to a StaticText child of
+        // an onTapGesture card. Re-dispatch at that visible card coordinate so
+        // the parent gesture, not just the child accessibility node, receives
+        // the real user tap.
+        if !book.frame.isEmpty {
+            book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        try require(element(identifier: readerIdentifier).waitForExistence(timeout: 60), "Bookshelf book did not open its reader: \(title).")
+    }
+
     private func assertImportFinished(submitIdentifier: String) throws {
         let submit = element(identifier: submitIdentifier)
         try require(wait(timeout: 180) { !submit.exists && self.element(identifier: "sources.addMenu").exists }, "Import did not succeed and dismiss its real sheet.")
@@ -589,14 +637,15 @@ final class LeaflowUIFlowTests: XCTestCase {
 
     private func showReaderMenu(
         identifier: String = "reader.test.showMenu",
-        moreIdentifier: String = "reader.more",
+        visibleIdentifier: String = "reader.test.addBookmark",
         file: StaticString = #filePath,
         line: UInt = #line
     ) throws {
-        let more = element(identifier: moreIdentifier)
-        if more.exists { return }
+        if element(identifier: visibleIdentifier).exists { return }
         try tap(element(identifier: identifier), timeout: 30)
-        try require(wait(timeout: 20) { more.exists }, "The reader test menu trigger did not expose the toolbar.", file: file, line: line)
+        try require(wait(timeout: 20) {
+            self.element(identifier: visibleIdentifier).exists
+        }, "The reader test menu trigger did not expose the toolbar.", file: file, line: line)
     }
 
     private func turnForwardUntilVisible(_ marker: String, maximumTurns: Int) throws {
@@ -671,6 +720,9 @@ final class LeaflowUIFlowTests: XCTestCase {
         }
         if identifier == "reader.settings.categories" {
             return app.segmentedControls.matching(identifier: identifier).firstMatch
+        }
+        if identifier == "tts.source.selection" {
+            return app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         }
         if identifier.hasPrefix("source.enabled.") || identifier == "reader.settings.dismissSwipe" {
             return app.switches.matching(identifier: identifier).firstMatch

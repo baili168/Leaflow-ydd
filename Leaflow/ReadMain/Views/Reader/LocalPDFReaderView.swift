@@ -15,6 +15,11 @@ struct LocalPDFReaderView: View {
 
     @Environment(\.dismiss) private var dismiss
 
+    private var uiTestMenuActions: [ReaderUITestAction] {
+        guard ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" else { return [] }
+        return [ReaderUITestAction(id: "reader.pdf.test.menuVisible", title: "PDF 工具栏已打开") {}]
+    }
+
     init(book: LocalBook) {
         _vm = StateObject(wrappedValue: LocalPDFReaderViewModel(book: book))
     }
@@ -58,12 +63,17 @@ struct LocalPDFReaderView: View {
                             }
                             ReaderUITestMenuTrigger(
                                 isPresented: $showMenu,
-                                identifier: "reader.pdf.test.showMenu"
+                                identifier: "reader.pdf.test.showMenu",
+                                actions: uiTestMenuActions
                             )
                             .padding(.top, geometry.safeAreaInsets.top + 8)
                             .padding(.trailing, 8)
                         } else {
-                            ReaderUITestMenuTrigger(isPresented: $showMenu, identifier: "reader.pdf.test.showMenu")
+                            ReaderUITestMenuTrigger(
+                                isPresented: $showMenu,
+                                identifier: "reader.pdf.test.showMenu",
+                                actions: uiTestMenuActions
+                            )
                                 .padding(.top, 8)
                                 .padding(.trailing, 8)
                         }
