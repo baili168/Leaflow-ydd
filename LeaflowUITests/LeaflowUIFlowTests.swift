@@ -270,6 +270,7 @@ final class LeaflowUIFlowTests: XCTestCase {
             try tap(app.navigationBars["朗读管理"].buttons.element(boundBy: 0))
             try require(app.navigationBars["设置"].waitForExistence(timeout: 30), "TTS source management did not return to Settings.")
 
+            try revealSettingsRow("settings.cache")
             try tap(identifier: "settings.cache")
             try require(app.navigationBars["缓存管理"].waitForExistence(timeout: 30), "Cache management did not open.")
             app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -673,6 +674,25 @@ final class LeaflowUIFlowTests: XCTestCase {
         try require(wait(timeout: 20) {
             self.element(identifier: visibleIdentifier).exists
         }, "The reader test menu trigger did not expose the toolbar.", file: file, line: line)
+    }
+
+    private func revealSettingsRow(_ identifier: String) throws {
+        let settingsList = app.tables.firstMatch
+        for _ in 0..<8 {
+            let row = element(identifier: identifier)
+            if row.exists && row.isHittable { return }
+
+            // SwiftUI List on iOS 15 may not publish a far-off row in the AX
+            // tree until scrolling brings it into the visible/materialized area.
+            if settingsList.exists && settingsList.isHittable {
+                settingsList.swipeUp()
+            } else {
+                app.swipeUp()
+            }
+        }
+
+        let row = element(identifier: identifier)
+        try require(row.exists && row.isHittable, "Settings row did not become visible after bounded scrolling: \(identifier).")
     }
 
     private func turnForwardUntilVisible(_ marker: String, maximumTurns: Int) throws {
