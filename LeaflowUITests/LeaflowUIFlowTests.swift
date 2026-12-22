@@ -115,6 +115,12 @@ final class LeaflowUIFlowTests: XCTestCase {
             try require(wait(timeout: 30) { !self.hasVisibleWebText(self.chapterOne) }, "Chapter one remained visible after the fixture chapter turn.")
             checkpoint("reader-rendered-chapter-two")
             try showReaderMenu(identifier: "reader.test.showMenu", visibleIdentifier: "reader.test.addBookmark")
+            // With the menu visible, edge page turns are disabled but a center
+            // tap remains the documented way to toggle the toolbar closed.
+            let readerSurface = element(identifier: "reader.surface")
+            readerSurface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)).tap()
+            try require(wait(timeout: 15) { !self.element(identifier: "reader.test.addBookmark").exists }, "A center tap did not dismiss the reader menu.")
+            try showReaderMenu(identifier: "reader.test.showMenu", visibleIdentifier: "reader.test.addBookmark")
             try tap(identifier: "reader.test.addBookmark", timeout: 30)
             try tap(identifier: "reader.test.bookmarkList", timeout: 30)
             try require(app.navigationBars["书签"].waitForExistence(timeout: 30), "The reader bookmark list did not open.")

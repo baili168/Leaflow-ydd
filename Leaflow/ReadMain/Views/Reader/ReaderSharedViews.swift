@@ -2503,8 +2503,9 @@ struct ReaderMenuOverlay<TopBar: View, BottomBar: View>: View {
     var body: some View {
         ZStack {
             // 透明背景层：点击空白区域关闭菜单
-            Color.clear
+            Color.black.opacity(0.001)
                 .contentShape(Rectangle())
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea()
                 .onTapGesture {
                     onDismissRequest?()
