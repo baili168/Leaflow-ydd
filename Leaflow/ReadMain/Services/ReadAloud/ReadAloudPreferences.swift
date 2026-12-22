@@ -21,7 +21,7 @@ final class ReadAloudPreferences: ObservableObject {
     // The default Combine publisher reflects over @Published storage at first
     // access. Newer Swift reflection metadata can resolve to a weak symbol on
     // iOS 15; provide the publisher directly for this startup-critical singleton.
-    let objectWillChange = ObservableObjectPublisher()
+    nonisolated(unsafe) let objectWillChange = ObservableObjectPublisher()
 
     private enum Key {
         static let selectedSourceID = "ReadAloudSelectedHttpSourceID"

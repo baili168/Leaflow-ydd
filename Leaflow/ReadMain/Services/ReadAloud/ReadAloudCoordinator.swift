@@ -5,7 +5,7 @@ import Combine
 final class ReadAloudCoordinator: ObservableObject {
     // Keep ObservableObject observation independent of the reflection-based
     // default publisher on older Swift runtimes (notably iOS 15.2).
-    let objectWillChange = ObservableObjectPublisher()
+    nonisolated(unsafe) let objectWillChange = ObservableObjectPublisher()
     private var childObservations: Set<AnyCancellable> = []
 
     static let shared = ReadAloudCoordinator(
