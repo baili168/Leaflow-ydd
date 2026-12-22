@@ -538,11 +538,11 @@ final class LeaflowUIFlowTests: XCTestCase {
                 // current-source Picker as the production fallback, then
                 // re-observe the real row after its state mutation.
                 try tap(selection)
-                let choice = app.buttons[sourceName].firstMatch
+                let choice = app.buttons["UI Loopback TTS"].firstMatch
                 if choice.waitForExistence(timeout: 15) {
                     try tap(choice, timeout: 15)
                 } else {
-                    let textChoice = app.staticTexts[sourceName].firstMatch
+                    let textChoice = app.staticTexts["UI Loopback TTS"].firstMatch
                     try tap(textChoice, timeout: 15)
                 }
             }
@@ -620,10 +620,19 @@ final class LeaflowUIFlowTests: XCTestCase {
         // begins near the center and is intentionally rejected by that gate.
         let surface = element(identifier: "reader.surface")
         try require(surface.waitForExistence(timeout: 30), "The reader surface disappeared before dismissal.")
-        let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.91))
-        let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
-        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: XCUIGestureVelocity.fast, thenHoldForDuration: 0.1)
-        if !wait(timeout: 30) { !self.element(identifier: "reader.surface").exists } {
+        // The page-curl recognizer deliberately rejects its upward dismissal
+        // while the reader menu is showing. Tests often close a bookmark sheet
+        // without also hiding that menu, so go straight to the visible Back
+        // button instead of waiting on a gesture that cannot be recognized.
+        let menuIsOpen = element(identifier: "reader.test.addBookmark").exists
+        var dismissedBySwipe = false
+        if !menuIsOpen {
+            let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.91))
+            let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: XCUIGestureVelocity.fast, thenHoldForDuration: 0.1)
+            dismissedBySwipe = wait(timeout: 10) { !self.element(identifier: "reader.surface").exists }
+        }
+        if !dismissedBySwipe {
             // Legacy simulator swipe injection can miss the production gesture
             // recognizer. Fall back only to the reader's actual visible Close
             // control; do not terminate/relaunch here, because that would mask a
@@ -710,9 +719,7 @@ final class LeaflowUIFlowTests: XCTestCase {
     private func element(identifier: String) -> XCUIElement {
         // Prefer a typed query: app.descendants(.any) forces a complete AX
         // snapshot and can monopolize the legacy simulator's main run loop.
-        if identifier == "reader.surface"
-            || identifier == "localPDF.reader.root"
-            || identifier == "tts.player.status" {
+        if identifier == "reader.surface" || identifier == "localPDF.reader.root" {
             return app.otherElements.matching(identifier: identifier).firstMatch
         }
         if identifier == "reader.test.chapterMarker" {
@@ -722,6 +729,12 @@ final class LeaflowUIFlowTests: XCTestCase {
             return app.segmentedControls.matching(identifier: identifier).firstMatch
         }
         if identifier == "tts.source.selection" {
+            return app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        }
+        if identifier == "tts.player.status" {
+            // This container can be classified as Other, WebView, or StaticText
+            // across XCTest's legacy/modern AX adapters; avoid pinning the
+            // query to an obsolete element type.
             return app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         }
         if identifier.hasPrefix("source.enabled.") || identifier == "reader.settings.dismissSwipe" {

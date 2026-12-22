@@ -247,7 +247,11 @@ struct ReaderView: View {
                         }
                     }
                 }
-                .ignoresSafeArea()
+                // Keep the diagnostic overlay in the same safe-area coordinate
+                // space as ReaderContentSurface's production menu overlay. If
+                // this GeometryReader ignores the safe area, its top inset is
+                // zero and the real Back control is placed underneath the
+                // status bar on iOS 15.
             }
         }
         .lfOnChange(of: showMenu) { _, isShowing in
