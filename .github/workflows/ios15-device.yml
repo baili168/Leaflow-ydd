@@ -73,6 +73,7 @@ jobs:
           python3 scripts/test_ci_rule_fixture.py
           python3 scripts/test_ci_native_fault.py
           python3 scripts/test_book_source_numbers.py
+          python3 scripts/test_read_aloud_observation.py
           bash scripts/test-darwin-image-lookup.sh | tee build/smoke/inflater-lookup.log
       - uses: actions/cache/restore@v5
         id: sim

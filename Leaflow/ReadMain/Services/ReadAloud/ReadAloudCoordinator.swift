@@ -38,11 +38,23 @@ final class ReadAloudCoordinator: ObservableObject {
     private var anchorEventSequence = 0
     #endif
 
-    @Published private(set) var state: ReadAloudPlaybackState = .idle
-    @Published private(set) var activeEngine: ReadAloudEngineSelection?
-    @Published private(set) var currentAnchor: ReadAloudAnchor?
-    @Published private(set) var currentSegmentIndex = 0
-    @Published private(set) var totalSegmentCount = 0
+    // objectWillChange is stored explicitly to avoid older-runtime reflection;
+    // keep @Published changes visible to SwiftUI with an explicit pre-change send.
+    @Published private(set) var state: ReadAloudPlaybackState = .idle {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var activeEngine: ReadAloudEngineSelection? {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var currentAnchor: ReadAloudAnchor? {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var currentSegmentIndex = 0 {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var totalSegmentCount = 0 {
+        willSet { objectWillChange.send() }
+    }
 
     var isSpeaking: Bool { state.isActive }
     var isPreparing: Bool { state == .preparing }

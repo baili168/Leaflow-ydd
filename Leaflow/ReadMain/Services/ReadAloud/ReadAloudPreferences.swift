@@ -37,14 +37,33 @@ final class ReadAloudPreferences: ObservableObject {
 
     private let defaults: UserDefaults
 
-    @Published private(set) var selectedHTTPSourceID: Int64?
-    @Published private(set) var systemVoiceIdentifier: String
-    @Published private(set) var systemRate: Float
-    @Published private(set) var systemPitch: Float
-    @Published private(set) var systemQueueAhead: Int
-    @Published private(set) var httpRate: Float
-    @Published private(set) var httpDownloadAhead: Int
-    @Published private(set) var httpTailTrimMilliseconds: Int
+    // The stored publisher avoids the iOS 15 reflection path. Because that
+    // bypasses ObservableObject's synthesized @Published wiring, explicitly
+    // forward each mutation while retaining the projected $property streams.
+    @Published private(set) var selectedHTTPSourceID: Int64? {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var systemVoiceIdentifier: String {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var systemRate: Float {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var systemPitch: Float {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var systemQueueAhead: Int {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var httpRate: Float {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var httpDownloadAhead: Int {
+        willSet { objectWillChange.send() }
+    }
+    @Published private(set) var httpTailTrimMilliseconds: Int {
+        willSet { objectWillChange.send() }
+    }
 
     let availableSystemVoices: [ReadAloudVoice]
 
