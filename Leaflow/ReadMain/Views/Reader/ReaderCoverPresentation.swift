@@ -18,7 +18,7 @@ struct ReaderCoverPresentationModifier<Item: Identifiable, ReaderContent: View>:
         self.content = content
     }
 
-    func body(content base: ReaderContent) -> some View {
+    func body(content base: Content) -> some View {
         base.background(
             ReaderCoverPresentationAnchor(
                 item: $item,
