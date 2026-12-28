@@ -3,15 +3,15 @@ import UIKit
 
 /// 阅读器全屏呈现：从被点击的书籍位置展开进入阅读器，退出时收回。
 /// 仅替换书架到阅读器的模态呈现，不改变阅读器内部的 SwiftUI dismiss 语义。
-struct ReaderCoverPresentationModifier<Item: Identifiable, ReaderContent: View>: ViewModifier {
-    @Binding var item: Item?
+struct ReaderCoverPresentationModifier: ViewModifier {
+    @Binding var item: BookshelfReaderPresentation?
     let sourceFrame: CGRect?
-    private let content: (Item) -> ReaderContent
+    private let content: (BookshelfReaderPresentation) -> AnyView
 
     init(
-        item: Binding<Item?>,
+        item: Binding<BookshelfReaderPresentation?>,
         sourceFrame: CGRect?,
-        @ViewBuilder content: @escaping (Item) -> ReaderContent
+        content: @escaping (BookshelfReaderPresentation) -> AnyView
     ) {
         self._item = item
         self.sourceFrame = sourceFrame
@@ -32,19 +32,23 @@ struct ReaderCoverPresentationModifier<Item: Identifiable, ReaderContent: View>:
 }
 
 extension View {
-    func readerCoverPresentation<Item: Identifiable, ReaderContent: View>(
-        item: Binding<Item?>,
+    func readerCoverPresentation<ReaderContent: View>(
+        item: Binding<BookshelfReaderPresentation?>,
         sourceFrame: CGRect?,
-        @ViewBuilder content: @escaping (Item) -> ReaderContent
+        @ViewBuilder content: @escaping (BookshelfReaderPresentation) -> ReaderContent
     ) -> some View {
-        modifier(ReaderCoverPresentationModifier(item: item, sourceFrame: sourceFrame, content: content))
+        modifier(ReaderCoverPresentationModifier(
+            item: item,
+            sourceFrame: sourceFrame,
+            content: { AnyView(content($0)) }
+        ))
     }
 }
 
-private struct ReaderCoverPresentationAnchor<Item: Identifiable, ReaderContent: View>: UIViewRepresentable {
-    @Binding var item: Item?
+private struct ReaderCoverPresentationAnchor: UIViewRepresentable {
+    @Binding var item: BookshelfReaderPresentation?
     let sourceFrame: CGRect?
-    let content: (Item) -> ReaderContent
+    let content: (BookshelfReaderPresentation) -> AnyView
 
     func makeCoordinator() -> Coordinator {
         Coordinator(content: content)
@@ -79,12 +83,12 @@ private struct ReaderCoverPresentationAnchor<Item: Identifiable, ReaderContent: 
 
     @MainActor
     final class Coordinator: NSObject, UIViewControllerTransitioningDelegate {
-        var content: (Item) -> ReaderContent
-        private var latestItem: Item?
+        var content: (BookshelfReaderPresentation) -> AnyView
+        private var latestItem: BookshelfReaderPresentation?
         private var latestSourceFrame: CGRect?
-        private var latestBinding: Binding<Item?>?
+        private var latestBinding: Binding<BookshelfReaderPresentation?>?
         private var presentedController: UIHostingController<AnyView>?
-        private var presentedItemID: Item.ID?
+        private var presentedItemID: String?
         private var presentationSourceFrame: CGRect = .zero
         private weak var presentationSourceWindow: UIWindow?
         private var isPresenting = false
@@ -92,12 +96,17 @@ private struct ReaderCoverPresentationAnchor<Item: Identifiable, ReaderContent: 
         private var observerTask: Task<Void, Never>?
         private var retryTask: Task<Void, Never>?
 
-        init(content: @escaping (Item) -> ReaderContent) {
+        init(content: @escaping (BookshelfReaderPresentation) -> AnyView) {
             self.content = content
             super.init()
         }
 
-        func update(item: Item?, sourceFrame: CGRect?, from anchor: UIView, binding: Binding<Item?>) {
+        func update(
+            item: BookshelfReaderPresentation?,
+            sourceFrame: CGRect?,
+            from anchor: UIView,
+            binding: Binding<BookshelfReaderPresentation?>
+        ) {
             latestItem = item
             latestSourceFrame = sourceFrame
             latestBinding = binding
@@ -116,7 +125,7 @@ private struct ReaderCoverPresentationAnchor<Item: Identifiable, ReaderContent: 
             presentIfPossible(item, sourceFrame: latestSourceFrame ?? .zero, from: anchor)
         }
 
-        private func presentIfPossible(_ item: Item, sourceFrame: CGRect, from anchor: UIView) {
+        private func presentIfPossible(_ item: BookshelfReaderPresentation, sourceFrame: CGRect, from anchor: UIView) {
             guard anchor.window != nil else { return }
             guard let presenter = anchor.lfOwningViewController(),
                   presenter.presentedViewController == nil else {
@@ -188,7 +197,7 @@ private struct ReaderCoverPresentationAnchor<Item: Identifiable, ReaderContent: 
             }
         }
 
-        private func finishDismissal(itemID: Item.ID?) {
+        private func finishDismissal(itemID: String?) {
             guard presentedItemID == itemID else { return }
             observerTask?.cancel()
             observerTask = nil
