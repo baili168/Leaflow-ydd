@@ -94,7 +94,13 @@
       doc.style.setProperty("--reader-bottom-padding", "32px");
     }
     const hasBackgroundImage = Boolean(settings.hasBackgroundImage);
+    const textHex = String(settings.textColorHex || "222222").replace(/[^0-9a-fA-F]/g, "");
+    const textRGB = textHex.length >= 6
+      ? [0, 2, 4].map((offset) => parseInt(textHex.slice(offset, offset + 2), 16)).join(", ")
+      : "34, 34, 34";
     doc.style.setProperty("--reader-text-color", `#${settings.textColorHex || "222222"}`);
+    // iOS 15 不支持 color-mix()，用 RGB 通道变量为半透明文字提供兼容回退。
+    doc.style.setProperty("--reader-text-rgb", textRGB);
     doc.style.setProperty("--reader-background-color", hasBackgroundImage ? "transparent" : `#${settings.backgroundColorHex || "FFFFFF"}`);
     doc.style.setProperty("--reader-align", settings.textAlign || "justify");
 

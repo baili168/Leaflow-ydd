@@ -39,6 +39,7 @@ private struct BookshelfPresentationsModifier: ViewModifier {
     @Binding var isEditing: Bool
     @Binding var selectedBooks: Set<String>
     @Binding var readingItem: BookshelfItem?
+    @Binding var readerSourceFrame: CGRect?
     @Binding var refreshFailed: (total: Int, failed: Int)?
     @Binding var showRefreshResult: Bool
     @Binding var showAddGroup: Bool
@@ -143,13 +144,13 @@ private struct BookshelfPresentationsModifier: ViewModifier {
                     readerPresentation = presentation
                 }
             }
-            .fullScreenCover(item: Binding(
+            .readerCoverPresentation(item: Binding(
                 get: { readerPresentation },
                 set: { presentation in
                     readerPresentation = presentation
                     if presentation == nil { readingItem = nil }
                 }
-            )) { presentation in
+            ), sourceFrame: readerSourceFrame) { presentation in
                 switch presentation.item {
                 case .network(let book):
                     ReaderRouter(book: book, preparedTextReader: presentation.textReader)
@@ -297,6 +298,7 @@ extension View {
         isEditing: Binding<Bool>,
         selectedBooks: Binding<Set<String>>,
         readingItem: Binding<BookshelfItem?>,
+        readerSourceFrame: Binding<CGRect?>,
         refreshFailed: Binding<(total: Int, failed: Int)?>,
         showRefreshResult: Binding<Bool>,
         showAddGroup: Binding<Bool>,
@@ -323,6 +325,7 @@ extension View {
             isEditing: isEditing,
             selectedBooks: selectedBooks,
             readingItem: readingItem,
+            readerSourceFrame: readerSourceFrame,
             refreshFailed: refreshFailed,
             showRefreshResult: showRefreshResult,
             showAddGroup: showAddGroup,

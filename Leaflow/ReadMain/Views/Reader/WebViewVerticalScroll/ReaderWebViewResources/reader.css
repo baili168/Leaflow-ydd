@@ -229,7 +229,7 @@ body {
 
 .hot-review-text {
   min-width: 0;
-  color: color-mix(in srgb, var(--reader-text-color) 86%, transparent);
+  color: rgba(var(--reader-text-rgb, 34, 34, 34), 0.86);
   font-size: calc(var(--reader-font-size) * 0.65);
   line-height: 1.35;
   overflow: hidden;
@@ -258,7 +258,7 @@ body {
 }
 
 .chapter-end-title {
-  color: color-mix(in srgb, var(--reader-text-color) 62%, transparent);
+  color: rgba(var(--reader-text-rgb, 34, 34, 34), 0.62);
   font-size: calc(var(--reader-font-size) * 0.65);
   font-weight: 600;
 }
@@ -296,7 +296,7 @@ body {
 
 .chapter-end-name {
   min-width: 0;
-  color: color-mix(in srgb, var(--reader-text-color) 56%, transparent);
+  color: rgba(var(--reader-text-rgb, 34, 34, 34), 0.56);
   font-size: calc(var(--reader-font-size) * 0.62);
   font-weight: 550;
   overflow: hidden;
@@ -308,15 +308,15 @@ body {
   flex: 0 0 auto;
   padding: 2px 7px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--reader-text-color) 6%, transparent);
-  color: color-mix(in srgb, var(--reader-text-color) 42%, transparent);
+  background: rgba(var(--reader-text-rgb, 34, 34, 34), 0.06);
+  color: rgba(var(--reader-text-rgb, 34, 34, 34), 0.42);
   font-size: 10px;
   line-height: 1.4;
 }
 
 .chapter-end-body {
   display: -webkit-box;
-  color: color-mix(in srgb, var(--reader-text-color) 82%, transparent);
+  color: rgba(var(--reader-text-rgb, 34, 34, 34), 0.82);
   font-size: calc(var(--reader-font-size) * 0.62);
   line-height: 1.45;
   overflow: hidden;
@@ -366,7 +366,7 @@ body {
 
 .author-body {
   display: -webkit-box;
-  color: color-mix(in srgb, var(--reader-text-color) 84%, transparent);
+  color: rgba(var(--reader-text-rgb, 34, 34, 34), 0.84);
   font-size: calc(var(--reader-font-size) * 0.66);
   line-height: 1.45;
   overflow: hidden;

@@ -10,6 +10,7 @@
   const MAX_RULE_MS = 150;
   const USER_FLAGS = "imsuv";
   const HOISTED_AT_RULES = ["@keyframes", "@-webkit-keyframes", "@font-face", "@property", "@counter-style"];
+  const CONDITIONAL_AT_RULES = ["@media", "@supports", "@document", "@-webkit-document", "@container", "@layer"];
 
   const state = {
     rules: [],
@@ -161,10 +162,289 @@
     return source.length;
   }
 
+  // MARK: - 旧 WebKit 兼容编译
+  // 内置样式与编辑器示例使用 light-dark() 和 CSS 嵌套，它们在 iOS 15 的 WebKit 上
+  // 会被整条忽略。这里在注入前按当前主题取值并展开嵌套，生成的仍是普通扁平 CSS。
+
+  function isIdentChar(ch) {
+    return !!ch && /[a-zA-Z0-9_-]/.test(ch);
+  }
+
+  function stripCSSComments(source) {
+    let out = "";
+    let i = 0;
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === "/" && source[i + 1] === "*") {
+        const end = source.indexOf("*/", i + 2);
+        i = end === -1 ? source.length : end + 2;
+        continue;
+      }
+      if (ch === "\"" || ch === "'") {
+        const end = skipString(source, i);
+        out += source.slice(i, end);
+        i = end;
+        continue;
+      }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  }
+
+  function findMatchingParen(source, openIndex) {
+    let depth = 0;
+    let i = openIndex;
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === "\"" || ch === "'") { i = skipString(source, i); continue; }
+      if (ch === "(") depth += 1;
+      else if (ch === ")") {
+        depth -= 1;
+        if (depth === 0) return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  function findMatchingBrace(source, openIndex) {
+    let depth = 0;
+    let i = openIndex;
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === "\"" || ch === "'") { i = skipString(source, i); continue; }
+      if (ch === "{") depth += 1;
+      else if (ch === "}") {
+        depth -= 1;
+        if (depth === 0) return i;
+      }
+      i += 1;
+    }
+    return source.length - 1;
+  }
+
+  function splitTopLevel(text, delimiter) {
+    const parts = [];
+    let start = 0;
+    let depth = 0;
+    let i = 0;
+    while (i < text.length) {
+      const ch = text[i];
+      if (ch === "\"" || ch === "'") { i = skipString(text, i); continue; }
+      if (ch === "(" || ch === "[") depth += 1;
+      else if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
+      else if (ch === delimiter && depth === 0) {
+        parts.push(text.slice(start, i));
+        start = i + 1;
+      }
+      i += 1;
+    }
+    parts.push(text.slice(start));
+    return parts;
+  }
+
+  function resolveLightDark(css, isDark) {
+    const source = String(css || "");
+    let out = "";
+    let i = 0;
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === "\"" || ch === "'") {
+        const end = skipString(source, i);
+        out += source.slice(i, end);
+        i = end;
+        continue;
+      }
+      if (source.startsWith("light-dark", i) && !isIdentChar(source[i - 1])) {
+        let j = i + "light-dark".length;
+        while (j < source.length && /\s/.test(source[j])) j += 1;
+        if (source[j] === "(") {
+          const close = findMatchingParen(source, j);
+          if (close !== -1) {
+            const parts = splitTopLevel(source.slice(j + 1, close), ",");
+            if (parts.length === 2) {
+              out += resolveLightDark((isDark ? parts[1] : parts[0]).trim(), isDark);
+              i = close + 1;
+              continue;
+            }
+          }
+        }
+      }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  }
+
+  function hasNestingParent(selector) {
+    let i = 0;
+    while (i < selector.length) {
+      const ch = selector[i];
+      if (ch === "\"" || ch === "'") { i = skipString(selector, i); continue; }
+      if (ch === "&") return true;
+      i += 1;
+    }
+    return false;
+  }
+
+  function replaceNestingParent(selector, parent) {
+    let out = "";
+    let i = 0;
+    while (i < selector.length) {
+      const ch = selector[i];
+      if (ch === "\"" || ch === "'") {
+        const end = skipString(selector, i);
+        out += selector.slice(i, end);
+        i = end;
+        continue;
+      }
+      if (ch === "&") { out += parent; i += 1; continue; }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  }
+
+  function combineSelectors(parentSelectors, prelude) {
+    const children = splitTopLevel(prelude, ",").map((part) => part.trim()).filter(Boolean);
+    if (!parentSelectors || !parentSelectors.length) return children;
+    const result = [];
+    for (const parent of parentSelectors) {
+      for (const child of children) {
+        result.push(hasNestingParent(child) ? replaceNestingParent(child, parent) : `${parent} ${child}`);
+      }
+    }
+    return result;
+  }
+
+  function flattenCSSBlock(body, parentSelectors, output) {
+    let i = 0;
+    let token = "";
+    let parenDepth = 0;
+    let declarations = [];
+
+    const flushDeclarations = () => {
+      const text = declarations.join(" ").trim();
+      declarations = [];
+      if (!text) return;
+      if (parentSelectors && parentSelectors.length) {
+        output.push(`${parentSelectors.join(", ")} {\n${text}\n}`);
+      } else {
+        output.push(text);
+      }
+    };
+
+    while (i < body.length) {
+      const ch = body[i];
+      if (ch === "\"" || ch === "'") {
+        const end = skipString(body, i);
+        token += body.slice(i, end);
+        i = end;
+        continue;
+      }
+      if (ch === "(" || ch === "[") { parenDepth += 1; token += ch; i += 1; continue; }
+      if (ch === ")" || ch === "]") { parenDepth = Math.max(0, parenDepth - 1); token += ch; i += 1; continue; }
+      if (parenDepth === 0 && ch === ";") {
+        token += ";";
+        if (token.trim()) declarations.push(token.trim());
+        token = "";
+        i += 1;
+        continue;
+      }
+      if (parenDepth === 0 && ch === "{") {
+        const prelude = token.trim();
+        token = "";
+        const close = findMatchingBrace(body, i);
+        const inner = body.slice(i + 1, close);
+        i = close + 1;
+        if (!prelude) continue;
+        flushDeclarations();
+        if (prelude.startsWith("@")) {
+          if (CONDITIONAL_AT_RULES.some((name) => prelude.toLowerCase().startsWith(name))) {
+            const nested = [];
+            flattenCSSBlock(inner, parentSelectors, nested);
+            if (nested.length) output.push(`${prelude} {\n${nested.join("\n")}\n}`);
+          } else {
+            output.push(`${prelude} {\n${inner}\n}`);
+          }
+        } else {
+          const selectors = combineSelectors(parentSelectors, prelude);
+          if (selectors.length) flattenCSSBlock(inner, selectors, output);
+        }
+        continue;
+      }
+      token += ch;
+      i += 1;
+    }
+    if (token.trim()) declarations.push(token.trim());
+    flushDeclarations();
+  }
+
+  function compileTopLevelCSS(source, output) {
+    let i = 0;
+    let token = "";
+    let parenDepth = 0;
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === "\"" || ch === "'") {
+        const end = skipString(source, i);
+        token += source.slice(i, end);
+        i = end;
+        continue;
+      }
+      if (ch === "(" || ch === "[") { parenDepth += 1; token += ch; i += 1; continue; }
+      if (ch === ")" || ch === "]") { parenDepth = Math.max(0, parenDepth - 1); token += ch; i += 1; continue; }
+      if (parenDepth === 0 && ch === ";") {
+        const statement = token.trim();
+        token = "";
+        if (statement.startsWith("@")) output.push(`${statement};`);
+        i += 1;
+        continue;
+      }
+      if (parenDepth === 0 && ch === "{") {
+        const prelude = token.trim();
+        token = "";
+        const close = findMatchingBrace(source, i);
+        const inner = source.slice(i + 1, close);
+        i = close + 1;
+        if (!prelude) continue;
+        if (prelude.startsWith("@")) {
+          if (CONDITIONAL_AT_RULES.some((name) => prelude.toLowerCase().startsWith(name))) {
+            const nested = [];
+            compileTopLevelCSS(inner, nested);
+            if (nested.length) output.push(`${prelude} {\n${nested.join("\n")}\n}`);
+          } else {
+            output.push(`${prelude} {\n${inner}\n}`);
+          }
+        } else {
+          const selectors = splitTopLevel(prelude, ",").map((part) => part.trim()).filter(Boolean);
+          flattenCSSBlock(inner, selectors, output);
+        }
+        continue;
+      }
+      token += ch;
+      i += 1;
+    }
+    const trailing = token.trim();
+    if (trailing.startsWith("@")) output.push(`${trailing};`);
+  }
+
   function styleCSS(style) {
     const { hoisted, nested } = splitHoistedCSS(style.css);
-    const body = nested.trim();
-    return `${hoisted}${body ? `.${styleClass(style.id)} {\n${body}\n}` : ""}`;
+    const output = [];
+    const cleanHoisted = stripCSSComments(hoisted);
+    if (cleanHoisted.trim()) output.push(resolveLightDark(cleanHoisted, state.isDark));
+    const resolvedNested = resolveLightDark(stripCSSComments(nested), state.isDark);
+    flattenCSSBlock(resolvedNested, [`.${styleClass(style.id)}`], output);
+    return output.join("\n");
+  }
+
+  function bodyCSS(css) {
+    const output = [];
+    const resolved = resolveLightDark(stripCSSComments(String(css || "")), state.isDark);
+    compileTopLevelCSS(resolved, output);
+    return output.join("\n");
   }
 
   // MARK: - 设置
@@ -179,7 +459,7 @@
     syncStyleNode(doc, "reader-ext-font-face", settings.extFontFaceCSS || "");
     // 顺序：样式（嵌套在 .hls-<id>）→ 正文片段（顶层 CSS，可覆盖前者）
     syncSheets(doc, "hlStyle", (settings.highlightStyles || []).map((style) => [sanitizeId(style.id), styleCSS(style)]));
-    syncSheets(doc, "hlBody", (settings.bodyStyles || []).map((body) => [sanitizeId(body.id), String(body.css || "")]));
+    syncSheets(doc, "hlBody", (settings.bodyStyles || []).map((body) => [sanitizeId(body.id), bodyCSS(body.css)]));
   }
 
   function syncStyleNode(doc, id, css) {
@@ -556,6 +836,8 @@
     _setRules(rules) { state.rules = compileRules(rules); },
     _splitHoistedCSS: splitHoistedCSS,
     _styleCSS: styleCSS,
+    _bodyCSS: bodyCSS,
+    _resolveLightDark: resolveLightDark,
     _normalizeFlags: normalizeFlags
   };
 });

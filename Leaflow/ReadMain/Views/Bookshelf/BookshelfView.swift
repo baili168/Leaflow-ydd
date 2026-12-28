@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import Combine
 
 extension UTType {
     static let qireaderEPUB = UTType(filenameExtension: "epub")
@@ -90,6 +91,19 @@ private struct BookshelfDisplayItem: Identifiable {
     var id: String { item.id }
 }
 
+private struct BookshelfItemFramePreferenceKey: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
+/// 仅缓存布局坐标，不参与 SwiftUI 状态发布，避免滚动时反复触发书架重绘。
+private final class BookshelfItemFrameStore: ObservableObject {
+    var frames: [String: CGRect] = [:]
+}
+
 struct BookshelfView: View {
     @EnvironmentObject private var bookService: BookService
     @EnvironmentObject private var localBookService: LocalBookService
@@ -103,6 +117,8 @@ struct BookshelfView: View {
     @State private var isEditing = false
     @State private var selectedBooks: Set<String> = []
     @State private var readingItem: BookshelfItem? = nil
+    @State private var readerSourceFrame: CGRect?
+    @StateObject private var itemFrameStore = BookshelfItemFrameStore()
     @State private var refreshFailed: (total: Int, failed: Int)?
     @State private var showRefreshResult = false
     @State private var showAddGroup = false
@@ -162,6 +178,9 @@ struct BookshelfView: View {
         LFNavigationStack {
             bookshelfChrome
             .id(shelfRefreshToken)
+            .onPreferenceChange(BookshelfItemFramePreferenceKey.self) { frames in
+                itemFrameStore.frames = frames
+            }
             #if targetEnvironment(simulator)
             .onAppear {
                 LaunchProbe.record("shelf")
@@ -192,6 +211,7 @@ struct BookshelfView: View {
                 isEditing: $isEditing,
                 selectedBooks: $selectedBooks,
                 readingItem: $readingItem,
+                readerSourceFrame: $readerSourceFrame,
                 refreshFailed: $refreshFailed,
                 showRefreshResult: $showRefreshResult,
                 showAddGroup: $showAddGroup,
@@ -667,34 +687,37 @@ struct BookshelfView: View {
 
     @ViewBuilder
     private func recommendationCard(for displayItem: BookshelfDisplayItem) -> some View {
-        switch displayItem.item {
-        case .network(let book):
-            BookCardItem(
-                book: book,
-                defaultCoverVariant: displayItem.defaultCoverVariant,
-                isSelected: false,
-                isEditing: false,
-                reservesDetailRowSpace: true,
-                listCardHeight: bookshelfListCardHeight,
-                showsTags: bookshelfShowsTags,
-                onDelete: { deleteBook(book) },
-                onOpenReader: { openReader(item: .network($0)) }
-            ) {}
-            .modifier(ContinueReadingCardScaleModifier(cardHeight: bookshelfListCardHeight))
-        case .local(let book):
-            LocalBookCardItem(
-                book: book,
-                defaultCoverVariant: displayItem.defaultCoverVariant,
-                isSelected: false,
-                isEditing: false,
-                reservesDetailRowSpace: true,
-                listCardHeight: bookshelfListCardHeight,
-                showsTags: bookshelfShowsTags,
-                onTap: nil,
-                onOpenReader: { openReader(item: .local(book)) }
-            )
-            .modifier(ContinueReadingCardScaleModifier(cardHeight: bookshelfListCardHeight))
+        Group {
+            switch displayItem.item {
+            case .network(let book):
+                BookCardItem(
+                    book: book,
+                    defaultCoverVariant: displayItem.defaultCoverVariant,
+                    isSelected: false,
+                    isEditing: false,
+                    reservesDetailRowSpace: true,
+                    listCardHeight: bookshelfListCardHeight,
+                    showsTags: bookshelfShowsTags,
+                    onDelete: { deleteBook(book) },
+                    onOpenReader: { openReader(item: .network($0)) }
+                ) {}
+                .modifier(ContinueReadingCardScaleModifier(cardHeight: bookshelfListCardHeight))
+            case .local(let book):
+                LocalBookCardItem(
+                    book: book,
+                    defaultCoverVariant: displayItem.defaultCoverVariant,
+                    isSelected: false,
+                    isEditing: false,
+                    reservesDetailRowSpace: true,
+                    listCardHeight: bookshelfListCardHeight,
+                    showsTags: bookshelfShowsTags,
+                    onTap: nil,
+                    onOpenReader: { openReader(item: .local(book)) }
+                )
+                .modifier(ContinueReadingCardScaleModifier(cardHeight: bookshelfListCardHeight))
+            }
         }
+        .trackingBookshelfFrame(for: displayItem.id)
     }
 
     /// 网格行视图
@@ -716,6 +739,7 @@ struct BookshelfView: View {
     // MARK: - 打开阅读器（进入前更新排序，退出时不再重排）
 
     private func openReader(item: BookshelfItem) {
+        readerSourceFrame = itemFrameStore.frames[item.id]
         // 如果上次 readingItem 未被正确清除（换源后 sheet 动画冲突导致 fullScreenCover 未弹出），
         // 先重置为 nil，再延迟设置新值以确保 SwiftUI 检测到变化
         if readingItem != nil {
@@ -744,65 +768,71 @@ struct BookshelfView: View {
     /// 网格单元格
     @ViewBuilder
     private func gridItemView(for displayItem: BookshelfDisplayItem) -> some View {
-        switch displayItem.item {
-        case .network(let book):
-            BookGridItem(
-                book: book,
-                defaultCoverVariant: displayItem.defaultCoverVariant,
-                isSelected: selectedBooks.contains(displayItem.id),
-                isEditing: isEditing,
-                onDelete: { deleteBook(book) },
-                onOpenReader: { openReader(item: .network($0)) }
-            ) {
-                if isEditing { toggleSelection(displayItem.id) }
+        Group {
+            switch displayItem.item {
+            case .network(let book):
+                BookGridItem(
+                    book: book,
+                    defaultCoverVariant: displayItem.defaultCoverVariant,
+                    isSelected: selectedBooks.contains(displayItem.id),
+                    isEditing: isEditing,
+                    onDelete: { deleteBook(book) },
+                    onOpenReader: { openReader(item: .network($0)) }
+                ) {
+                    if isEditing { toggleSelection(displayItem.id) }
+                }
+                .accessibilityIdentifier("bookshelf.book." + book.bookname)
+            case .local(let book):
+                LocalBookGridItem(
+                    book: book,
+                    defaultCoverVariant: displayItem.defaultCoverVariant,
+                    isSelected: selectedBooks.contains(displayItem.id),
+                    isEditing: isEditing,
+                    onTap: { if isEditing { toggleSelection(displayItem.id) } },
+                    onOpenReader: { openReader(item: .local(book)) }
+                )
+                .accessibilityIdentifier("bookshelf.book." + book.title)
             }
-            .accessibilityIdentifier("bookshelf.book." + book.bookname)
-        case .local(let book):
-            LocalBookGridItem(
-                book: book,
-                defaultCoverVariant: displayItem.defaultCoverVariant,
-                isSelected: selectedBooks.contains(displayItem.id),
-                isEditing: isEditing,
-                onTap: { if isEditing { toggleSelection(displayItem.id) } },
-                onOpenReader: { openReader(item: .local(book)) }
-            )
-            .accessibilityIdentifier("bookshelf.book." + book.title)
         }
+        .trackingBookshelfFrame(for: displayItem.id)
     }
 
     /// 列表单元格
     @ViewBuilder
     private func listItemView(for displayItem: BookshelfDisplayItem) -> some View {
-        switch displayItem.item {
-        case .network(let book):
-            BookCardItem(
-                book: book,
-                defaultCoverVariant: displayItem.defaultCoverVariant,
-                isSelected: selectedBooks.contains(displayItem.id),
-                isEditing: isEditing,
-                reservesDetailRowSpace: true,
-                listCardHeight: bookshelfListCardHeight,
-                showsTags: bookshelfShowsTags,
-                onDelete: { deleteBook(book) },
-                onOpenReader: { openReader(item: .network($0)) }
-            ) {
-                if isEditing { toggleSelection(displayItem.id) }
+        Group {
+            switch displayItem.item {
+            case .network(let book):
+                BookCardItem(
+                    book: book,
+                    defaultCoverVariant: displayItem.defaultCoverVariant,
+                    isSelected: selectedBooks.contains(displayItem.id),
+                    isEditing: isEditing,
+                    reservesDetailRowSpace: true,
+                    listCardHeight: bookshelfListCardHeight,
+                    showsTags: bookshelfShowsTags,
+                    onDelete: { deleteBook(book) },
+                    onOpenReader: { openReader(item: .network($0)) }
+                ) {
+                    if isEditing { toggleSelection(displayItem.id) }
+                }
+                .accessibilityIdentifier("bookshelf.book." + book.bookname)
+            case .local(let book):
+                LocalBookCardItem(
+                    book: book,
+                    defaultCoverVariant: displayItem.defaultCoverVariant,
+                    isSelected: selectedBooks.contains(displayItem.id),
+                    isEditing: isEditing,
+                    reservesDetailRowSpace: true,
+                    listCardHeight: bookshelfListCardHeight,
+                    showsTags: bookshelfShowsTags,
+                    onTap: { if isEditing { toggleSelection(displayItem.id) } },
+                    onOpenReader: { openReader(item: .local(book)) }
+                )
+                .accessibilityIdentifier("bookshelf.book." + book.title)
             }
-            .accessibilityIdentifier("bookshelf.book." + book.bookname)
-        case .local(let book):
-            LocalBookCardItem(
-                book: book,
-                defaultCoverVariant: displayItem.defaultCoverVariant,
-                isSelected: selectedBooks.contains(displayItem.id),
-                isEditing: isEditing,
-                reservesDetailRowSpace: true,
-                listCardHeight: bookshelfListCardHeight,
-                showsTags: bookshelfShowsTags,
-                onTap: { if isEditing { toggleSelection(displayItem.id) } },
-                onOpenReader: { openReader(item: .local(book)) }
-            )
-            .accessibilityIdentifier("bookshelf.book." + book.title)
         }
+        .trackingBookshelfFrame(for: displayItem.id)
     }
 
     private func defaultCoverVariants(for items: [BookshelfItem]) -> [Int?] {
@@ -960,6 +990,19 @@ private struct ContinueReadingCardScaleModifier: ViewModifier {
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: sourceWidth * scale, height: sourceHeight * scale, alignment: .topLeading)
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius * scale, style: .continuous))
+    }
+}
+
+private extension View {
+    func trackingBookshelfFrame(for id: String) -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: BookshelfItemFramePreferenceKey.self,
+                    value: [id: proxy.frame(in: .global)]
+                )
+            }
+        )
     }
 }
 
