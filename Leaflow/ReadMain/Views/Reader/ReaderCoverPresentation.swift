@@ -3,22 +3,22 @@ import UIKit
 
 /// 阅读器全屏呈现：从被点击的书籍位置展开进入阅读器，退出时收回。
 /// 仅替换书架到阅读器的模态呈现，不改变阅读器内部的 SwiftUI dismiss 语义。
-struct ReaderCoverPresentationModifier<Item: Identifiable, Content: View>: ViewModifier {
+struct ReaderCoverPresentationModifier<Item: Identifiable, ReaderContent: View>: ViewModifier {
     @Binding var item: Item?
     let sourceFrame: CGRect?
-    private let content: (Item) -> Content
+    private let content: (Item) -> ReaderContent
 
     init(
         item: Binding<Item?>,
         sourceFrame: CGRect?,
-        @ViewBuilder content: @escaping (Item) -> Content
+        @ViewBuilder content: @escaping (Item) -> ReaderContent
     ) {
         self._item = item
         self.sourceFrame = sourceFrame
         self.content = content
     }
 
-    func body(content base: Content) -> some View {
+    func body(content base: ReaderContent) -> some View {
         base.background(
             ReaderCoverPresentationAnchor(
                 item: $item,
@@ -32,19 +32,19 @@ struct ReaderCoverPresentationModifier<Item: Identifiable, Content: View>: ViewM
 }
 
 extension View {
-    func readerCoverPresentation<Item: Identifiable, Content: View>(
+    func readerCoverPresentation<Item: Identifiable, ReaderContent: View>(
         item: Binding<Item?>,
         sourceFrame: CGRect?,
-        @ViewBuilder content: @escaping (Item) -> Content
+        @ViewBuilder content: @escaping (Item) -> ReaderContent
     ) -> some View {
         modifier(ReaderCoverPresentationModifier(item: item, sourceFrame: sourceFrame, content: content))
     }
 }
 
-private struct ReaderCoverPresentationAnchor<Item: Identifiable, Content: View>: UIViewRepresentable {
+private struct ReaderCoverPresentationAnchor<Item: Identifiable, ReaderContent: View>: UIViewRepresentable {
     @Binding var item: Item?
     let sourceFrame: CGRect?
-    let content: (Item) -> Content
+    let content: (Item) -> ReaderContent
 
     func makeCoordinator() -> Coordinator {
         Coordinator(content: content)
@@ -79,7 +79,7 @@ private struct ReaderCoverPresentationAnchor<Item: Identifiable, Content: View>:
 
     @MainActor
     final class Coordinator: NSObject, UIViewControllerTransitioningDelegate {
-        var content: (Item) -> Content
+        var content: (Item) -> ReaderContent
         private var latestItem: Item?
         private var latestSourceFrame: CGRect?
         private var latestBinding: Binding<Item?>?
@@ -92,7 +92,7 @@ private struct ReaderCoverPresentationAnchor<Item: Identifiable, Content: View>:
         private var observerTask: Task<Void, Never>?
         private var retryTask: Task<Void, Never>?
 
-        init(content: @escaping (Item) -> Content) {
+        init(content: @escaping (Item) -> ReaderContent) {
             self.content = content
             super.init()
         }
