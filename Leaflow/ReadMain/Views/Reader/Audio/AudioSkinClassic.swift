@@ -10,7 +10,7 @@ struct AudioSkinClassic: View {
     @Binding var showChapterList: Bool
     @Binding var showChangeSource: Bool
     @Binding var showAddToBookshelf: Bool
-    let dismiss: DismissAction
+    let dismiss: () -> Void
 
     private let accent = Color(red: 0.92, green: 0.28, blue: 0.25)
 

@@ -8,7 +8,7 @@ struct AudioSkinApple: View {
     @Binding var showChapterList: Bool
     @Binding var showChangeSource: Bool
     @Binding var showAddToBookshelf: Bool
-    let dismiss: DismissAction
+    let dismiss: () -> Void
 
     private var isPlaying: Bool { vm.audioService.isPlaying && !vm.audioService.isPaused }
     private var skin: AudioPlayerSkin { AudioPlayerSkin(rawValue: skinRaw) ?? .apple }

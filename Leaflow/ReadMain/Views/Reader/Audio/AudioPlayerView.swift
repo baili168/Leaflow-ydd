@@ -29,7 +29,7 @@ struct AudioPlayerView: View {
                                  showChapterList: $showChapterList,
                                  showChangeSource: $showChangeSource,
                                  showAddToBookshelf: $showAddToBookshelfAlert,
-                                 dismiss: { closeReaderPresentation() })
+                                 dismiss: closeReaderPresentation)
                     // 经典皮肤固定浅色外观，不随系统深浅色变化
                     .environment(\.appThemeColorSchemeOverride, .light)
                     .environment(\.colorScheme, .light)
@@ -38,7 +38,7 @@ struct AudioPlayerView: View {
                                showChapterList: $showChapterList,
                                showChangeSource: $showChangeSource,
                                showAddToBookshelf: $showAddToBookshelfAlert,
-                               dismiss: { closeReaderPresentation() })
+                               dismiss: closeReaderPresentation)
             }
         }
         .navigationBarHidden(true)

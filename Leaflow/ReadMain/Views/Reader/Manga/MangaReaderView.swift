@@ -48,7 +48,7 @@ struct MangaReaderView: View {
             showBookDetail: $showBookDetail,
             showAddToBookshelfAlert: $showAddToBookshelfAlert,
             loginSource: $loginSource,
-            dismiss: dismiss.callAsFunction
+            dismiss: { closeReaderPresentation() }
         ))
         .modifier(MangaReaderAppLifecycleModifier(vm: vm))
         .modifier(GlobalJSToastModifier())
@@ -600,17 +600,14 @@ private struct MangaReaderPresentationsModifier: ViewModifier {
             } message: {
                 Text("是否将《\(vm.book.bookname)》加入书架？")
             }
+            .environment(\.readerCoverDismiss, nil)
     }
 
     private func addBookAndDismiss() {
         vm.addBookToBookshelf()
-            closeReaderPresentation()
-        }
+        dismiss()
     }
-
-    private func closeReaderPresentation() {
-        dismissReaderPresentation(dismiss, coverDismiss: readerCoverDismiss)
-    }
+}
 
 @MainActor
 private struct MangaReaderAppLifecycleModifier: ViewModifier {
