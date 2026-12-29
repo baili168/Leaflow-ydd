@@ -19,6 +19,7 @@ struct MangaReaderView: View {
     @State private var menuOverlayResetID = 0
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.readerCoverDismiss) private var readerCoverDismiss
     @Environment(\.colorScheme) private var colorScheme
 
     init(book: Book) {
@@ -153,7 +154,7 @@ struct MangaReaderView: View {
         ReaderErrorView(
             textColor: .primary,
             message: message,
-            onDismiss: { dismiss() }
+            onDismiss: { closeReaderPresentation() }
         ) {
             VStack(spacing: 12) {
                 ReaderRetryButton { Task { await vm.loadBook() } }
@@ -497,8 +498,12 @@ struct MangaReaderView: View {
         if vm.shouldPromptAddToBookshelf() {
             showAddToBookshelfAlert = true
         } else {
-            dismiss()
+            closeReaderPresentation()
         }
+    }
+
+    private func closeReaderPresentation() {
+        dismissReaderPresentation(dismiss, coverDismiss: readerCoverDismiss)
     }
 }
 
@@ -599,9 +604,13 @@ private struct MangaReaderPresentationsModifier: ViewModifier {
 
     private func addBookAndDismiss() {
         vm.addBookToBookshelf()
-        dismiss()
+            closeReaderPresentation()
+        }
     }
-}
+
+    private func closeReaderPresentation() {
+        dismissReaderPresentation(dismiss, coverDismiss: readerCoverDismiss)
+    }
 
 @MainActor
 private struct MangaReaderAppLifecycleModifier: ViewModifier {

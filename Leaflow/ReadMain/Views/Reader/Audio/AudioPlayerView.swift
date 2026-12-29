@@ -15,6 +15,7 @@ struct AudioPlayerView: View {
     private var skin: AudioPlayerSkin { AudioPlayerSkin(rawValue: skinRaw) ?? .classic }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.readerCoverDismiss) private var readerCoverDismiss
 
     init(book: Book) {
         _vm = StateObject(wrappedValue: AudioPlayerSessionStore.shared.viewModel(for: book))
@@ -28,7 +29,7 @@ struct AudioPlayerView: View {
                                  showChapterList: $showChapterList,
                                  showChangeSource: $showChangeSource,
                                  showAddToBookshelf: $showAddToBookshelfAlert,
-                                 dismiss: dismiss)
+                                 dismiss: { closeReaderPresentation() })
                     // 经典皮肤固定浅色外观，不随系统深浅色变化
                     .environment(\.appThemeColorSchemeOverride, .light)
                     .environment(\.colorScheme, .light)
@@ -37,7 +38,7 @@ struct AudioPlayerView: View {
                                showChapterList: $showChapterList,
                                showChangeSource: $showChangeSource,
                                showAddToBookshelf: $showAddToBookshelfAlert,
-                               dismiss: dismiss)
+                               dismiss: { closeReaderPresentation() })
             }
         }
         .navigationBarHidden(true)
@@ -80,6 +81,10 @@ struct AudioPlayerView: View {
             vm.saveProgress()
         }
         .modifier(GlobalJSToastModifier())
+    }
+
+    private func closeReaderPresentation() {
+        dismissReaderPresentation(dismiss, coverDismiss: readerCoverDismiss)
     }
 }
 

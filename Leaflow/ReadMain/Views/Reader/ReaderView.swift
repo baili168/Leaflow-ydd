@@ -85,6 +85,7 @@ struct ReaderView: View {
     @State private var replaceRuleDraft: ReaderReplaceRuleDraft?
     
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.readerCoverDismiss) private var readerCoverDismiss
     @Environment(\.colorScheme) private var colorScheme
 
     private var readerColorScheme: ColorScheme {
@@ -146,7 +147,7 @@ struct ReaderView: View {
         .readerAuxiliaryPresentations(
             vm: vm,
             openableUrl: openableUrl,
-            dismissReader: { dismiss() },
+            dismissReader: { closeReaderPresentation() },
             commentBrowserSheet: { request, source in
                 readerCommentBrowserSheet(request: request, source: source)
             },
@@ -356,8 +357,12 @@ struct ReaderView: View {
         } else if triggeredByGesture {
             performGestureDismiss()
         } else {
-            dismiss()
+            closeReaderPresentation()
         }
+    }
+
+    private func closeReaderPresentation() {
+        dismissReaderPresentation(dismiss, coverDismiss: readerCoverDismiss)
     }
 
     private func updateGestureDismissProgress(_ state: ReaderGestureDismissState) {
@@ -378,7 +383,7 @@ struct ReaderView: View {
         guard !isCompletingGestureDismiss else { return }
         isCompletingGestureDismiss = true
         gestureDismissController.complete {
-            dismiss()
+            closeReaderPresentation()
         }
     }
 

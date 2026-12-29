@@ -14,6 +14,7 @@ struct LocalPDFReaderView: View {
     @State private var menuOverlayResetID = 0
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.readerCoverDismiss) private var readerCoverDismiss
 
     private var uiTestMenuActions: [ReaderUITestAction] {
         guard ProcessInfo.processInfo.environment["LEAFLOW_UI_DIAGNOSTICS"] == "1" else { return [] }
@@ -405,7 +406,7 @@ struct LocalPDFReaderView: View {
 
     private func handleDismiss() {
         vm.saveProgress()
-        dismiss()
+        dismissReaderPresentation(dismiss, coverDismiss: readerCoverDismiss)
     }
 }
 

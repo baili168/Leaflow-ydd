@@ -1,6 +1,29 @@
 import SwiftUI
 import UIKit
 
+/// 由 UIKit 自定义全屏宿主注入的显式关闭动作；nil 时保留 SwiftUI 原生 dismiss。
+private struct ReaderCoverDismissActionKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var readerCoverDismiss: (() -> Void)? {
+        get { self[ReaderCoverDismissActionKey.self] }
+        set { self[ReaderCoverDismissActionKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// 调用自定义全屏宿主或 SwiftUI 原生 modal 的关闭动作。
+    func dismissReaderPresentation(_ nativeDismiss: DismissAction, coverDismiss: (() -> Void)?) {
+        if let coverDismiss {
+            coverDismiss()
+        } else {
+            nativeDismiss()
+        }
+    }
+}
+
 /// 阅读器全屏呈现：从被点击的书籍位置展开进入阅读器，退出时收回。
 /// 仅替换书架到阅读器的模态呈现，不改变阅读器内部的 SwiftUI dismiss 语义。
 struct ReaderCoverPresentationModifier: ViewModifier {
@@ -142,6 +165,9 @@ private struct ReaderCoverPresentationAnchor: UIViewRepresentable {
                 .environmentObject(ChapterCacheService.shared)
                 .environmentObject(AppErrorPresenter.shared)
                 .environmentObject(ReadingStatisticsService.shared)
+                .environment(\.readerCoverDismiss, { [weak self] in
+                    self?.dismissPresented()
+                })
             let host = UIHostingController(rootView: AnyView(root))
             host.modalPresentationStyle = .fullScreen
             host.transitioningDelegate = self

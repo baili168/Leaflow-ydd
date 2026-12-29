@@ -42,6 +42,7 @@ struct LocalReaderView: View {
     @State private var quickSettingsActionTask: Task<Void, Never>?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.readerCoverDismiss) private var readerCoverDismiss
 
     private var readerColorScheme: ColorScheme {
         vm.settings.isDarkMode ? .dark : .light
@@ -528,7 +529,7 @@ struct LocalReaderView: View {
     }
     
     private var emptyView: some View {
-        ReaderEmptyView(textColor: vm.settings.textColor, onDismiss: { dismiss() })
+        ReaderEmptyView(textColor: vm.settings.textColor, onDismiss: { closeReaderPresentation() })
     }
     
     private func errorView(message: String) -> some View {
@@ -569,8 +570,12 @@ struct LocalReaderView: View {
         if triggeredByGesture {
             performGestureDismiss()
         } else {
-            dismiss()
+            closeReaderPresentation()
         }
+    }
+
+    private func closeReaderPresentation() {
+        dismissReaderPresentation(dismiss, coverDismiss: readerCoverDismiss)
     }
 
     private func updateGestureDismissProgress(_ state: ReaderGestureDismissState) {
@@ -591,7 +596,7 @@ struct LocalReaderView: View {
         guard !isCompletingGestureDismiss else { return }
         isCompletingGestureDismiss = true
         gestureDismissController.complete {
-            dismiss()
+            closeReaderPresentation()
         }
     }
     
